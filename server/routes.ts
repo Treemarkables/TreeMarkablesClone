@@ -7244,9 +7244,7 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
         }
       }
 
-      if (Object.prototype.hasOwnProperty.call(updateData, "description")) {
-        updateData.description = await descriptionKeepingVideoLinks(req.params.id, updateData.description);
-      }
+      await keepVideoLinksOnJobUpdate(req.params.id, updateData);
 
       const job = await storage.updateJob(req.params.id, updateData);
       if (!job) {
@@ -7621,9 +7619,7 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
         }
       }
 
-      if (Object.prototype.hasOwnProperty.call(updateData, "description")) {
-        updateData.description = await descriptionKeepingVideoLinks(req.params.id, updateData.description);
-      }
+      await keepVideoLinksOnJobUpdate(req.params.id, updateData);
 
       const job = await storage.updateJob(req.params.id, updateData);
       if (!job) {
@@ -8835,11 +8831,14 @@ Reply ONLY as JSON: {"before": 0|1, "after": 0|1} where the value is the image i
   // toggle is turned off.
   async function descriptionKeepingVideoLinks(
     jobId: string,
-    description: string | null | undefined,
+    description: unknown,
   ): Promise<string> {
+    // jobs.description is a string column. The zod partial on the job update
+    // infers it as an array, so this accepts unknown and only trusts a string.
+    const text = typeof description === "string" ? description : null;
     const videos = await storage.getVideosByJob(jobId);
     return applyJobVideoLinks(
-      description,
+      text,
       videos
         .filter((video) => video.kind !== "knowledge")
         .map((video) => ({
@@ -8848,6 +8847,18 @@ Reply ONLY as JSON: {"before": 0|1, "after": 0|1} where the value is the image i
         })),
       APP_URL,
     );
+  }
+
+  async function keepVideoLinksOnJobUpdate(
+    jobId: string,
+    updateData: object,
+  ): Promise<void> {
+    if (!Object.prototype.hasOwnProperty.call(updateData, "description")) return;
+    const next = await descriptionKeepingVideoLinks(
+      jobId,
+      (updateData as { description?: unknown }).description,
+    );
+    Object.assign(updateData, { description: next });
   }
 
   // De-dupe in-flight thumbnail extractions per video id. Lazy backfill from
