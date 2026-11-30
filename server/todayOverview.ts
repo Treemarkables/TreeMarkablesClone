@@ -32,6 +32,7 @@ import { loadEffectiveRiskLinksForJobs } from "./jhaJobRisk";
 import { countWaitingQuoteFollowUps } from "./quoteFollowUpService";
 import { countWaitingInvoiceXeroFollowUps } from "./invoiceXeroService";
 import { countWaitingJobsNotBilled } from "./jobsNotBilledService";
+import { loadFleetAlerts } from "./services/fleetOdometer";
 import type { JobRiskAssessmentLink } from "@shared/jhaJobRisk";
 
 export class HttpError extends Error {
@@ -252,6 +253,13 @@ export async function buildTodayOverview(employeeId: string): Promise<TodayOverv
     console.error("Today overview: quote follow-up count failed:", error);
   }
 
+  let fleetAlerts: Awaited<ReturnType<typeof loadFleetAlerts>> = [];
+  try {
+    fleetAlerts = await loadFleetAlerts();
+  } catch (error) {
+    console.error("Today overview: fleet compliance failed:", error);
+  }
+
   const overview: TodayOverviewData = {
     date: todayStr,
     dateLabel: formatTodayHeading(todayStr),
@@ -269,6 +277,7 @@ export async function buildTodayOverview(employeeId: string): Promise<TodayOverv
     crews,
     peopleOptions,
     crewOptions,
+    fleetAlerts,
   };
 
   return applyTodayView(overview, "all", employeeId);

@@ -1706,9 +1706,11 @@ export const equipmentComplianceReminders = pgTable("equipment_compliance_remind
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   businessId: varchar("business_id"),
   equipmentId: varchar("equipment_id").notNull(),
-  kind: text("kind").notNull(), // 'rego' | 'cof' | 'service'
-  expiryDate: text("expiry_date").notNull(), // YYYY-MM-DD (NZ) of the tracked expiry
-  offsetDays: integer("offset_days").notNull(), // lead time fired at; 0 = on/after expiry
+  kind: text("kind").notNull(), // 'rego' | 'cof' | 'wof' | 'service' | 'ruc'
+  // For date kinds this is the NZ expiry (YYYY-MM-DD). For 'ruc' it is the
+  // licence end km as text, so buying further out produces a fresh key.
+  expiryDate: text("expiry_date").notNull(),
+  offsetDays: integer("offset_days").notNull(), // lead time in days, or RUC km threshold; 0 = overdue / used up
   sentAt: timestamp("sent_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 export type EquipmentComplianceReminder = typeof equipmentComplianceReminders.$inferSelect;
@@ -2479,6 +2481,15 @@ export const equipment = pgTable("equipment", {
   // Vehicle-specific compliance dates
   registrationExpiryDate: timestamp("registration_expiry_date"),
   cofExpiryDate: timestamp("cof_expiry_date"), // Certificate of Fitness
+  wofExpiryDate: timestamp("wof_expiry_date"), // Warrant of Fitness
+
+  // Road User Charges (distance licences). Kilometres left =
+  // rucLicenceEndKm - currentOdometerKm. Odometer history lives in
+  // equipment_odometer_readings; purchases live in ruc_purchases.
+  paysRuc: boolean("pays_ruc").notNull().default(false),
+  rucLicenceEndKm: integer("ruc_licence_end_km"),
+  currentOdometerKm: integer("current_odometer_km"),
+  odometerUpdatedAt: timestamp("odometer_updated_at"),
   
   // Inspection template assignment
   defaultInspectionTemplateId: varchar("default_inspection_template_id"),
@@ -2497,17 +2508,56 @@ export const equipment = pgTable("equipment", {
 // Compliance/maintenance dates arrive from forms as "YYYY-MM-DD" strings, but
 // drizzle-zod maps these timestamp columns to z.date() and rejects strings.
 // Coerce string|date -> Date (empty string -> null) so the equipment form can
-// set rego / CoF / next-service dates. Mirrors the insertTaskSchema dueDate pattern.
+// set rego / CoF / WOF / next-service dates. Mirrors the insertTaskSchema dueDate pattern.
 const equipmentDateCoercion = z
   .union([z.string(), z.date()])
   .nullish()
   .transform((v) => (!v ? null : v instanceof Date ? v : new Date(v)));
 
-export const insertEquipmentSchema = createInsertSchema(equipment).extend({
+// Kilometre fields arrive as strings from number inputs. Empty stays null.
+// A present value must be a whole number; the route strips this off the
+// generic update and only advances the stored odometer when the reading is higher.
+// Whole kilometres from a form string or number. Empty stays null. Kept inline
+// so schema.ts does not import the fleet helpers (that import reshuffles
+// unrelated zod error text and fails the changed-file typecheck).
+function parseEquipmentKm(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number") {
+    if (!Number.isInteger(value) || value < 0 || value > 10_000_000) return null;
+    return value;
+  }
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    const n = Number(value.trim());
+    if (n > 10_000_000) return null;
+    return n;
+  }
+  return null;
+}
+
+const equipmentKmCoercion = z
+  .union([z.string(), z.number(), z.null()])
+  .optional()
+  .transform((v, ctx) => {
+    if (v === undefined) return undefined;
+    if (v === null || v === "") return null;
+    const n = parseEquipmentKm(v);
+    if (n === null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a whole number of kilometres" });
+      return z.NEVER;
+    }
+    return n;
+  });
+
+export const insertEquipmentSchema = createInsertSchema(equipment).omit({
+  odometerUpdatedAt: true,
+}).extend({
   registrationExpiryDate: equipmentDateCoercion,
   cofExpiryDate: equipmentDateCoercion,
+  wofExpiryDate: equipmentDateCoercion,
   nextMaintenanceDate: equipmentDateCoercion,
   lastMaintenanceDate: equipmentDateCoercion,
+  currentOdometerKm: equipmentKmCoercion,
+  rucLicenceEndKm: equipmentKmCoercion,
 });
 
 export const updateEquipmentSchema = insertEquipmentSchema.partial();
@@ -2515,6 +2565,41 @@ export const updateEquipmentSchema = insertEquipmentSchema.partial();
 export type Equipment = typeof equipment.$inferSelect;
 export type InsertEquipment = z.infer<typeof insertEquipmentSchema>;
 export type UpdateEquipment = z.infer<typeof updateEquipmentSchema>;
+
+// Odometer history used to estimate average daily km for RUC warnings.
+// source is 'prestart' | 'manual' | 'ruc_purchase'. A reading is stored only
+// when it advances the vehicle's current odometer.
+export const equipmentOdometerReadings = pgTable("equipment_odometer_readings", {
+  businessId: varchar("business_id"),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  equipmentId: varchar("equipment_id").references(() => equipment.id, { onDelete: "cascade" }).notNull(),
+  km: integer("km").notNull(),
+  readAt: timestamp("read_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  source: text("source").notNull(),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  equipmentIdx: index("equipment_odometer_readings_equipment_idx").on(table.equipmentId, table.readAt),
+}));
+
+export type EquipmentOdometerReading = typeof equipmentOdometerReadings.$inferSelect;
+export type InsertEquipmentOdometerReading = typeof equipmentOdometerReadings.$inferInsert;
+
+// Each Road User Charges purchase. Recording one moves rucLicenceEndKm.
+export const rucPurchases = pgTable("ruc_purchases", {
+  businessId: varchar("business_id"),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  equipmentId: varchar("equipment_id").references(() => equipment.id, { onDelete: "cascade" }).notNull(),
+  licenceEndKm: integer("licence_end_km").notNull(),
+  cost: decimal("cost", { precision: 10, scale: 2 }),
+  purchaseDate: timestamp("purchase_date"),
+  odometerKm: integer("odometer_km"),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  equipmentIdx: index("ruc_purchases_equipment_idx").on(table.equipmentId, table.createdAt),
+}));
+
+export type RucPurchase = typeof rucPurchases.$inferSelect;
+export type InsertRucPurchase = typeof rucPurchases.$inferInsert;
 
 // Equipment Maintenance Records
 export const equipmentMaintenance = pgTable("equipment_maintenance", {

@@ -388,6 +388,11 @@ export default function VehicleInspection() {
     {} as Record<string, SelectInspectionChecklistItem[]>,
   );
 
+  const selectedPreStart = vehicles.find(
+    (vehicle: { id?: string; paysRuc?: boolean }) => vehicle.id === selectedVehicleId,
+  );
+  const selectedPaysRuc = selectedPreStart?.paysRuc === true;
+
   if (currentStep === "vehicle") {
     return (
       <div className="flex flex-col h-full p-4 md:p-6 space-y-6">
@@ -441,16 +446,27 @@ export default function VehicleInspection() {
             {selectedVehicleId && (
               <>
                 <div>
-                  <Label htmlFor="odometer">Odometer Reading (optional)</Label>
+                  <Label htmlFor="odometer">
+                    {selectedPaysRuc
+                      ? "Odometer reading (km, optional)"
+                      : "Odometer Reading (optional)"}
+                  </Label>
                   <Input
                     id="odometer"
                     type="number"
+                    min={0}
+                    step={1}
                     value={odometerReading}
                     onChange={(e) => setOdometerReading(e.target.value)}
-                    placeholder="Enter reading"
+                    placeholder={selectedPaysRuc ? "Kilometres" : "Enter reading"}
                     className="text-base md:text-sm"
                     data-testid="input-odometer"
                   />
+                  {selectedPaysRuc && (
+                    <p className="text-xs text-muted-foreground mt-1.5" data-testid="odometer-ruc-hint">
+                      If this is higher than the vehicle's current reading, it updates the RUC odometer.
+                    </p>
+                  )}
                 </div>
 
                 {!selectedTemplateId && !defaultTemplate && (

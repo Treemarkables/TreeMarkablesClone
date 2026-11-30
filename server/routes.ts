@@ -30,6 +30,7 @@ import { beginProposalSend, releaseProposalSend } from "./proposalSendClaim";
 import { deleteProposalDocument } from "./services/deleteProposalDocument";
 import { clientSafeErrorText } from "./httpErrorText";
 import { buildTodayOverview, createTodayExtraInstruction, deleteTodayExtraInstruction, HttpError } from "./todayOverview";
+import { listRucPurchases, recordHigherOdometer, recordRucPurchase } from "./services/fleetOdometer";
 import { loadEffectiveRiskLinksForJobs, loadRiskLinksForJobs, recordRiskAssessmentChecklistDone } from "./jhaJobRisk";
 import { checklistCompletionClearsRiskDue, doneIdsIncludingLinkedJha, jhaCompletionRequiresJob, normalizeJhaJobId, RISK_ASSESSMENT_CHECKLIST_ITEM_ID, type JobRiskAssessmentLink } from "@shared/jhaJobRisk";
 import { sanitizeJobEquipment } from "@shared/jobEquipmentCatalogue";
@@ -21493,45 +21494,50 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
 
       const allEquipment = await storage.getAllEquipment();
       
+      const within30 = (expiry: Date | null) =>
+        !!(expiry && expiry >= now && expiry <= thirtyDaysFromNow);
+      const daysUntil = (expiry: Date | null) =>
+        expiry ? Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : null;
+      const severityFor = (days: number | null) =>
+        days === null ? null : days <= 7 ? 'critical' : days <= 14 ? 'warning' : 'info';
+
       const expiringEquipment = allEquipment
         .filter(e => {
           const regExpiry = e.registrationExpiryDate ? new Date(e.registrationExpiryDate) : null;
           const cofExpiry = e.cofExpiryDate ? new Date(e.cofExpiryDate) : null;
+          const wofExpiry = e.wofExpiryDate ? new Date(e.wofExpiryDate) : null;
           
-          return (regExpiry && regExpiry >= now && regExpiry <= thirtyDaysFromNow) ||
-                 (cofExpiry && cofExpiry >= now && cofExpiry <= thirtyDaysFromNow);
+          return within30(regExpiry) || within30(cofExpiry) || within30(wofExpiry);
         })
         .map(e => {
           const regExpiry = e.registrationExpiryDate ? new Date(e.registrationExpiryDate) : null;
           const cofExpiry = e.cofExpiryDate ? new Date(e.cofExpiryDate) : null;
+          const wofExpiry = e.wofExpiryDate ? new Date(e.wofExpiryDate) : null;
           
-          // Calculate days until expiry
-          const regDaysUntil = regExpiry ? Math.ceil((regExpiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : null;
-          const cofDaysUntil = cofExpiry ? Math.ceil((cofExpiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : null;
-          
-          // Determine severity (critical: ≤7 days, warning: ≤14 days, info: ≤30 days)
-          const regSeverity = regDaysUntil !== null ? 
-            (regDaysUntil <= 7 ? 'critical' : regDaysUntil <= 14 ? 'warning' : 'info') : null;
-          const cofSeverity = cofDaysUntil !== null ?
-            (cofDaysUntil <= 7 ? 'critical' : cofDaysUntil <= 14 ? 'warning' : 'info') : null;
+          const regDaysUntil = within30(regExpiry) ? daysUntil(regExpiry) : null;
+          const cofDaysUntil = within30(cofExpiry) ? daysUntil(cofExpiry) : null;
+          const wofDaysUntil = within30(wofExpiry) ? daysUntil(wofExpiry) : null;
           
           return {
             ...e,
             registrationDaysUntilExpiry: regDaysUntil,
-            registrationSeverity: regSeverity,
+            registrationSeverity: severityFor(regDaysUntil),
             cofDaysUntilExpiry: cofDaysUntil,
-            cofSeverity: cofSeverity
+            cofSeverity: severityFor(cofDaysUntil),
+            wofDaysUntilExpiry: wofDaysUntil,
+            wofSeverity: severityFor(wofDaysUntil),
           };
         })
         .sort((a, b) => {
-          // Sort by most urgent first
           const aMin = Math.min(
             a.registrationDaysUntilExpiry ?? 999,
-            a.cofDaysUntilExpiry ?? 999
+            a.cofDaysUntilExpiry ?? 999,
+            a.wofDaysUntilExpiry ?? 999
           );
           const bMin = Math.min(
             b.registrationDaysUntilExpiry ?? 999,
-            b.cofDaysUntilExpiry ?? 999
+            b.cofDaysUntilExpiry ?? 999,
+            b.wofDaysUntilExpiry ?? 999
           );
           return aMin - bMin;
         });
@@ -21994,14 +22000,26 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
   app.post('/api/equipment', async (req: Request, res: Response) => {
     try {
       const validatedData = insertEquipmentSchema.parse(req.body);
-      const equipment = await storage.createEquipment(validatedData);
+      const { currentOdometerKm, ...rest } = validatedData;
+      const equipment = await storage.createEquipment({ ...rest, currentOdometerKm: null });
+      if (currentOdometerKm != null) {
+        await recordHigherOdometer({
+          equipmentId: equipment.id,
+          km: currentOdometerKm,
+          source: 'manual',
+        });
+      }
+      const fresh = currentOdometerKm != null ? await storage.getEquipment(equipment.id) : equipment;
       res.json({
         success: true,
-        data: equipment,
+        data: fresh ?? equipment,
         message: 'Equipment created successfully'
       });
     } catch (error) {
       console.error('Error creating equipment:', error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ success: false, message: error.errors[0]?.message || 'Validation error' });
+      }
       res.status(500).json({
         success: false,
         message: 'Error creating equipment'
@@ -22013,7 +22031,16 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
   app.put('/api/equipment/:id', async (req: Request, res: Response) => {
     try {
       const validatedData = updateEquipmentSchema.parse(req.body);
-      const equipment = await storage.updateEquipment(req.params.id, validatedData);
+      const { currentOdometerKm, ...rest } = validatedData;
+      await storage.updateEquipment(req.params.id, rest);
+      if (currentOdometerKm != null) {
+        await recordHigherOdometer({
+          equipmentId: req.params.id,
+          km: currentOdometerKm,
+          source: 'manual',
+        });
+      }
+      const equipment = await storage.getEquipment(req.params.id);
       res.json({
         success: true,
         data: equipment,
@@ -22021,10 +22048,61 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
       });
     } catch (error) {
       console.error('Error updating equipment:', error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ success: false, message: error.errors[0]?.message || 'Validation error' });
+      }
       res.status(500).json({
         success: false,
         message: 'Error updating equipment'
       });
+    }
+  });
+
+  function equipmentInSession(req: Request, row: { businessId: string | null } | undefined): boolean {
+    if (!row) return false;
+    const sessionBusinessId = req.session.businessId;
+    if (sessionBusinessId && row.businessId && row.businessId !== sessionBusinessId) return false;
+    return true;
+  }
+
+  app.get('/api/equipment/:id/ruc-purchases', async (req: Request, res: Response) => {
+    try {
+      if (!req.session.employeeId) {
+        return res.status(401).json({ success: false, message: 'Not authenticated' });
+      }
+      const equipment = await storage.getEquipment(req.params.id);
+      if (!equipmentInSession(req, equipment)) {
+        return res.status(404).json({ success: false, message: 'Equipment not found' });
+      }
+      const history = await listRucPurchases(req.params.id);
+      res.json({ success: true, data: history });
+    } catch (error) {
+      console.error('Error fetching RUC purchases:', error);
+      res.status(500).json({ success: false, message: 'Error fetching RUC purchases' });
+    }
+  });
+
+  app.post('/api/equipment/:id/ruc-purchases', async (req: Request, res: Response) => {
+    try {
+      if (!req.session.employeeId) {
+        return res.status(401).json({ success: false, message: 'Not authenticated' });
+      }
+      const result = await recordRucPurchase(req.params.id, req.body ?? {});
+      if (!result.ok) {
+        return res.status(result.status).json({ success: false, message: result.message });
+      }
+      res.json({
+        success: true,
+        data: {
+          purchase: result.purchase,
+          equipment: result.equipment,
+          purchases: result.purchases,
+          totalSpendNzd: result.totalSpendNzd,
+        },
+      });
+    } catch (error) {
+      console.error('Error recording RUC purchase:', error);
+      res.status(500).json({ success: false, message: 'Error recording RUC purchase' });
     }
   });
 
@@ -32402,6 +32480,14 @@ Transcription: ${transcriptText}`;
     try {
       const validatedData = schema.insertVehicleInspectionSchema.parse(req.body);
       const inspection = await storage.createVehicleInspection(validatedData);
+      const km = validatedData.speedometerReading;
+      if (typeof km === 'number' && Number.isInteger(km) && km >= 0) {
+        await recordHigherOdometer({
+          equipmentId: validatedData.vehicleId,
+          km,
+          source: 'prestart',
+        }).catch((err) => console.error('Odometer update from pre-start failed:', err));
+      }
       res.json({ success: true, data: inspection });
     } catch (error) {
       if (error instanceof z.ZodError) {

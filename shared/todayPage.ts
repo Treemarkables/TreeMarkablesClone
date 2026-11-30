@@ -8,6 +8,7 @@
 
 import { sanitizeJobEquipment } from "./jobEquipmentCatalogue.ts";
 import type { RiskAssessmentStatus } from "./jhaJobRisk.ts";
+import type { FleetAlert } from "./fleetCompliance.ts";
 
 export const NO_CREW_ID = "__no_crew__";
 export const NO_CREW_NAME = "No crew";
@@ -108,6 +109,7 @@ export interface TodayOverviewData {
   crews: TodayCrewGroup[];
   peopleOptions: TodayPerson[];
   crewOptions: { id: string; name: string }[];
+  fleetAlerts?: FleetAlert[];
 }
 
 export const PEOPLE_PALETTE = [
