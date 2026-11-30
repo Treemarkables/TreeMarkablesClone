@@ -22,9 +22,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { MapPin, ChevronDown, Mic, MicOff, Lock, UserPlus, Pencil, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import {
+  draftOverridesServer,
   publishJobDescriptionDraft,
   readJobDescriptionDraft,
 } from "@/lib/jobDescriptionDraft";
+import {
+  appendMissingWatchLines,
+  descriptionWithoutWatchLines,
+} from "@shared/videoJobDescription";
 import { getJobStatusChip } from "@/lib/jobStatusColors";
 import { useToast } from "@/hooks/use-toast";
 import { useSpeechToText } from "@/hooks/useSpeechToText";
@@ -246,27 +251,35 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
     if (!job) return;
     const server = job.description ?? "";
     const existing = readJobDescriptionDraft(jobId);
-    // Tab changes unmount this panel. The draft store still has what they
-    // typed, which may be ahead of the job row.
-    if (existing && existing.text !== server) {
+    // Tab changes unmount this panel. Only text the user typed (dirty) is
+    // ahead of the job row. An empty mirror published when the box was blank
+    // must not hide a walkthrough link added after a video upload.
+    if (existing && draftOverridesServer(existing, server)) {
+      const shown = appendMissingWatchLines(existing.text, server);
       descriptionDirtyRef.current = true;
-      setDescription(existing.text);
+      setDescription(shown);
       setDescriptionFromProposal(false);
+      if (shown !== existing.text) publishJobDescriptionDraft(jobId, shown, true);
       return;
     }
     if (descriptionDirtyRef.current) return;
-    if (server.trim()) {
+    const serverBody = descriptionWithoutWatchLines(server);
+    if (!serverBody && proposalDescription.trim()) {
+      // The box is showing the proposal's scope because the job row was
+      // empty. A video link on the job row is appended; the proposal text
+      // stays until the user saves.
+      const merged = appendMissingWatchLines(proposalDescription, server);
+      setDescription(merged);
+      setDescriptionFromProposal(true);
+      publishJobDescriptionDraft(jobId, merged, false);
+    } else if (server.trim()) {
       setDescription(server);
       setDescriptionFromProposal(false);
-      publishJobDescriptionDraft(jobId, server);
-    } else if (proposalDescription) {
-      setDescription(proposalDescription);
-      setDescriptionFromProposal(true);
-      publishJobDescriptionDraft(jobId, proposalDescription);
+      publishJobDescriptionDraft(jobId, server, false);
     } else {
       setDescription("");
       setDescriptionFromProposal(false);
-      publishJobDescriptionDraft(jobId, "");
+      publishJobDescriptionDraft(jobId, "", false);
     }
   }, [job?.description, proposalDescription, jobId]);
   useEffect(() => { if (job) setInternalNotes(job.internalNotes ?? ""); }, [job?.internalNotes]);
@@ -327,26 +340,29 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
     saveField.mutate(
       { description: sent },
       {
-        onSuccess: () => {
+        onSuccess: (data: { data?: { description?: string | null } }) => {
           const current = descriptionRef.current?.value;
           if (current != null && current !== sent) {
             persistDescription(current);
             return;
           }
+          // The server keeps a customer video link in the description even
+          // when this save did not include it. Show that text.
+          const saved = typeof data?.data?.description === "string" ? data.data.description : sent;
           descriptionDirtyRef.current = false;
+          publishJobDescriptionDraft(jobId, saved, false);
+          if (saved !== sent) setDescription(saved);
         },
       },
     );
   };
   const applyDescription = (next: string, save: boolean) => {
-    publishJobDescriptionDraft(jobId, next);
-    setDescription(next);
     const server = job?.description ?? "";
-    if (next === server) {
-      descriptionDirtyRef.current = false;
-      return;
-    }
-    descriptionDirtyRef.current = true;
+    const dirty = next !== server;
+    publishJobDescriptionDraft(jobId, next, dirty);
+    setDescription(next);
+    descriptionDirtyRef.current = dirty;
+    if (!dirty) return;
     if (save) persistDescription(next);
   };
 

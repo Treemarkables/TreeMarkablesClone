@@ -50,6 +50,7 @@ export function Linkify({ children, className }: LinkifyProps) {
         href={url}
         target="_blank"
         rel="noopener noreferrer"
+        data-testid={url.includes("/watch/") ? "customer-video-link" : undefined}
         className={
           className ??
           "text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
