@@ -7,6 +7,7 @@ import { format } from 'date-fns';
 import { FileText, Download, Mail, Copy, Image as ImageIcon, MapPin, Phone, Mail as MailIcon, Calendar, MessageSquare, MousePointerClick } from 'lucide-react';
 import type { DocumentTemplate, Proposal, Customer } from '@shared/schema';
 import { LinkifiedText } from '@/utils/linkify';
+import { missingWatchLines } from '@shared/videoJobDescription';
 import { ProposalReviewsWidget } from '@/components/ProposalReviewsWidget';
 
 interface ProposalLineItem {
@@ -123,6 +124,17 @@ export const ProposalTemplate = forwardRef<HTMLDivElement, ProposalTemplateProps
   const rawAlign = (template as { logoAlignment?: string }).logoAlignment;
   const logoAlignment: "left" | "center" | "right" =
     rawAlign === "center" || rawAlign === "right" ? rawAlign : "left";
+
+  // Same walkthrough line the job card writes into jobs.description. Quote
+  // sections are a snapshot, so append any /watch URL they do not already show.
+  const watchLineSuffix = missingWatchLines(
+    sections.map((section) => section.description || "").join("\n"),
+    typeof job?.description === "string" ? job.description : "",
+  ).join("\n\n");
+  const watchSectionIndex = (() => {
+    const described = sections.findIndex((section) => (section.description || "").trim().length > 0);
+    return described >= 0 ? described : 0;
+  })();
 
   // Calculate totals from all sections
   const calculateTotals = () => {
@@ -375,17 +387,31 @@ export const ProposalTemplate = forwardRef<HTMLDivElement, ProposalTemplateProps
           </div>
 
           {/* Proposal Sections */}
-          {sections.map((section, sectionIndex) => (
+          {sections.length === 0 && watchLineSuffix && (
+            <div className="p-4 sm:p-5 border-b border-gray-200">
+              <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-2 sm:mb-3">Job Description</h3>
+              <p className="text-gray-700 text-xs sm:text-base whitespace-pre-wrap break-words">
+                <LinkifiedText text={watchLineSuffix} />
+              </p>
+            </div>
+          )}
+          {sections.map((section, sectionIndex) => {
+            const descriptionText = sectionIndex === watchSectionIndex && watchLineSuffix
+              ? (section.description?.trim()
+                ? `${section.description.trim()}\n\n${watchLineSuffix}`
+                : watchLineSuffix)
+              : section.description;
+            return (
             <div key={section.id} className="p-4 sm:p-5 border-b border-gray-200">
               <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-2 sm:mb-3 break-words" data-testid={`text-section-title-${sectionIndex}`}>
                 {section.title}
               </h3>
 
               {/* Section Description */}
-              {section.description && (
+              {descriptionText && (
                 <div className="mb-2 sm:mb-3">
                   <p className="text-gray-700 text-xs sm:text-base whitespace-pre-wrap break-words">
-                    <LinkifiedText text={section.description} />
+                    <LinkifiedText text={descriptionText} />
                   </p>
                 </div>
               )}
@@ -879,7 +905,8 @@ export const ProposalTemplate = forwardRef<HTMLDivElement, ProposalTemplateProps
                 );
               })()}
             </div>
-          ))}
+            );
+          })}
 
           <Separator className="my-3 sm:my-4" />
 

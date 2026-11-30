@@ -28,7 +28,9 @@ export function invoiceJobDescriptionFromDraft(
 ): string {
   return invoiceJobDescription({
     liveDraft: draft?.text ?? null,
-    hasLiveDraft: draft != null,
+    // A non-dirty draft is only a mirror of the field. An empty mirror must
+    // not wipe a description the server updated (the video walkthrough link).
+    hasLiveDraft: draft != null && draft.dirty !== false,
     formDescription,
     savedDescription,
   });

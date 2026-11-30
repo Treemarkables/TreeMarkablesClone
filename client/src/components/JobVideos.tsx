@@ -66,6 +66,13 @@ export function JobVideos({ jobId }: JobVideosProps) {
 
   const videosKey = ["/api/jobs", jobId, "videos"];
 
+  // The walkthrough link is written onto the job row. Refresh the open card
+  // so the Details description shows it without a reload.
+  const refreshJobDescription = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/jobs", jobId] });
+    queryClient.invalidateQueries({ queryKey: [`/api/jobs/${jobId}`] });
+  };
+
   const { data: response, isLoading } = useQuery({
     queryKey: videosKey,
     queryFn: async () => {
@@ -93,6 +100,7 @@ export function JobVideos({ jobId }: JobVideosProps) {
       if (fileRef.current) fileRef.current.value = "";
       setUploadProgress(null);
       queryClient.invalidateQueries({ queryKey: videosKey });
+      refreshJobDescription();
       // Open the "generate description?" prompt for the just-uploaded video.
       const newId = response?.data?.id;
       if (newId) setPendingTranscribeId(newId);
@@ -198,7 +206,10 @@ export function JobVideos({ jobId }: JobVideosProps) {
       if (!r.ok) throw new Error("Update failed");
       return r.json();
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: videosKey }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: videosKey });
+      refreshJobDescription();
+    },
     onError: () =>
       toast({ title: "Could not update video", variant: "destructive" }),
   });
@@ -232,7 +243,10 @@ export function JobVideos({ jobId }: JobVideosProps) {
       if (!r.ok) throw new Error("Delete failed");
       return r.json();
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: videosKey }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: videosKey });
+      refreshJobDescription();
+    },
     onError: () =>
       toast({ title: "Could not delete video", variant: "destructive" }),
   });

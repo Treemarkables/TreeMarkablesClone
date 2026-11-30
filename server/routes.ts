@@ -34,6 +34,13 @@ import { loadEffectiveRiskLinksForJobs, loadRiskLinksForJobs, recordRiskAssessme
 import { checklistCompletionClearsRiskDue, doneIdsIncludingLinkedJha, jhaCompletionRequiresJob, normalizeJhaJobId, RISK_ASSESSMENT_CHECKLIST_ITEM_ID, type JobRiskAssessmentLink } from "@shared/jhaJobRisk";
 import { sanitizeJobEquipment } from "@shared/jobEquipmentCatalogue";
 import { APP_URL } from "./config/appUrl";
+import {
+  applyJobVideoLinks,
+  applyVideoLinkToDescription,
+  missingWatchLines,
+  videoWalkthroughLine,
+  watchUrlForVideo,
+} from "@shared/videoJobDescription";
 import { facebookGraphUrl, readFacebookPageAccessToken, redactFacebookSecrets } from "./config/facebookGraph";
 import { checkFacebookConnection, loadFacebookPageReviews } from "./services/reviewsService";
 import { proposalAcceptLink, invoiceViewLink } from "@shared/customerLinks";
@@ -1312,6 +1319,7 @@ async function generateProposalPDFBuffer(
   if (!proposal) throw new Error('Proposal not found');
 
   const customer = proposal.customerId ? await storage.getCustomer(proposal.customerId) : undefined;
+  const pdfJob = proposal.jobId ? await storage.getJob(proposal.jobId) : undefined;
 
   const sections = await storage.getProposalSectionsByProposal(proposalId);
   const lineItems = await storage.getProposalLineItemsByProposal(proposalId);
@@ -1455,6 +1463,26 @@ async function generateProposalPDFBuffer(
     if (intro) {
       doc.moveDown(3).fillColor('#374151').fontSize(10).font('Helvetica')
         .text(intro, { width: pageW });
+    }
+
+    // Customer walkthrough links live on the job description. Print any that
+    // the proposal text does not already contain, as a tappable PDF link.
+    const pdfWatchLines = missingWatchLines(
+      [
+        intro || "",
+        (proposal as any).description || "",
+        ...sections.map((section) => section.content || ""),
+      ].join("\n"),
+      pdfJob?.description || "",
+    );
+    if (pdfWatchLines.length > 0) {
+      doc.moveDown(0.6);
+      for (const line of pdfWatchLines) {
+        const url = line.match(/https?:\/\/\S+/)?.[0]?.replace(/[.,;:!?)\]}>]+$/, "");
+        doc.fontSize(10).font("Helvetica").fillColor("#1d4ed8")
+          .text(line, 50, doc.y, { width: pageW, link: url, underline: !!url });
+        doc.moveDown(0.3);
+      }
     }
 
     const sepY = Math.max(doc.y + 12, 200);
@@ -7216,6 +7244,10 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
         }
       }
 
+      if (Object.prototype.hasOwnProperty.call(updateData, "description")) {
+        updateData.description = await descriptionKeepingVideoLinks(req.params.id, updateData.description);
+      }
+
       const job = await storage.updateJob(req.params.id, updateData);
       if (!job) {
         return res.status(404).json({ success: false, message: 'Job not found' });
@@ -7587,6 +7619,10 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
           (updateData as any).customerConfirmedAt = null;
           (updateData as any).customerConfirmationMethod = null;
         }
+      }
+
+      if (Object.prototype.hasOwnProperty.call(updateData, "description")) {
+        updateData.description = await descriptionKeepingVideoLinks(req.params.id, updateData.description);
       }
 
       const job = await storage.updateJob(req.params.id, updateData);
@@ -8768,13 +8804,6 @@ Reply ONLY as JSON: {"before": 0|1, "after": 0|1} where the value is the image i
   // per CLAUDE.md so the link in jobs.description is always something the
   // customer can click from their quote, regardless of which DO/Cloudflare
   // alias the staff session happens to be on.
-  function getWatchUrl(videoId: string): string {
-    return `${APP_URL}/watch/${videoId}`;
-  }
-  function buildVideoLinkLine(videoId: string): string {
-    return `Watch the on-site walkthrough: ${getWatchUrl(videoId)}`;
-  }
-
   // Keep jobs.description in sync with this video's "Show to customer" state:
   // when ON, append a clickable link line so the customer-facing quote shows
   // it; when OFF (or on delete), strip the line. Detection is by URL match
@@ -8788,25 +8817,37 @@ Reply ONLY as JSON: {"before": 0|1, "after": 0|1} where the value is the image i
     try {
       const job = await storage.getJob(jobId);
       if (!job) return;
-      const watchUrl = getWatchUrl(videoId);
-      const currentDesc = (job.description || '').trim();
-      const hasLink = currentDesc.includes(watchUrl);
-
-      if (shouldBePresent && !hasLink) {
-        const linkLine = buildVideoLinkLine(videoId);
-        const newDesc = currentDesc ? `${currentDesc}\n\n${linkLine}` : linkLine;
-        await storage.updateJob(jobId, { description: newDesc });
-      } else if (!shouldBePresent && hasLink) {
-        // Remove any line containing this watch URL; collapse consecutive
-        // blank lines so we don't leave gaps where the link used to be.
-        const lines = currentDesc.split('\n');
-        const filtered = lines.filter((line) => !line.includes(watchUrl));
-        const newDesc = filtered.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-        await storage.updateJob(jobId, { description: newDesc });
-      }
+      const next = applyVideoLinkToDescription(
+        job.description,
+        watchUrlForVideo(APP_URL, videoId),
+        videoWalkthroughLine(APP_URL, videoId),
+        shouldBePresent,
+      );
+      if (next === (job.description ?? "")) return;
+      await storage.updateJob(jobId, { description: next });
     } catch (err) {
       console.warn(`Could not sync video link for video ${videoId} in job ${jobId}:`, err);
     }
+  }
+
+  // A later job save (including one that still has the pre-upload text) must
+  // not drop a customer video link, and must not keep a link after the
+  // toggle is turned off.
+  async function descriptionKeepingVideoLinks(
+    jobId: string,
+    description: string | null | undefined,
+  ): Promise<string> {
+    const videos = await storage.getVideosByJob(jobId);
+    return applyJobVideoLinks(
+      description,
+      videos
+        .filter((video) => video.kind !== "knowledge")
+        .map((video) => ({
+          id: video.id,
+          showToCustomer: !!video.showToCustomer,
+        })),
+      APP_URL,
+    );
   }
 
   // De-dupe in-flight thumbnail extractions per video id. Lazy backfill from
