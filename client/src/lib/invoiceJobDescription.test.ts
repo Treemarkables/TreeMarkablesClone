@@ -94,6 +94,16 @@ describe("invoice description carry-over", () => {
     });
     assert.equal(carried, "");
   });
+
+  it("does not let an empty server-mirror hide a walkthrough link saved on the job", () => {
+    publishJobDescriptionDraft(JOB_ID, "", false);
+    const carried = invoiceJobDescriptionFromDraft(
+      readJobDescriptionDraft(JOB_ID),
+      "",
+      "Watch the on-site walkthrough: https://app.example.com/watch/00000000-0000-4000-8000-000000000001",
+    );
+    assert.match(carried, /\/watch\/00000000-0000-4000-8000-000000000001/);
+  });
 });
 
 describe("invoice description from proposal, quote, and existing invoice", () => {

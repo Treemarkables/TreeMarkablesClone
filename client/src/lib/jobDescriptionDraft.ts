@@ -9,20 +9,36 @@
  * text before Invoice opens.
  */
 
-const drafts = new Map<string, string>();
+const drafts = new Map<string, { text: string; dirty: boolean }>();
 
 export interface JobDescriptionDraft {
   text: string;
+  /**
+   * True when the user typed this and it may not be on the server yet.
+   * A mirror of the last server value, including an empty box, is not dirty.
+   * That empty mirror must not hide a walkthrough link the server appended
+   * after a video upload.
+   */
+  dirty: boolean;
 }
 
-export function publishJobDescriptionDraft(jobId: string, text: string): void {
+export function publishJobDescriptionDraft(jobId: string, text: string, dirty = true): void {
   if (!jobId) return;
-  drafts.set(jobId, text);
+  drafts.set(jobId, { text, dirty });
 }
 
 export function readJobDescriptionDraft(jobId: string): JobDescriptionDraft | null {
-  if (!drafts.has(jobId)) return null;
-  return { text: drafts.get(jobId) ?? "" };
+  const row = drafts.get(jobId);
+  if (!row) return null;
+  return { text: row.text, dirty: row.dirty };
+}
+
+/** Unsaved typing wins over the job row. A non-dirty mirror does not. */
+export function draftOverridesServer(
+  draft: JobDescriptionDraft | null,
+  server: string,
+): boolean {
+  return !!draft?.dirty && draft.text !== server;
 }
 
 export function clearJobDescriptionDraft(jobId: string): void {

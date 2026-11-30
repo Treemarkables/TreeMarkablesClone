@@ -7,6 +7,7 @@
  * proposals, which is when this path actually runs in production.
  */
 import type { DocumentBlock, DocumentTemplate } from '@shared/schema';
+import { missingWatchLines } from '@shared/videoJobDescription';
 import { resolveCompanyInfo } from '@shared/documentBlockDefaults';
 import {
   renderDocumentBlock,
@@ -73,6 +74,7 @@ interface CustomerLike {
 interface JobLike {
   jobNumber?: number;
   address?: string | null;
+  description?: string | null;
 }
 
 const toNum = (v: string | number | null | undefined): number => {
@@ -255,6 +257,47 @@ export function buildProposalRenderContext(
       .filter(s => (s.content && s.content.trim().length > 0) || s.items.length > 0)
     : undefined;
 
+  // Prefer the explicit introduction field. Section text renders in authored
+  // order via sectionFlow, so it must NOT also be joined into the description
+  // block (that's what stacked every description on top of the tables). The
+  // joined fallback only survives for section-less legacy data.
+  let description: string | undefined = (() => {
+    if (proposal.introduction && proposal.introduction.trim().length > 0) {
+      return proposal.introduction;
+    }
+    if (sectionFlow && sectionFlow.length > 0) return undefined;
+    const fromSections = (proposal.sections ?? [])
+      .filter(s =>
+        s.sectionType !== 'photos'
+        && (!s.images || s.images.length === 0)
+        && (!s.lineItems || s.lineItems.length === 0)
+        && !!s.content
+        && s.content.trim().length > 0,
+      )
+      .map(s => s.content!.trim())
+      .join('\n\n');
+    return fromSections.length > 0 ? fromSections : undefined;
+  })();
+
+  // The job row holds the customer walkthrough link. The quote/proposal body
+  // is often a snapshot that was saved before the video was uploaded, so
+  // append any watch URL the visible text does not already contain.
+  const watchLines = missingWatchLines(
+    [description ?? "", ...(sectionFlow ?? []).map((s) => s.content ?? "")].join("\n"),
+    job?.description,
+  );
+  if (watchLines.length > 0) {
+    const extra = watchLines.join("\n\n");
+    if (description && description.trim()) {
+      description = `${description.trim()}\n\n${extra}`;
+    } else if (sectionFlow && sectionFlow.length > 0) {
+      const target = sectionFlow.find((s) => (s.content ?? "").trim()) ?? sectionFlow[0];
+      target.content = target.content?.trim() ? `${target.content.trim()}\n\n${extra}` : extra;
+    } else {
+      description = extra;
+    }
+  }
+
   // Pull photos from section images
   const photos = (proposal.sections ?? [])
     .filter(s => s.sectionType === 'photos' || (s.images && s.images.length > 0))
@@ -275,27 +318,7 @@ export function buildProposalRenderContext(
     customerAddress: customer?.address ?? undefined,
     customerEmail: customer?.email ?? undefined,
     jobAddress: job?.address ?? undefined,
-    // Prefer the explicit introduction field. Section text renders in authored
-    // order via sectionFlow, so it must NOT also be joined into the description
-    // block (that's what stacked every description on top of the tables). The
-    // joined fallback only survives for section-less legacy data.
-    description: (() => {
-      if (proposal.introduction && proposal.introduction.trim().length > 0) {
-        return proposal.introduction;
-      }
-      if (sectionFlow && sectionFlow.length > 0) return undefined;
-      const fromSections = (proposal.sections ?? [])
-        .filter(s =>
-          s.sectionType !== 'photos'
-          && (!s.images || s.images.length === 0)
-          && (!s.lineItems || s.lineItems.length === 0)
-          && !!s.content
-          && s.content.trim().length > 0,
-        )
-        .map(s => s.content!.trim())
-        .join('\n\n');
-      return fromSections.length > 0 ? fromSections : undefined;
-    })(),
+    description,
     lineItems: [], // legacy field — proposals use lineItemsWithChoices
     hasLineItems: false,
     subtotal,

@@ -39,6 +39,7 @@ export function linkify(text: string): (string | JSX.Element)[] {
         target="_blank"
         rel="noopener noreferrer"
         className="text-blue-600 hover:text-blue-800 underline break-all"
+        data-testid={href.includes("/watch/") ? "customer-video-link" : undefined}
         onClick={(e) => e.stopPropagation()}
       >
         {url}
