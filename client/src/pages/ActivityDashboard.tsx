@@ -65,10 +65,13 @@ interface ExpiringEquipment {
   registrationNumber?: string;
   registrationExpiryDate?: string;
   cofExpiryDate?: string;
+  wofExpiryDate?: string;
   registrationDaysUntilExpiry?: number;
   cofDaysUntilExpiry?: number;
+  wofDaysUntilExpiry?: number;
   registrationSeverity?: 'critical' | 'warning' | 'info';
   cofSeverity?: 'critical' | 'warning' | 'info';
+  wofSeverity?: 'critical' | 'warning' | 'info';
 }
 
 export default function ActivityDashboard() {
@@ -221,7 +224,7 @@ export default function ActivityDashboard() {
               <AlertTriangle className="h-5 w-5" />
               Vehicle Compliance Alerts ({expiringData.data.length})
             </CardTitle>
-            <CardDescription>Registration and COF expiring within 30 days</CardDescription>
+            <CardDescription>Registration, Warrant of Fitness and COF expiring within 30 days</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
@@ -289,6 +292,32 @@ export default function ActivityDashboard() {
                             COF expires in {equipment.cofDaysUntilExpiry} day{equipment.cofDaysUntilExpiry !== 1 ? 's' : ''}
                             {equipment.cofExpiryDate && 
                               ` (${format(new Date(equipment.cofExpiryDate), 'MMM d, yyyy')})`
+                            }
+                          </span>
+                        </div>
+                      )}
+                      {equipment.wofDaysUntilExpiry !== null && equipment.wofDaysUntilExpiry !== undefined && (
+                        <div className="flex items-center gap-2 text-sm">
+                          <Badge 
+                            variant={
+                              equipment.wofSeverity === 'critical' ? 'destructive' : 
+                              equipment.wofSeverity === 'warning' ? 'default' : 
+                              'secondary'
+                            }
+                            className="shrink-0"
+                          >
+                            {equipment.wofSeverity === 'critical' ? (
+                              <AlertTriangle className="h-3 w-3" />
+                            ) : equipment.wofSeverity === 'warning' ? (
+                              <Clock className="h-3 w-3" />
+                            ) : (
+                              <Info className="h-3 w-3" />
+                            )}
+                          </Badge>
+                          <span className="text-muted-foreground">
+                            WOF expires in {equipment.wofDaysUntilExpiry} day{equipment.wofDaysUntilExpiry !== 1 ? 's' : ''}
+                            {equipment.wofExpiryDate && 
+                              ` (${format(new Date(equipment.wofExpiryDate), 'MMM d, yyyy')})`
                             }
                           </span>
                         </div>

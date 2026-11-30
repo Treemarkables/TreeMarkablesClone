@@ -576,7 +576,8 @@ function startNotificationQueueWorker() {
       log(`[Booking Reminders] Worker error: ${err.message}`, "error");
     }
 
-    // Vehicle compliance expiry reminders (rego / CoF / scheduled service).
+    // Vehicle compliance expiry reminders (rego / CoF / WOF / scheduled service)
+    // plus Road User Charges distance warnings.
     // Self-throttles to hourly internally and is idempotent via the
     // equipment_compliance_reminders dedupe table, so the 60s tick is safe.
     try {

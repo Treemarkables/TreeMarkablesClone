@@ -72,7 +72,7 @@ export default function ExpiryReminderSettings() {
           Expiry reminders
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Get notified before a vehicle's registration, Certificate of Fitness or scheduled service is due.
+          Get notified before a vehicle's registration, Warrant of Fitness, Certificate of Fitness or scheduled service is due. The same switch also emails admins about Road User Charges at 1,000 km left, 500 km left, and once the licence is used up.
         </p>
       </CardHeader>
       <CardContent className="space-y-5">

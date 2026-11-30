@@ -45,6 +45,8 @@ import {
   Trash2
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import RucPurchaseDialog from "@/components/RucPurchaseDialog";
+import { kmLeft, formatKm } from "@shared/fleetCompliance";
 
 // Equipment form schema
 const equipmentFormSchema = z.object({
@@ -63,6 +65,10 @@ const equipmentFormSchema = z.object({
   registrationNumber: z.string().optional(),
   registrationExpiryDate: z.string().optional(),
   cofExpiryDate: z.string().optional(),
+  wofExpiryDate: z.string().optional(),
+  paysRuc: z.boolean().default(false),
+  rucLicenceEndKm: z.string().optional(),
+  currentOdometerKm: z.string().optional(),
   nextMaintenanceDate: z.string().optional(),
   defaultInspectionTemplateId: z.string().optional(),
   requiresPreStart: z.boolean().default(false),
@@ -109,6 +115,11 @@ const maintenanceFormSchema = insertEquipmentMaintenanceSchema.omit({
 });
 
 type EquipmentFormData = z.infer<typeof equipmentFormSchema>;
+type EquipmentSavePayload = Omit<EquipmentFormData, "rucLicenceEndKm" | "currentOdometerKm"> & {
+  rucLicenceEndKm?: string | null;
+  currentOdometerKm?: string | null;
+  id?: string;
+};
 type CheckoutFormData = z.infer<typeof checkoutFormSchema>;
 type CheckinFormData = z.infer<typeof checkinFormSchema>;
 type MaintenanceFormData = z.infer<typeof maintenanceFormSchema>;
@@ -201,7 +212,7 @@ export default function Equipment() {
 
   // Add equipment mutation
   const addEquipmentMutation = useMutation({
-    mutationFn: (data: EquipmentFormData) => apiRequest("POST", "/api/equipment", data),
+    mutationFn: (data: EquipmentSavePayload) => apiRequest("POST", "/api/equipment", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/equipment"] });
       setIsAddEquipmentOpen(false);
@@ -218,7 +229,7 @@ export default function Equipment() {
 
   // Edit equipment mutation
   const editEquipmentMutation = useMutation({
-    mutationFn: (data: EquipmentFormData & { id: string }) =>
+    mutationFn: (data: EquipmentSavePayload & { id: string }) =>
       apiRequest("PUT", `/api/equipment/${data.id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/equipment"] });
@@ -322,6 +333,10 @@ export default function Equipment() {
       registrationNumber: "",
       registrationExpiryDate: "",
       cofExpiryDate: "",
+      wofExpiryDate: "",
+      paysRuc: false,
+      rucLicenceEndKm: "",
+      currentOdometerKm: "",
       nextMaintenanceDate: "",
     },
   });
@@ -374,8 +389,18 @@ export default function Equipment() {
     });
   };
 
+  const paysRucAdd = form.watch("paysRuc");
+  const paysRucEdit = editForm.watch("paysRuc");
+  const [rucPurchaseOpen, setRucPurchaseOpen] = useState(false);
+
+  const toEquipmentPayload = (data: EquipmentFormData) => ({
+    ...data,
+    rucLicenceEndKm: data.rucLicenceEndKm || null,
+    currentOdometerKm: data.paysRuc ? (data.currentOdometerKm || null) : null,
+  });
+
   const onSubmit = (data: EquipmentFormData) => {
-    addEquipmentMutation.mutate(data);
+    addEquipmentMutation.mutate(toEquipmentPayload(data));
   };
 
   const onEdit = (data: EquipmentFormData) => {
@@ -389,7 +414,7 @@ export default function Equipment() {
     }
     // Drizzle's auto-generated schema rejects "" on decimal columns
     const payload = {
-      ...data,
+      ...toEquipmentPayload(data),
       purchasePrice: data.purchasePrice || undefined,
       currentValue: data.currentValue || undefined,
       dailyRentalCost: data.dailyRentalCost || undefined,
@@ -416,6 +441,10 @@ export default function Equipment() {
       registrationNumber: equipment.registrationNumber || '',
       registrationExpiryDate: equipment.registrationExpiryDate ? String(equipment.registrationExpiryDate).slice(0, 10) : '',
       cofExpiryDate: equipment.cofExpiryDate ? String(equipment.cofExpiryDate).slice(0, 10) : '',
+      wofExpiryDate: equipment.wofExpiryDate ? String(equipment.wofExpiryDate).slice(0, 10) : '',
+      paysRuc: equipment.paysRuc === true,
+      rucLicenceEndKm: equipment.rucLicenceEndKm != null ? String(equipment.rucLicenceEndKm) : '',
+      currentOdometerKm: equipment.currentOdometerKm != null ? String(equipment.currentOdometerKm) : '',
       nextMaintenanceDate: equipment.nextMaintenanceDate ? String(equipment.nextMaintenanceDate).slice(0, 10) : '',
       defaultInspectionTemplateId: equipment.defaultInspectionTemplateId || '',
       requiresPreStart: equipment.requiresPreStart ?? false,
@@ -746,7 +775,7 @@ export default function Equipment() {
                 <div className="rounded-lg border p-3 space-y-3">
                   <div>
                     <p className="text-sm font-medium">Vehicle compliance (optional)</p>
-                    <p className="text-xs text-muted-foreground">Set these on vehicles to track them on the Today page — rego, Certificate of Fitness and next service surface there before they fall due.</p>
+                    <p className="text-xs text-muted-foreground">Set these on vehicles to track them on the Today page. Registration, Warrant of Fitness, Certificate of Fitness and next service surface there before they fall due.</p>
                   </div>
                   <FormField
                     control={form.control}
@@ -761,7 +790,7 @@ export default function Equipment() {
                       </FormItem>
                     )}
                   />
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
                       control={form.control}
                       name="registrationExpiryDate"
@@ -790,6 +819,19 @@ export default function Equipment() {
                     />
                     <FormField
                       control={form.control}
+                      name="wofExpiryDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>WOF expiry</FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} value={field.value || ''} data-testid="input-equipment-wof-expiry" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
                       name="nextMaintenanceDate"
                       render={({ field }) => (
                         <FormItem>
@@ -802,6 +844,56 @@ export default function Equipment() {
                       )}
                     />
                   </div>
+                  <FormField
+                    control={form.control}
+                    name="paysRuc"
+                    render={({ field }) => (
+                      <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                        <div>
+                          <FormLabel className="text-sm font-medium">Pays RUC</FormLabel>
+                          <p className="text-xs text-muted-foreground">Road User Charges. Distance fields show when this is on.</p>
+                        </div>
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="switch-pays-ruc"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                  {paysRucAdd && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-testid="ruc-fields-add">
+                      <FormField
+                        control={form.control}
+                        name="rucLicenceEndKm"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>RUC licence end (km)</FormLabel>
+                            <FormControl>
+                              <Input type="number" min={0} step={1} placeholder="150000" {...field} value={field.value || ''} data-testid="input-ruc-licence-end" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="currentOdometerKm"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Current odometer (km)</FormLabel>
+                            <FormControl>
+                              <Input type="number" min={0} step={1} placeholder="148200" {...field} value={field.value || ''} data-testid="input-current-odometer" />
+                            </FormControl>
+                            <p className="text-xs text-muted-foreground">A higher pre-start reading updates this. A lower reading is kept as-is.</p>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <FormField
@@ -1066,7 +1158,7 @@ export default function Equipment() {
                 <div className="rounded-lg border p-3 space-y-3">
                   <div>
                     <p className="text-sm font-medium">Vehicle compliance (optional)</p>
-                    <p className="text-xs text-muted-foreground">Set these on vehicles to track them on the Today page — rego, Certificate of Fitness and next service surface there before they fall due.</p>
+                    <p className="text-xs text-muted-foreground">Set these on vehicles to track them on the Today page. Registration, Warrant of Fitness, Certificate of Fitness and next service surface there before they fall due.</p>
                   </div>
                   <FormField
                     control={editForm.control}
@@ -1081,7 +1173,7 @@ export default function Equipment() {
                       </FormItem>
                     )}
                   />
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
                       control={editForm.control}
                       name="registrationExpiryDate"
@@ -1089,7 +1181,7 @@ export default function Equipment() {
                         <FormItem>
                           <FormLabel>Rego expiry</FormLabel>
                           <FormControl>
-                            <Input type="date" {...field} value={field.value || ''} />
+                            <Input type="date" {...field} value={field.value || ''} data-testid="input-edit-rego-expiry" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1102,7 +1194,20 @@ export default function Equipment() {
                         <FormItem>
                           <FormLabel>CoF expiry</FormLabel>
                           <FormControl>
-                            <Input type="date" {...field} value={field.value || ''} />
+                            <Input type="date" {...field} value={field.value || ''} data-testid="input-edit-cof-expiry" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editForm.control}
+                      name="wofExpiryDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>WOF expiry</FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} value={field.value || ''} data-testid="input-edit-wof-expiry" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1115,13 +1220,75 @@ export default function Equipment() {
                         <FormItem>
                           <FormLabel>Next service due</FormLabel>
                           <FormControl>
-                            <Input type="date" {...field} value={field.value || ''} />
+                            <Input type="date" {...field} value={field.value || ''} data-testid="input-edit-next-service" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
                   </div>
+                  <FormField
+                    control={editForm.control}
+                    name="paysRuc"
+                    render={({ field }) => (
+                      <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                        <div>
+                          <FormLabel className="text-sm font-medium">Pays RUC</FormLabel>
+                          <p className="text-xs text-muted-foreground">Road User Charges. Distance fields show when this is on.</p>
+                        </div>
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="switch-edit-pays-ruc"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                  {paysRucEdit && (
+                    <div className="space-y-3" data-testid="ruc-fields-edit">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <FormField
+                          control={editForm.control}
+                          name="rucLicenceEndKm"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>RUC licence end (km)</FormLabel>
+                              <FormControl>
+                                <Input type="number" min={0} step={1} placeholder="150000" {...field} value={field.value || ''} data-testid="input-edit-ruc-licence-end" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={editForm.control}
+                          name="currentOdometerKm"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Current odometer (km)</FormLabel>
+                              <FormControl>
+                                <Input type="number" min={0} step={1} placeholder="148200" {...field} value={field.value || ''} data-testid="input-edit-current-odometer" />
+                              </FormControl>
+                              <p className="text-xs text-muted-foreground">A higher pre-start reading updates this. A lower reading is kept as-is.</p>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      {selectedEquipment?.id && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setRucPurchaseOpen(true)}
+                          data-testid="button-record-ruc"
+                        >
+                          Record RUC purchase
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <FormField
@@ -1453,6 +1620,20 @@ export default function Equipment() {
                 {item.notes && (
                   <div className="text-sm text-gray-600 pt-2 border-t">
                     <p className="line-clamp-2">{item.notes}</p>
+                  </div>
+                )}
+
+                {(item.wofExpiryDate || item.paysRuc) && (
+                  <div className="text-sm text-muted-foreground space-y-1 pt-2 border-t" data-testid={`equipment-compliance-${item.id}`}>
+                    {item.wofExpiryDate && (
+                      <p>WOF expiry {String(item.wofExpiryDate).slice(0, 10)}</p>
+                    )}
+                    {item.paysRuc && (() => {
+                      const left = kmLeft(item.rucLicenceEndKm, item.currentOdometerKm);
+                      if (left == null) return <p>Pays RUC</p>;
+                      if (left < 0) return <p>{formatKm(Math.abs(left))} km over the RUC licence</p>;
+                      return <p>{formatKm(left)} km of RUC left</p>;
+                    })()}
                   </div>
                 )}
 
@@ -2408,6 +2589,24 @@ export default function Equipment() {
           )}
         </DialogContent>
       </Dialog>
+
+      {selectedEquipment?.id && (
+        <RucPurchaseDialog
+          equipmentId={selectedEquipment.id}
+          equipmentName={selectedEquipment.name || "Vehicle"}
+          open={rucPurchaseOpen}
+          onOpenChange={setRucPurchaseOpen}
+          onRecorded={(result) => {
+            editForm.setValue("paysRuc", true);
+            if (result.equipment.rucLicenceEndKm != null) {
+              editForm.setValue("rucLicenceEndKm", String(result.equipment.rucLicenceEndKm));
+            }
+            if (result.equipment.currentOdometerKm != null) {
+              editForm.setValue("currentOdometerKm", String(result.equipment.currentOdometerKm));
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

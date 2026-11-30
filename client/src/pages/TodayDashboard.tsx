@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Truck, Users, X } from "lucide-react";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -201,6 +202,8 @@ export default function TodayDashboard() {
     extraNotes: 0,
   };
 
+  const fleetAlerts = data?.data.fleetAlerts ?? [];
+
   const liveCrewSorted = [...(data?.data.liveCrew ?? [])]
     .map((member) => ({ member, status: liveCrewStatus(member) }))
     .sort((a, b) => a.status.rank - b.status.rank || a.member.name.localeCompare(b.member.name));
@@ -267,6 +270,49 @@ export default function TodayDashboard() {
           ))}
         </div>
       </div>
+
+      {fleetAlerts.length > 0 && (
+        <section className="inflow-chrome overflow-hidden mb-4" data-testid="today-fleet-alerts">
+          <div className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-3">
+            <Truck className="h-4 w-4" />
+            <p className="font-semibold leading-tight">Fleet</p>
+          </div>
+          <ul className="divide-y divide-border">
+            {fleetAlerts.map((alert) => (
+              <li
+                key={`${alert.equipmentId}-${alert.kind}`}
+                className="px-4 py-3"
+                data-testid={`today-fleet-${alert.kind}-${alert.equipmentId}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium truncate">
+                      {alert.equipmentName}
+                      {alert.registrationNumber ? ` (${alert.registrationNumber})` : ""}
+                    </p>
+                    <p
+                      className={`text-sm ${
+                        alert.severity === "urgent"
+                          ? "text-destructive"
+                          : alert.severity === "warning"
+                            ? "text-amber-700 dark:text-amber-400"
+                            : "text-muted-foreground"
+                      }`}
+                    >
+                      {alert.detail}
+                    </p>
+                  </div>
+                  <Link href="/equipment">
+                    <Button variant="outline" size="sm" type="button" data-testid={`today-fleet-open-${alert.kind}`}>
+                      Open
+                    </Button>
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {liveCrewSorted.length > 0 && (
         <section className="inflow-chrome overflow-hidden mb-4" data-testid="today-live-crew">

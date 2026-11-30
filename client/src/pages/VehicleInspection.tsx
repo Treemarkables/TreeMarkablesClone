@@ -441,16 +441,31 @@ export default function VehicleInspection() {
             {selectedVehicleId && (
               <>
                 <div>
-                  <Label htmlFor="odometer">Odometer Reading (optional)</Label>
+                  <Label htmlFor="odometer">
+                    {vehicles.find((v) => v.id === selectedVehicleId)?.paysRuc
+                      ? "Odometer reading (km, optional)"
+                      : "Odometer Reading (optional)"}
+                  </Label>
                   <Input
                     id="odometer"
                     type="number"
+                    min={0}
+                    step={1}
                     value={odometerReading}
                     onChange={(e) => setOdometerReading(e.target.value)}
-                    placeholder="Enter reading"
+                    placeholder={
+                      vehicles.find((v) => v.id === selectedVehicleId)?.paysRuc
+                        ? "Kilometres"
+                        : "Enter reading"
+                    }
                     className="text-base md:text-sm"
                     data-testid="input-odometer"
                   />
+                  {vehicles.find((v) => v.id === selectedVehicleId)?.paysRuc && (
+                    <p className="text-xs text-muted-foreground mt-1.5" data-testid="odometer-ruc-hint">
+                      If this is higher than the vehicle's current reading, it updates the RUC odometer.
+                    </p>
+                  )}
                 </div>
 
                 {!selectedTemplateId && !defaultTemplate && (
