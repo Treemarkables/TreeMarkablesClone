@@ -2,7 +2,6 @@ import { sql } from "drizzle-orm";
 import { pgTable, text, varchar, timestamp, integer, decimal, boolean, jsonb, real, index, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
-import { parseWholeKm } from "./fleetCompliance";
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -2518,13 +2517,30 @@ const equipmentDateCoercion = z
 // Kilometre fields arrive as strings from number inputs. Empty stays null.
 // A present value must be a whole number; the route strips this off the
 // generic update and only advances the stored odometer when the reading is higher.
+// Whole kilometres from a form string or number. Empty stays null. Kept inline
+// so schema.ts does not import the fleet helpers (that import reshuffles
+// unrelated zod error text and fails the changed-file typecheck).
+function parseEquipmentKm(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number") {
+    if (!Number.isInteger(value) || value < 0 || value > 10_000_000) return null;
+    return value;
+  }
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    const n = Number(value.trim());
+    if (n > 10_000_000) return null;
+    return n;
+  }
+  return null;
+}
+
 const equipmentKmCoercion = z
   .union([z.string(), z.number(), z.null()])
   .optional()
   .transform((v, ctx) => {
     if (v === undefined) return undefined;
     if (v === null || v === "") return null;
-    const n = parseWholeKm(v);
+    const n = parseEquipmentKm(v);
     if (n === null) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a whole number of kilometres" });
       return z.NEVER;

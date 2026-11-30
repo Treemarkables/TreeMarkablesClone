@@ -55,8 +55,8 @@ const equipmentFormSchema = z.object({
   brand: z.string().optional(),
   model: z.string().optional(),
   year: z.number().optional(),
-  status: z.enum(["available", "in_use", "maintenance", "retired"]).default("available"),
-  condition: z.enum(["excellent", "good", "fair", "needs_repair"]).default("good"),
+  status: z.enum(["available", "in_use", "maintenance", "retired"]),
+  condition: z.enum(["excellent", "good", "fair", "needs_repair"]),
   currentLocation: z.string().optional(),
   purchasePrice: z.string().optional(),
   currentValue: z.string().optional(),
@@ -66,12 +66,12 @@ const equipmentFormSchema = z.object({
   registrationExpiryDate: z.string().optional(),
   cofExpiryDate: z.string().optional(),
   wofExpiryDate: z.string().optional(),
-  paysRuc: z.boolean().default(false),
+  paysRuc: z.boolean(),
   rucLicenceEndKm: z.string().optional(),
   currentOdometerKm: z.string().optional(),
   nextMaintenanceDate: z.string().optional(),
   defaultInspectionTemplateId: z.string().optional(),
-  requiresPreStart: z.boolean().default(false),
+  requiresPreStart: z.boolean(),
   notes: z.string().optional(),
 });
 
@@ -335,6 +335,7 @@ export default function Equipment() {
       cofExpiryDate: "",
       wofExpiryDate: "",
       paysRuc: false,
+      requiresPreStart: false,
       rucLicenceEndKm: "",
       currentOdometerKm: "",
       nextMaintenanceDate: "",
@@ -347,6 +348,8 @@ export default function Equipment() {
     defaultValues: {
       status: "available",
       condition: "good",
+      paysRuc: false,
+      requiresPreStart: false,
     },
   });
 
