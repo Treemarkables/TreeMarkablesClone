@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Download, Mail, Receipt, AlertCircle } from "lucide-react";
+import { ArrowLeft, Download, Loader2, Mail, Printer, Receipt, AlertCircle } from "lucide-react";
 import { Link } from "wouter";
+import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { composeCustomerAddress } from "@shared/customerAddress";
 import { jobShowsPaidBadge } from "@shared/jobPaymentDisplay";
 import { PaidStatusBadge } from "@/components/PaidStatusBadge";
@@ -25,6 +26,7 @@ export default function InvoiceViewer({}: InvoiceViewerProps) {
     queryKey: ["/api/templates/default/invoice"],
   });
   const logoUrl = (templateResponse as { data?: { logoUrl?: string } } | undefined)?.data?.logoUrl || "/treemarkables-logo.png";
+  const { printInvoiceById, printingId } = usePrintInvoice();
 
   if (invoiceLoading) {
     return (
@@ -156,10 +158,26 @@ export default function InvoiceViewer({}: InvoiceViewerProps) {
               </div>
             </div>
           
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" data-testid="button-email-invoice">
               <Mail className="w-4 h-4 mr-2" />
               Email
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              data-testid="button-print-invoice"
+              disabled={printingId === invoice.id}
+              onClick={() => {
+                void printInvoiceById(invoice.id, invoice.invoiceNumber);
+              }}
+            >
+              {printingId === invoice.id ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Printer className="w-4 h-4 mr-2" />
+              )}
+              Print
             </Button>
             <Button
               variant="outline"

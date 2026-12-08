@@ -18,6 +18,8 @@ import { useJobActions } from "@/hooks/useJobActions";
 import { useToast } from "@/hooks/use-toast";
 import { getJobStatusBadge } from "@/lib/jobStatusColors";
 import { invoicedJobValueExGst } from "@/lib/invoicedJobValue";
+import { invoicePrintTarget } from "@/lib/printInvoice";
+import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { jobAlreadySentToXero, jobShowsPaidBadge } from "@shared/jobPaymentDisplay";
 import { PaidStatusBadge } from "@/components/PaidStatusBadge";
 import {
@@ -43,6 +45,7 @@ import {
   ScrollText,
   Link2,
   FileImage,
+  Printer,
   RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -277,6 +280,7 @@ export function JobCardMobile({
     staleTime: 30_000,
   });
   const invoicedValue = invoicedJobValueExGst(jobInvoicesResp?.data, status);
+  const printableInvoice = invoicePrintTarget(jobInvoicesResp?.data?.[0]);
 
   const jobValue = useMemo(() => {
     if (invoicedValue != null) return invoicedValue;
@@ -354,6 +358,7 @@ export function JobCardMobile({
   });
 
   const { toast } = useToast();
+  const { printInvoiceById, printingId } = usePrintInvoice();
   const [, navigate] = useLocation();
 
   // ── Shared job-action mutations + handlers ─────────────────────────────
@@ -592,6 +597,19 @@ export function JobCardMobile({
                 <ActionTile label="Progress Recap" icon={ScrollText} colour="purple" onClick={() => setShowProgressRecap(true)} />
                 <ActionTile label="Share Timeline" icon={Link2} colour="blue" onClick={() => setShowShareTimeline(true)} />
                 <ActionTile label="Photo Report" icon={FileImage} colour="slate" onClick={() => openPhotoReport(jobId)} />
+                {printableInvoice && (
+                  <ActionTile
+                    label={printingId === printableInvoice.id ? "Preparing..." : "Print invoice"}
+                    icon={printingId === printableInvoice.id ? Loader2 : Printer}
+                    colour="slate"
+                    iconSpin={printingId === printableInvoice.id}
+                    onClick={() => {
+                      if (!printableInvoice) return;
+                      void printInvoiceById(printableInvoice.id, printableInvoice.invoiceNumber);
+                    }}
+                    testId="action-tile-print-invoice"
+                  />
+                )}
                 <ActionTile
                   label={jobInQueue ? "In Queue" : "Queue Job"}
                   icon={ListOrdered}

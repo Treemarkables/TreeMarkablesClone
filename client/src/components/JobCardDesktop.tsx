@@ -55,6 +55,7 @@ import {
   ScrollText,
   Link2,
   FileImage,
+  Printer,
   Calendar as CalendarIcon,
   TrendingUp,
   Send,
@@ -111,6 +112,8 @@ import { OnMyWayDialog } from "@/components/OnMyWayDialog";
 import { ProgressRecapDialog } from "@/components/ProgressRecapDialog";
 import { ShareTimelineDialog } from "@/components/ShareTimelineDialog";
 import { openPhotoReport } from "@/lib/openPhotoReport";
+import { invoicePrintTarget } from "@/lib/printInvoice";
+import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { EmailComposerModal } from "@/components/EmailComposerModal";
 import { moreMenuPress } from "@/components/jobCardMoreMenu";
 
@@ -310,6 +313,7 @@ export function JobCardDesktop({
   moreOpenRef.current = moreOpen;
   const moreToggleOnClickRef = useRef(false);
   const { toast } = useToast();
+  const { printInvoiceById, printingId } = usePrintInvoice();
   const { webCallAvailable, startCall } = useWebCall();
 
   // ── Shared job-action mutations + handlers ─────────────────────────────
@@ -373,6 +377,7 @@ export function JobCardDesktop({
     staleTime: 30_000,
   });
   const invoicedValue = invoicedJobValueExGst(jobInvoicesResp?.data, status);
+  const printableInvoice = invoicePrintTarget(jobInvoicesResp?.data?.[0]);
 
   // Canonical job-price hierarchy (mirrors StaffSchedule.getJobPrice / PR #24):
   // issued invoices → line items (ex-GST) → job.subtotal →
@@ -820,6 +825,19 @@ export function JobCardDesktop({
                   <FileImage className="w-4 h-4 mr-2 text-muted-foreground" />
                   Photo Report
                 </DropdownMenuItem>
+                {printableInvoice && (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      if (!printableInvoice) return;
+                      void printInvoiceById(printableInvoice.id, printableInvoice.invoiceNumber);
+                    }}
+                    disabled={printingId === printableInvoice.id}
+                    data-testid="more-print-invoice"
+                  >
+                    <Printer className="w-4 h-4 mr-2 text-muted-foreground" />
+                    Print invoice
+                  </DropdownMenuItem>
+                )}
                 {actions?.sendToXero && (
                   // Sent/sending state reads this card's own fresh job query,
                   // so it flips live — no close/reopen. Paid (and any other
