@@ -3,7 +3,8 @@ import { orgOnlyBillingName } from "@shared/orgOnlyBilling";
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
+import { resolveInvoiceTemplateDates } from '@shared/dateUtils';
 import { Download, Mail, Copy, CreditCard, MessageSquare } from 'lucide-react';
 import type { DocumentTemplate, Customer, InvoiceSectionConfig, DocumentBlock } from '@shared/schema';
 import { LinkifiedText } from '@/utils/linkify';
@@ -156,9 +157,8 @@ export const InvoiceTemplate = forwardRef<HTMLDivElement, InvoiceTemplateProps>(
     totalAmount = subtotal + gstAmount;
   }
 
-  // Get invoice dates with fallbacks
-  const issueDate = invoice.issueDate ? new Date(invoice.issueDate) : new Date();
-  const dueDate = invoice.dueDate ? new Date(invoice.dueDate) : addDays(issueDate, 7);
+  // Missing issue date → now. Missing due date → issue date + 7 local days.
+  const { issueDate, dueDate } = resolveInvoiceTemplateDates(invoice);
 
   // Render blocks (new block-based path) — uses shared renderDocumentBlock from DocumentBlockRenderer
   const blockCtx: DocumentRenderContext = {

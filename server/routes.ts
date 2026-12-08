@@ -214,7 +214,7 @@ if (ffmpegStatic) {
   ffmpeg.setFfmpegPath(ffmpegStatic as unknown as string);
 }
 import { toZonedTime, fromZonedTime } from "date-fns-tz";
-import { formatNZTime, getJobScheduledNZDates, jobRunsOnNZDate, getNZDateString, nzTimeToUTC } from "@shared/dateUtils";
+import { formatNZTime, getJobScheduledNZDates, jobRunsOnNZDate, getNZDateString, nzTimeToUTC, businessTimeZone, formatCalendarDateInTimeZone } from "@shared/dateUtils";
 import { isRoleKey } from "@shared/crewRoles";
 import {
   aggregateRoleSnapshots,
@@ -1822,6 +1822,7 @@ async function generateInvoicePDFBuffer(
   const bankSettings = await storage.getBusinessSettingsForBusiness(invoiceData?.businessId);
   const bankAccountName = bankSettings?.bankAccountName || '';
   const bankAccountNumber = bankSettings?.bankAccountNumber || '';
+  const invoiceTimeZone = businessTimeZone(bankSettings);
 
   // Pre-fetch + re-encode photo buffers to JPEG (PDFKit only accepts JPEG/PNG).
   // Done up-front because the PDFKit Promise executor below is synchronous.
@@ -1857,10 +1858,10 @@ async function generateInvoicePDFBuffer(
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    const formatDate = (date: any) => {
-      if (!date) return '';
-      return new Date(date).toLocaleDateString('en-NZ', {
-        day: '2-digit', month: '2-digit', year: 'numeric'
+    const formatDate = (date: Date | string | number | null | undefined) => {
+      if (date == null || date === '') return '';
+      return formatCalendarDateInTimeZone(date, invoiceTimeZone, {
+        day: '2-digit', month: '2-digit', year: 'numeric',
       });
     };
 
@@ -12249,9 +12250,13 @@ Return only the rewritten description, nothing else.`,
         return new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD' }).format(num);
       };
       
-      const formatDate = (date: any) => {
-        if (!date) return '';
-        return new Date(date).toLocaleDateString('en-NZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const formatDate = (
+        date: Date | string | number | null | undefined,
+        timeZone: string = 'Pacific/Auckland',
+        options: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric' },
+      ) => {
+        if (date == null || date === '') return '';
+        return formatCalendarDateInTimeZone(date, timeZone, options);
       };
       
       if (invoice || validatedInvoiceData) {
@@ -12298,9 +12303,15 @@ Return only the rewritten description, nothing else.`,
             })
           : [{ description: invoiceDetails.notes || invoiceDetails.jobTitle || job?.title || 'Service', quantity: 1, price: subtotal }];
 
-        const dueDateText = invoiceDetails.dueDate
-          ? new Date(invoiceDetails.dueDate).toLocaleDateString('en-NZ', { day: '2-digit', month: 'short', year: 'numeric' })
-          : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-NZ', { day: '2-digit', month: 'short', year: 'numeric' });
+        const invoiceTimeZone = businessTimeZone(invBizSettings);
+        const dueDateOptions: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' };
+        const dueDateText = formatDate(
+          invoiceDetails.dueDate
+            ? invoiceDetails.dueDate
+            : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          invoiceTimeZone,
+          dueDateOptions,
+        );
 
         // Customer-facing link is always the app domain (CLAUDE.md), regardless of tenant.
         const onlineInvoiceUrl = invoiceDetails?.id

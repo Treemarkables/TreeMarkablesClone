@@ -12,6 +12,7 @@ import {
   xeroReportedInvoiceTotal,
 } from '@shared/jobPaymentDisplay';
 import { mapXeroInvoiceAmounts } from '@shared/xeroInvoiceAmounts';
+import { nzInvoiceCalendarDates } from '@shared/dateUtils';
 import { TimeTrackingService } from './timeTrackingService';
 
 const router = Router();
@@ -595,14 +596,15 @@ export function registerXeroRoutes(app: any, storage: IStorage) {
         const lineItems = invoiceLineItems;
         
         const baseInvoiceNumber = String(invoice?.invoiceNumber || job.jobNumber || job.id);
+        const xeroDates = nzInvoiceCalendarDates(invoice);
         const buildXeroInvoicePayload = (invoiceNumber: string) => ({
           type: 'ACCREC' as any, // Accounts Receivable (sales invoice)
           contact: {
             contactID: xeroContactId,
           },
           lineItems,
-          date: new Date().toISOString().split('T')[0], // Today's date in YYYY-MM-DD
-          dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 7 days from now
+          date: xeroDates.date,
+          dueDate: xeroDates.dueDate,
           invoiceNumber,
           reference: `Job #${job.jobNumber || job.id}`,
           status: 'AUTHORISED' as any,
