@@ -91,9 +91,16 @@ export function createEmailJobDeps(): EmailJobDeps {
       const saved = await storage.createJobDiaryEntry(parsed.data);
       return { id: saved.id };
     }),
-    touchJob: (jobId) => runWithBusiness(TREEMARKABLES_BUSINESS_ID, async () => {
-      await storage.updateJob(jobId, { lastActivityAt: new Date() });
-    }),
+    // ownerDb, not storage.updateJob: the zod insert type for lastActivityAt
+    // is not a Date, and this stamp must stay on the Treemarkables job only.
+    touchJob: async (jobId) => {
+      await ownerDb.update(schema.jobs)
+        .set({ lastActivityAt: new Date(), updatedAt: new Date() })
+        .where(and(
+          eq(schema.jobs.id, jobId),
+          eq(schema.jobs.businessId, TREEMARKABLES_BUSINESS_ID),
+        ));
+    },
     uploadPhoto: async (photo) => {
       const uploaded = await photos.uploadPhoto(photo.buffer, photo.filename, photo.mimeType);
       return { url: uploaded.url };
