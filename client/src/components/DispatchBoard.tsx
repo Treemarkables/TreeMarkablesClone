@@ -1,4 +1,5 @@
-import { useJobFilters, useLaneFilter, useDispatchSearchOpen, useOnlyUnconfirmed } from "@/lib/dispatchHeaderStore";
+import { useJobFilters, useLaneFilter, useDispatchSearchOpen, useOnlyUnconfirmed, useCouncilOnly } from "@/lib/dispatchHeaderStore";
+import { isGisborneDistrictCouncilJob } from "@shared/councilJobFilter";
 import {
   dispatchNewInvoiceRequest,
   shouldStartDispatchInvoiceCreate,
@@ -192,6 +193,8 @@ interface JobAssignment {
   assignedTeam: string[]; // Array of staff member IDs (used in team mode)
   customerName: string;
   customerPhone: string;
+  // Gisborne District Council filter. Computed when the assignment is built.
+  isCouncilJob?: boolean;
   address: string;
   serviceType: string;
   description?: string; // Added for proper job descriptions
@@ -297,6 +300,31 @@ const tokenizeSearchQuery = (rawQuery: string): string[] =>
     // Strip a leading '#' so typing "#3571" matches job number "3571"
     .map((t) => (t.startsWith("#") ? t.slice(1) : t))
     .filter(Boolean);
+
+type CustomerCouncilExtras = { email?: string | null; invoiceCcEmail?: string | null };
+
+function councilJobFromApi(
+  apiJob: {
+    customerEmail?: string | null;
+    jobContactEmail?: string | null;
+    billingContactEmail?: string | null;
+    billingNameOverride?: string | null;
+  } | null | undefined,
+  customerName: string,
+  extras?: CustomerCouncilExtras,
+): boolean {
+  return isGisborneDistrictCouncilJob({
+    customerName,
+    billingNameOverride: apiJob?.billingNameOverride,
+    emails: [
+      apiJob?.customerEmail,
+      apiJob?.jobContactEmail,
+      apiJob?.billingContactEmail,
+      extras?.email,
+      extras?.invoiceCcEmail,
+    ],
+  });
+}
 
 const jobMatchesSearchTokens = (
   job: JobAssignment,
@@ -764,6 +792,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
   const [jobFilters, setJobFilters] = useJobFilters();
   const [laneFilter] = useLaneFilter();
   const [onlyUnconfirmed, setOnlyUnconfirmed] = useOnlyUnconfirmed();
+  const [councilOnly] = useCouncilOnly();
 
   // Lanes — custom buckets a job can sit in (orthogonal to status). Used for the optional lane
   // filter and the coloured chip on each card. Keyed map for quick lookup by id.
@@ -794,9 +823,10 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
 
   // Panel title for the active multi-select filter set ([] = All).
   const panelTitle =
-    jobFilters.length === 0
+    (jobFilters.length === 0
       ? "Active Jobs"
-      : jobFilters.map((f) => filterMeta[f]?.title ?? f).join(" + ");
+      : jobFilters.map((f) => filterMeta[f]?.title ?? f).join(" + ")) +
+    (councilOnly ? " · Council" : "");
 
   // The awaiting-confirmation badge/toggle only makes sense on views that can
   // contain unconfirmed work orders: All, or any selection including Unscheduled or Scheduled.
@@ -1271,6 +1301,17 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
     return map;
   }, [customersData]);
 
+  const customerCouncilExtras = useMemo(() => {
+    const map = new Map<string, CustomerCouncilExtras>();
+    const rows = (customersData as { data?: Array<{ id: string; email?: string | null; invoiceCcEmail?: string | null }> } | undefined)?.data;
+    if (rows) {
+      for (const customer of rows) {
+        map.set(customer.id, { email: customer.email, invoiceCcEmail: customer.invoiceCcEmail });
+      }
+    }
+    return map;
+  }, [customersData]);
+
   // Create job lookup map
   const jobMap = useMemo(() => {
     const map = new Map();
@@ -1371,6 +1412,9 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
           (apiJob.customerId && customerMap.has(apiJob.customerId)
             ? customerMap.get(apiJob.customerId)
             : apiJob.clientName || apiJob.title || "");
+        const councilExtras = apiJob.customerId
+          ? customerCouncilExtras.get(apiJob.customerId)
+          : undefined;
 
         jobAssignments.push({
           id: apiJob.id,
@@ -1378,6 +1422,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
           jobNumber: apiJob.jobNumber,
           customerId: apiJob.customerId,
           customerName: customerName,
+          isCouncilJob: councilJobFromApi(apiJob, customerName, councilExtras),
           customerPhone: "",
           address: apiJob.address,
           serviceType: apiJob.serviceType || "",
@@ -1462,6 +1507,9 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
           (apiJob.customerId && customerMap.has(apiJob.customerId)
             ? customerMap.get(apiJob.customerId)
             : apiJob.clientName || apiJob.title || "");
+        const councilExtras = apiJob.customerId
+          ? customerCouncilExtras.get(apiJob.customerId)
+          : undefined;
 
         jobAssignments.push({
           id: apiJob.id,
@@ -1469,6 +1517,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
           jobNumber: apiJob.jobNumber,
           customerId: apiJob.customerId,
           customerName: customerName,
+          isCouncilJob: councilJobFromApi(apiJob, customerName, councilExtras),
           customerPhone: "",
           address: apiJob.address,
           serviceType: apiJob.serviceType || "",
@@ -1507,7 +1556,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
     }
 
     return jobAssignments;
-  }, [jobsData, staffAssignmentsData, customerMap, assignmentMode, jobMap]);
+  }, [jobsData, staffAssignmentsData, customerMap, customerCouncilExtras, assignmentMode, jobMap]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -1741,6 +1790,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
         jobId: job.id, // Add jobId field (same as id for job assignments)
         jobNumber: job.jobNumber,
         customerName: job.customerName || "Unknown Customer",
+        isCouncilJob: councilJobFromApi(job, job.customerName || "Unknown Customer"),
         customerPhone: job.customerPhone || "",
         address: job.address || "",
         serviceType: job.serviceType || "",
@@ -1817,7 +1867,9 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
   const todaysJobs = useMemo(() => {
     // If deep search is active, return deep search results
     if (isDeepSearchActive) {
-      return deepSearchResults;
+      return councilOnly
+        ? deepSearchResults.filter((job) => job.isCouncilJob)
+        : deepSearchResults;
     }
 
     const isSearching = searchQuery.trim().length > 0;
@@ -1831,6 +1883,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
         // Always exclude terminal statuses from quick search
         if (job.status === "unsuccessful" || job.status === "archived")
           return false;
+        if (councilOnly && !job.isCouncilJob) return false;
 
         // When searching, ignore the tab filter — search is global across all active jobs
         // (including queued jobs). Completed/invoiced are still excluded here; Deep Search
@@ -2011,6 +2064,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
     laneFilter,
     jobFilters,
     onlyUnconfirmed,
+    councilOnly,
   ]);
 
   // Shim so the six existing call sites keep working unchanged.
@@ -3406,9 +3460,11 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                             <div className="p-8 text-center text-gray-500">
                               <Calendar className="h-8 w-8 mx-auto mb-2 text-gray-400" />
                               <p className="text-sm">
-                                {jobFilters.length === 1 && jobFilters[0] === "work_order"
-                                  ? "No unscheduled work orders. Booked jobs are under Scheduled."
-                                  : "No jobs scheduled for this date"}
+                                {councilOnly
+                                  ? "No Gisborne District Council jobs in this view."
+                                  : jobFilters.length === 1 && jobFilters[0] === "work_order"
+                                    ? "No unscheduled work orders. Booked jobs are under Scheduled."
+                                    : "No jobs scheduled for this date"}
                               </p>
                               <Button
                                 size="sm"
@@ -3815,14 +3871,18 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                 <div className="p-8 text-center text-gray-500 bg-white">
                   <Calendar className="h-10 w-10 mx-auto mb-3 text-gray-300" />
                   <p className="text-base mb-1">
-                    {jobFilters.length === 1 && jobFilters[0] === "work_order"
-                      ? "No unscheduled work orders"
-                      : "No jobs found"}
+                    {councilOnly
+                      ? "No Gisborne District Council jobs"
+                      : jobFilters.length === 1 && jobFilters[0] === "work_order"
+                        ? "No unscheduled work orders"
+                        : "No jobs found"}
                   </p>
                   <p className="text-sm text-gray-400 mb-4">
-                    {jobFilters.length === 1 && jobFilters[0] === "work_order"
-                      ? "Booked jobs are under Scheduled."
-                      : "Create your first job to get started"}
+                    {councilOnly
+                      ? "Nothing in this view matches the council filter."
+                      : jobFilters.length === 1 && jobFilters[0] === "work_order"
+                        ? "Booked jobs are under Scheduled."
+                        : "Create your first job to get started"}
                   </p>
                   <Button size="default" onClick={handleCreateJob}>
                     <Plus className="h-4 w-4 mr-2" />
