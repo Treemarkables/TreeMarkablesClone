@@ -14765,7 +14765,13 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
       // Inline so the PDF renders in-browser when customers click the email link
       // (Microsoft PDF-stripping workaround). `attachment` left the tab blank on
       // desktop and failed silently in mobile email in-app browsers.
-      res.setHeader('Content-Disposition', `inline; filename="Invoice-${invoice.invoiceNumber}.pdf"`);
+      // ?download=1 is attachment for the Android shell only: its WebView cannot
+      // render a PDF, and the DownloadListener saves an attachment response.
+      const wantsDownload = req.query.download === '1' || req.query.download === 'true';
+      res.setHeader(
+        'Content-Disposition',
+        `${wantsDownload ? 'attachment' : 'inline'}; filename="Invoice-${invoice.invoiceNumber}.pdf"`,
+      );
       res.send(pdfBuffer);
       
     } catch (error) {

@@ -29,6 +29,7 @@ import {
   Trash2,
   MessageSquare,
   FileDown,
+  Printer,
   Package,
   User,
   Camera,
@@ -45,6 +46,7 @@ import { extractInvoiceLineItems } from "@/lib/invoiceLineItemSources";
 import { invoiceDescriptionFromSources } from "@/lib/invoiceJobDescription";
 import { SMSComposerModal } from "@/components/SMSComposerModal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import type { DocumentTemplate, Customer, Job, InvoiceSectionConfig } from "@shared/schema";
 
 interface InvoiceBuilderProps {
@@ -101,6 +103,7 @@ export function InvoiceBuilder({
   startFresh = false,
 }: InvoiceBuilderProps) {
   const { toast } = useToast();
+  const { printInvoiceById, printingId } = usePrintInvoice();
   const [isCreating, setIsCreating] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [createdInvoice, setCreatedInvoice] = useState<CreatedInvoice | null>(
@@ -2057,6 +2060,26 @@ export function InvoiceBuilder({
                       </>
                     )}
                   </Button>
+                  {createdInvoice && createdInvoice.id ? (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        if (!createdInvoice?.id) return;
+                        void printInvoiceById(createdInvoice.id, createdInvoice.invoiceNumber);
+                      }}
+                      disabled={printingId === createdInvoice.id}
+                      variant="outline"
+                      data-testid="button-print-invoice"
+                      className="w-full sm:w-auto"
+                    >
+                      {printingId === createdInvoice.id ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Printer className="h-4 w-4 mr-2" />
+                      )}
+                      {printingId === createdInvoice.id ? "Preparing..." : "Print"}
+                    </Button>
+                  ) : null}
                   {createdInvoice?.id && (
                     <Button
                       type="button"

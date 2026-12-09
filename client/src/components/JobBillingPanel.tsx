@@ -11,7 +11,8 @@
  */
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, AlertCircle, CheckCircle2, CreditCard, Trash2 } from "lucide-react";
+import { Plus, AlertCircle, CheckCircle2, CreditCard, Printer, Trash2 } from "lucide-react";
+import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { apiRequest } from "@/lib/queryClient";
 import { openExternalUrl } from "@/lib/openExternalUrl";
 import { useToast } from "@/hooks/use-toast";
@@ -100,6 +101,7 @@ function makeEmptyItem(): LineItem {
 export function JobBillingPanel({ jobId, onOpenInvoice }: JobBillingPanelProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { printInvoiceById, printingId } = usePrintInvoice();
 
   const { data: jobResp } = useQuery<{ success?: boolean; data?: JobShape }>({
     queryKey: ["/api/jobs", jobId],
@@ -330,6 +332,19 @@ export function JobBillingPanel({ jobId, onOpenInvoice }: JobBillingPanelProps) 
               data-testid="view-invoice"
             >
               View invoice
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!invoice?.id) return;
+                void printInvoiceById(invoice.id, invoice.invoiceNumber);
+              }}
+              disabled={printingId === invoice.id}
+              className="w-full mt-2 border border-border bg-background text-foreground py-3 rounded-xl font-bold text-[15px] flex items-center justify-center gap-1.5 disabled:opacity-60"
+              data-testid="button-print-invoice"
+            >
+              <Printer className="w-4 h-4" />
+              {printingId === invoice.id ? "Preparing…" : "Print invoice"}
             </button>
           </>
         ) : (

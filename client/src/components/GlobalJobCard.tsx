@@ -219,6 +219,7 @@ import { Linkify, LinkifyMultiline } from "@/lib/linkify";
 import { invoicedJobValueExGst } from "@/lib/invoicedJobValue";
 import { readJobDescriptionDraft } from "@/lib/jobDescriptionDraft";
 import { invoiceJobDescriptionFromDraft } from "@/lib/invoiceJobDescription";
+import { invoicePrintTarget, printInvoice } from "@/lib/printInvoice";
 import { Link } from "wouter";
 
 // Lead jobs auto-created on the server land with a literal
@@ -3638,8 +3639,24 @@ export function GlobalJobCard({
     openInvoiceRef.current();
   }, [initialOpenInvoice, selectedCustomer?.id]);
 
-  // Handle print click
-  const handlePrintClick = () => {};
+  const invoiceToPrint = invoicePrintTarget(
+    (jobInvoiceResponse as { data?: unknown[] } | undefined)?.data?.[0],
+  );
+
+  // Print the job's saved invoice (the same A4 PDF as Download). No invoice yet: stay quiet
+  // and leave the menu item disabled.
+  const handlePrintClick = () => {
+    if (!invoiceToPrint) return;
+    void printInvoice(invoiceToPrint.id, { invoiceNumber: invoiceToPrint.invoiceNumber }).then((result) => {
+      if (!result.ok) {
+        _originalToast({
+          title: "Couldn't print invoice",
+          description: result.message,
+          variant: "destructive",
+        });
+      }
+    });
+  };
 
   // Handle duplicate click
   const handleDuplicateClick = () => {};
@@ -5264,9 +5281,13 @@ The Treemarkables Team`;
                   Proposal
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handlePrintClick}>
+                <DropdownMenuItem
+                  onClick={handlePrintClick}
+                  disabled={!invoiceToPrint}
+                  data-testid="more-menu-print-invoice"
+                >
                   <Printer className="w-4 h-4 mr-2" />
-                  Print
+                  Print invoice
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleDuplicateClick}>
                   <Copy className="w-4 h-4 mr-2" />

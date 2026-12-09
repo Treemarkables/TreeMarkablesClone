@@ -25,6 +25,8 @@ import {
   Clock,
   AlertCircle,
   Pencil,
+  Printer,
+  Loader2,
   RotateCcw,
   RefreshCw,
   ArrowLeft,
@@ -36,6 +38,7 @@ import type { Job, Customer, Invoice } from "@shared/schema";
 import { jobAlreadySentToXero, jobShowsPaidBadge } from "@shared/jobPaymentDisplay";
 import { PaidStatusBadge } from "@/components/PaidStatusBadge";
 import { GlobalJobCard } from "@/components/GlobalJobCard";
+import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 
 interface ApiResponse<T> {
   success: boolean;
@@ -64,6 +67,7 @@ export default function Invoices() {
   });
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const { toast } = useToast();
+  const { printInvoiceById, printingId } = usePrintInvoice();
 
   // Fetch all invoices with customer and job data
   const { data: invoicesResponse, isLoading } = useQuery<
@@ -564,7 +568,25 @@ export default function Invoices() {
                       )}
                     </div>
 
-                    <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="gap-2"
+                        disabled={printingId === invoice.id}
+                        onClick={() => {
+                          void printInvoiceById(invoice.id, invoice.invoiceNumber);
+                        }}
+                        data-testid={`button-print-invoice-${invoice.id}`}
+                      >
+                        {printingId === invoice.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Printer className="h-4 w-4" />
+                        )}
+                        Print
+                      </Button>
                       <Button
                         variant="outline"
                         size="sm"

@@ -28,8 +28,10 @@ import {
   Download,
   Landmark,
   Loader2,
+  Printer,
   X,
 } from "lucide-react";
+import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { PaidStatusBadge } from "@/components/PaidStatusBadge";
 
 interface InvoiceSection {
@@ -92,6 +94,7 @@ export default function InvoiceView() {
   });
 
   const { toast } = useToast();
+  const { printInvoiceById, printingId } = usePrintInvoice();
 
   const { data: response, isLoading, refetch } = useQuery<{
     success: boolean;
@@ -373,6 +376,22 @@ export default function InvoiceView() {
                         Pay now
                       </Button>
                     )}
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    data-testid="button-print-invoice"
+                    disabled={printingId === invoice.id}
+                    onClick={() => {
+                      void printInvoiceById(invoice.id, invoice.invoiceNumber);
+                    }}
+                  >
+                    {printingId === invoice.id ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <Printer className="w-4 h-4 mr-2" />
+                    )}
+                    Print
+                  </Button>
                   <Button asChild variant="outline" size="lg">
                     <a
                       href={`/api/invoices/${invoice.id}/pdf`}
