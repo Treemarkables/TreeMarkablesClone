@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { resolveBillingName } from "@shared/orgOnlyBilling";
+import { formatIsoCalendarDateInTimeZone, invoicePreviewDates } from "@shared/dateUtils";
 import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
@@ -405,12 +406,12 @@ export function InvoiceBuilder({
     // Initialise the due date: prefer existing invoice's due date, else default from settings
     const existingDue = existingInvoices.length > 0 ? existingInvoices[0]?.dueDate : null;
     if (existingDue) {
-      setCustomDueDate(new Date(existingDue).toISOString().split("T")[0]);
+      setCustomDueDate(formatIsoCalendarDateInTimeZone(existingDue));
     } else {
       const defaultDays = (businessSettings as any)?.data?.invoicePaymentDays ?? 7;
       const d = new Date();
       d.setDate(d.getDate() + defaultDays);
-      setCustomDueDate(d.toISOString().split("T")[0]);
+      setCustomDueDate(formatIsoCalendarDateInTimeZone(d));
     }
 
     // Get proposals and quotes
@@ -702,9 +703,9 @@ export function InvoiceBuilder({
           customData: {
             address: editableAddress,
             contactName: editableContactName || undefined,
-            dueDate: customDueDate || new Date(Date.now() + invoicePaymentDays * 24 * 60 * 60 * 1000)
-              .toISOString()
-              .split("T")[0],
+            dueDate: customDueDate || formatIsoCalendarDateInTimeZone(
+              Date.now() + invoicePaymentDays * 24 * 60 * 60 * 1000,
+            ),
             notes: editableNotes,
             description: editableDescription,
             lineItems: formattedLineItems,
@@ -1204,6 +1205,12 @@ export function InvoiceBuilder({
 
   const { subtotal, gst, total } = calculateTotals();
   const isLoading = loadingProposals || loadingQuotes;
+  const previewDates = invoicePreviewDates({
+    storedIssueDate: createdInvoice?.issueDate,
+    storedDueDate: createdInvoice?.dueDate,
+    customDueDate,
+    paymentDays: invoicePaymentDays,
+  });
 
   return (
     <>
@@ -2150,10 +2157,8 @@ export function InvoiceBuilder({
                       jobId: job.id,
                       amount: subtotal.toString(),
                       status: "draft" as const,
-                      dueDate: new Date(
-                        Date.now() + invoicePaymentDays * 24 * 60 * 60 * 1000,
-                      ).toISOString(),
-                      issueDate: new Date().toISOString(),
+                      dueDate: previewDates.dueDate,
+                      issueDate: previewDates.issueDate,
                       items: lineItems.map(toStoredExGst).map((item) => ({
                         description: item.description,
                         quantity: item.quantity,

@@ -297,3 +297,122 @@ export function hasUpcomingBookingNZ(
   // Dates are sorted ascending, so the last entry is the booking's final day.
   return dates.length > 0 && dates[dates.length - 1] >= todayNZ;
 }
+
+/**
+ * Business settings do not store a timezone. Customer-facing invoice dates
+ * use this zone unless a valid IANA zone is passed in.
+ */
+export const DEFAULT_BUSINESS_TIMEZONE = 'Pacific/Auckland';
+
+/** IANA zone from business settings, or Pacific/Auckland when none is set. */
+export function businessTimeZone(settings: object | null | undefined): string {
+  const candidate =
+    settings && 'timezone' in settings ? settings.timezone : undefined;
+  const raw = typeof candidate === 'string' ? candidate.trim() : '';
+  if (!raw) return DEFAULT_BUSINESS_TIMEZONE;
+  try {
+    new Intl.DateTimeFormat('en-NZ', { timeZone: raw }).format(0);
+    return raw;
+  } catch {
+    return DEFAULT_BUSINESS_TIMEZONE;
+  }
+}
+
+/** Calendar date in `timeZone` via Intl. Invalid instants return ''. */
+export function formatCalendarDateInTimeZone(
+  value: Date | string | number,
+  timeZone: string = DEFAULT_BUSINESS_TIMEZONE,
+  options: Intl.DateTimeFormatOptions = {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  },
+): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const zone = businessTimeZone({ timezone: timeZone });
+  return date.toLocaleDateString('en-NZ', { ...options, timeZone: zone });
+}
+
+/** YYYY-MM-DD calendar date in `timeZone`, not the UTC date from toISOString(). */
+export function formatIsoCalendarDateInTimeZone(
+  value: Date | string | number,
+  timeZone: string = DEFAULT_BUSINESS_TIMEZONE,
+): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const zone = businessTimeZone({ timezone: timeZone });
+  const parts = new Intl.DateTimeFormat('en-NZ', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === 'year')?.value ?? '';
+  const month = parts.find((part) => part.type === 'month')?.value ?? '';
+  const day = parts.find((part) => part.type === 'day')?.value ?? '';
+  if (!year || !month || !day) return '';
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Xero Date / DueDate. Stored invoice timestamps win; otherwise today and
+ * today+7, both as Pacific/Auckland calendar dates (not UTC).
+ */
+export function nzInvoiceCalendarDates(
+  invoice: { issueDate?: Date | string | null; dueDate?: Date | string | null } | null | undefined,
+  now: Date = new Date(),
+): { date: string; dueDate: string } {
+  const zone = DEFAULT_BUSINESS_TIMEZONE;
+  const issued = invoice?.issueDate
+    ? formatIsoCalendarDateInTimeZone(invoice.issueDate, zone)
+    : '';
+  const due = invoice?.dueDate
+    ? formatIsoCalendarDateInTimeZone(invoice.dueDate, zone)
+    : '';
+  const fallbackDue = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  return {
+    date: issued || formatIsoCalendarDateInTimeZone(now, zone),
+    dueDate: due || formatIsoCalendarDateInTimeZone(fallbackDue, zone),
+  };
+}
+
+/**
+ * Dates passed into the Invoice Builder preview.
+ * issueDate = stored issue date, else now.
+ * dueDate = the Due date field, else the stored due date, else issue + payment days.
+ */
+export function invoicePreviewDates(args: {
+  storedIssueDate?: string | null;
+  storedDueDate?: string | null;
+  customDueDate?: string | null;
+  paymentDays: number;
+  now?: Date;
+}): { issueDate: string; dueDate: string } {
+  const now = args.now ?? new Date();
+  const issueDate = args.storedIssueDate ?? now.toISOString();
+  const days = Number.isFinite(args.paymentDays) ? args.paymentDays : 7;
+  if (args.customDueDate) return { issueDate, dueDate: args.customDueDate };
+  if (args.storedDueDate) return { issueDate, dueDate: args.storedDueDate };
+  const base = new Date(issueDate);
+  const fromMs = Number.isNaN(base.getTime()) ? now.getTime() : base.getTime();
+  return {
+    issueDate,
+    dueDate: new Date(fromMs + days * 24 * 60 * 60 * 1000).toISOString(),
+  };
+}
+
+/**
+ * InvoiceTemplate date fallbacks: a missing issue date is now, and a missing
+ * due date is seven local calendar days after the issue date (date-fns addDays).
+ */
+export function resolveInvoiceTemplateDates(
+  invoice: { issueDate?: string | Date | null; dueDate?: string | Date | null },
+  now: Date = new Date(),
+): { issueDate: Date; dueDate: Date } {
+  const issueDate = invoice.issueDate ? new Date(invoice.issueDate) : new Date(now.getTime());
+  if (invoice.dueDate) return { issueDate, dueDate: new Date(invoice.dueDate) };
+  const dueDate = new Date(issueDate.getTime());
+  dueDate.setDate(dueDate.getDate() + 7);
+  return { issueDate, dueDate };
+}

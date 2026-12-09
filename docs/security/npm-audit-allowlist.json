@@ -91,6 +91,160 @@
       "severity": "high",
       "reason": "Same sharp 0.34.4 pin; libheif CVEs fixed in 0.35.4. Dedicated bump PR.",
       "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-25mm-r35j-6hgm",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Transitive via @capacitor/cli@8.5.2 (tar ^7.5.3, locked 7.5.22). UnpackSync can stall after a failing entry. Fixed in tar 8.0.2+, which that range cannot install. Capacitor packs native projects; the app does not extract untrusted archives with this copy. package.json overrides are off-limits.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-mhqm-9wj8-w7r4",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Nested symlink plus '..' can escape extraction. Fix is tar 8.0.2+ (major, outside the range).",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-jmj2-9c5q-vw73",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Linkpath ending in '/.' can escape extraction. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-hqgx-p3r3-2cfg",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Backslash separator can escape extraction on non-Windows. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-gvrf-jx37-rjv5",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Lexical '..' after an in-archive symlink can escape extraction. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-6wwr-g865-f46r",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Nested symlink target can escape the extraction root. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-4pf9-5fpx-xmr6",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Symlink chain can escape the extraction directory. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-3wwj-8j6r-q339",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Chained-symlink containment regression since tar 7.5.5. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-98v3-7xjr-fg83",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Async extract can deadlock when a linkpath is a relative of its own path. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-wpwg-r92p-fjjh",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Incomplete NUL truncation in ustar/GNU/PAX names. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-rgjp-p5j7-w36x",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. PAX headers split on newlines instead of length. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-qv2w-fc3h-pm27",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. PAX size applied to GNU/PAX meta entries. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-mpg7-vg3p-wc3m",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Newline injection in PAX records can forge the entry path. Fix is tar 8.0.2+. This copy is not used to extract untrusted uploads.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-ffhw-4r4q-5cwv",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Global PAX header can inject linkpath. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-7c32-79xj-j3jp",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Path-reservation bookkeeping can exhaust memory or CPU. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-72fp-85cc-g945",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. A 4-byte zstd header throws when Node has no native zstd. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-ph3c-p786-j4rp",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Non-finite PAX size bypasses validation. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-xm6h-2993-3ch9",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Unbounded symlink depth makes getDirs quadratic. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-9hmx-4f52-v64x",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Decompression is buffered without backpressure. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-9239-v992-p74f",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Unbounded allocation bypasses maxDecompressionRatio. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-5qxq-cgm8-6j7r",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Async extract deep linkpath reaches quadratic getDirs. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-343g-5v7x-x325",
+      "package": "tar",
+      "severity": "high",
+      "reason": "Same @capacitor/cli tar ^7.5.3 pin. Uncapped linkpath drives quadratic getDirs. Fix is tar 8.0.2+.",
+      "expires": "2026-12-18"
     }
   ]
 }
