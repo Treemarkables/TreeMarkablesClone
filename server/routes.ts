@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { resolveBillingName } from "@shared/orgOnlyBilling";
+import { collectCustomerSiteAddresses, composeCustomerAddress, isMeaningfulAddress } from "@shared/customerSiteAddresses";
 import express from "express";
 import { Webhook as SvixWebhook } from 'svix';
 import { addClient, removeClient, broadcast } from "./sseManager";
@@ -4665,6 +4666,35 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
   // CUSTOMER CONTACTS — multiple people under one customer org
   // ========================================
 
+  // Known sites for the new-job address picker. Derived from the customer
+  // record, past jobs, and contact addresses — no extra table.
+  app.get('/api/customers/:id/site-addresses', async (req: Request, res: Response) => {
+    try {
+      const customer = await storage.getCustomer(req.params.id);
+      if (!customer) {
+        return res.status(404).json({ success: false, message: 'Customer not found' });
+      }
+      const businessId = currentBusinessId();
+      if (businessId && customer.businessId && customer.businessId !== businessId) {
+        return res.status(404).json({ success: false, message: 'Customer not found' });
+      }
+      const excludeJobId = typeof req.query.excludeJobId === 'string' ? req.query.excludeJobId : '';
+      const [jobs, contacts] = await Promise.all([
+        storage.listCustomerJobAddresses(customer.id),
+        storage.getCustomerContacts(customer.id),
+      ]);
+      const options = collectCustomerSiteAddresses({
+        primaryAddress: composeCustomerAddress(customer),
+        jobs: jobs.filter((job) => job.id !== excludeJobId),
+        contacts: contacts.filter((contact) => !businessId || !contact.businessId || contact.businessId === businessId),
+      }).slice(0, 40);
+      res.json({ success: true, data: options });
+    } catch (error) {
+      console.error('Error listing customer site addresses:', error);
+      res.status(500).json({ success: false, message: 'Error listing site addresses' });
+    }
+  });
+
   app.get('/api/customers/:id/contacts', async (req: Request, res: Response) => {
     try {
       const contacts = await storage.getCustomerContacts(req.params.id);
@@ -5975,9 +6005,10 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
           if (customer) {
             const customerUpdates: Partial<InsertCustomer> = {};
             
-            // Sync address
-            if (job.address && job.address.trim() !== '') {
-              customerUpdates.address = job.address;
+            // Fill a blank customer address from the job. A different site on
+            // this job must not replace the address already stored on the customer.
+            if (isMeaningfulAddress(job.address) && !isMeaningfulAddress(customer.address)) {
+              customerUpdates.address = job.address!.trim();
             }
             
             // Sync phone
@@ -7293,9 +7324,10 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
           if (customer) {
             const customerUpdates: Partial<InsertCustomer> = {};
             
-            // Sync address
-            if (job.address && job.address.trim() !== '') {
-              customerUpdates.address = job.address;
+            // Fill a blank customer address from the job. A different site on
+            // this job must not replace the address already stored on the customer.
+            if (isMeaningfulAddress(job.address) && !isMeaningfulAddress(customer.address)) {
+              customerUpdates.address = job.address!.trim();
             }
             
             // Sync phone
@@ -7668,9 +7700,10 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
           if (customer) {
             const customerUpdates: Partial<InsertCustomer> = {};
             
-            // Sync address
-            if (job.address && job.address.trim() !== '') {
-              customerUpdates.address = job.address;
+            // Fill a blank customer address from the job. A different site on
+            // this job must not replace the address already stored on the customer.
+            if (isMeaningfulAddress(job.address) && !isMeaningfulAddress(customer.address)) {
+              customerUpdates.address = job.address!.trim();
             }
             
             // Sync phone

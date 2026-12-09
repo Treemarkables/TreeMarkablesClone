@@ -326,6 +326,13 @@ export interface IStorage {
   getJobByJobNumber(jobNumber: string, senderEmail?: string): Promise<Job | undefined>;
   updateJob(id: string, updates: Partial<InsertJob>): Promise<Job>;
   getJobsByCustomer(customerId: string): Promise<Job[]>;
+  listCustomerJobAddresses(customerId: string): Promise<Array<{
+    id: string;
+    address: string | null;
+    jobNumber: string | null;
+    createdAt: Date | null;
+    updatedAt: Date | null;
+  }>>;
   getJobsByStatus(status: string): Promise<Job[]>;
   getUninvoicedCompletedJobs(completedBetween: { from: Date; to: Date }): Promise<Job[]>;
   getJobsScheduledAroundNZDate(nzDate: string): Promise<Array<Job & { customerName: string | null }>>;
@@ -2053,6 +2060,26 @@ class DatabaseStorage implements IStorage {
     return await db.select().from(schema.jobs)
       .where(eq(schema.jobs.customerId, customerId))
       .orderBy(desc(schema.jobs.createdAt));
+  }
+
+  // Address + job number only. The new-job site picker reads this instead of
+  // every column on every historical job.
+  async listCustomerJobAddresses(customerId: string): Promise<Array<{
+    id: string;
+    address: string | null;
+    jobNumber: string | null;
+    createdAt: Date | null;
+    updatedAt: Date | null;
+  }>> {
+    return await db.select({
+      id: schema.jobs.id,
+      address: schema.jobs.address,
+      jobNumber: schema.jobs.jobNumber,
+      createdAt: schema.jobs.createdAt,
+      updatedAt: schema.jobs.updatedAt,
+    }).from(schema.jobs).where(
+      andBusiness(schema.jobs.businessId, eq(schema.jobs.customerId, customerId)),
+    );
   }
 
   async getJobsByStatus(status: string): Promise<Job[]> {
