@@ -117,6 +117,34 @@ export function useOnlyUnconfirmed(): [boolean, (v: boolean) => void] {
   return [v, setOnlyUnconfirmed];
 }
 
+// ── Council-only filter ───────────────────────────────────────────────────────
+// Orthogonal to status and lane. When on, the board shows only Gisborne
+// District Council jobs (see shared/councilJobFilter.ts). Session memory only,
+// same as the status chips — not written to localStorage or the URL.
+let _councilOnly = false;
+const _councilOnlyListeners = new Set<() => void>();
+
+function notifyCouncilOnly() {
+  _councilOnlyListeners.forEach((fn) => fn());
+}
+
+export function setCouncilOnly(v: boolean) {
+  _councilOnly = v;
+  notifyCouncilOnly();
+}
+
+export function useCouncilOnly(): [boolean, (v: boolean) => void] {
+  const [v, setLocal] = useState(_councilOnly);
+
+  useEffect(() => {
+    const sync = () => setLocal(_councilOnly);
+    _councilOnlyListeners.add(sync);
+    return () => { _councilOnlyListeners.delete(sync); };
+  }, []);
+
+  return [v, setCouncilOnly];
+}
+
 // ── Constants ─────────────────────────────────────────────────────────────────
 // Note: `"scheduled"` here is a FILTER value, not a job status. The job
 // status `'scheduled'` was retired 2026-05 — the "Scheduled" chip filters
