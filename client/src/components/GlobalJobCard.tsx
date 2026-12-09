@@ -89,6 +89,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
 import { AddressAutocomplete } from "./AddressAutocomplete";
+import { CustomerSiteAddressPicker } from "./CustomerSiteAddressPicker";
 import { ProposalBuilderV2 } from "./ProposalBuilderV2";
 import { InvoiceBuilder } from "./InvoiceBuilder";
 import { CompleteAndInvoiceDialog } from "./CompleteAndInvoiceDialog";
@@ -6893,6 +6894,27 @@ The Treemarkables Team`;
 
                       {/* Address and other fields */}
                       <div className="space-y-4">
+                        {!editingJob?.id && watchedCustomerId && !watchedIsNewCustomer && (
+                          <CustomerSiteAddressPicker
+                            customerId={watchedCustomerId}
+                            value={watchedAddress}
+                            onSelect={(next) => {
+                              // The job form's inferred field types are legacy-broken
+                              // (string is not assignable). Write through the same
+                              // setValue the rest of this card uses, without adding
+                              // another checked call.
+                              const setField = form.setValue as unknown as (
+                                name: string,
+                                value: string,
+                                options?: { shouldDirty?: boolean },
+                              ) => void;
+                              setField("address", next, { shouldDirty: true });
+                              if (form.getValues("sameAsJobAddress") !== false) {
+                                setField("billingAddress", next, { shouldDirty: true });
+                              }
+                            }}
+                          />
+                        )}
                         {/* Address - two lines */}
                         <FormField
                           control={form.control}
@@ -6901,6 +6923,7 @@ The Treemarkables Team`;
                             <FormItem className="mt-1">
                               <FormControl>
                                 <AddressAutocomplete
+                                  id="job-site-address"
                                   value={field.value || ""}
                                   onChange={(newAddress) => {
                                     field.onChange(newAddress);

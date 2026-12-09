@@ -27,6 +27,7 @@ interface AddressAutocompleteProps {
   "data-testid"?: string;
   mode?: "full" | "street" | "city" | "region"; // Different modes for different field types
   bare?: boolean; // When true, drop the default px-4 wrapper padding (for inline use inside already-padded cards)
+  id?: string;
 }
 
 interface AddySuggestion {
@@ -54,6 +55,7 @@ export function AddressAutocomplete({
   "data-testid": testId,
   mode = "full",
   bare = false,
+  id,
 }: AddressAutocompleteProps) {
   const [suggestions, setSuggestions] = useState<AddySuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -347,6 +349,7 @@ export function AddressAutocomplete({
       <div className="relative">
         <Input
           ref={inputRef}
+          id={id}
           value={formatAddress(value)}
           onChange={(e) => handleInputChange(e.target.value)}
           onKeyDown={handleKeyDown}

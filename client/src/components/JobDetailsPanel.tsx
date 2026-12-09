@@ -17,7 +17,7 @@
  *   - Voice transcription wired into the textareas
  *   - "Notify on arrival" toggle (not a real DB field — needs design call)
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { MapPin, ChevronDown, Mic, MicOff, Lock, UserPlus, Pencil, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
@@ -35,9 +35,16 @@ import { useToast } from "@/hooks/use-toast";
 import { useSpeechToText } from "@/hooks/useSpeechToText";
 import { SpeechToQuote } from "@/components/SpeechToQuote";
 import { AddressAutocomplete, type ParsedAddress } from "@/components/AddressAutocomplete";
+import { CustomerSiteAddressPicker } from "@/components/CustomerSiteAddressPicker";
+import { composeCustomerAddress } from "@shared/customerAddress";
+import {
+  addressKey,
+  isMeaningfulAddress,
+} from "@shared/customerSiteAddresses";
 import { JobSiteMapSection } from "@/components/JobSiteMapSection";
 import { AiPolishDescription } from "@/components/AiPolishDescription";
 import { JobTimerControl } from "@/components/JobTimerControl";
+import { patchDispatchJobInCache } from "@/lib/dispatchJobsCache";
 import { EquipmentQuickPick, insertAtCaret } from "@/components/EquipmentQuickPick";
 import { JobEquipmentChips } from "@/components/JobEquipmentChips";
 
@@ -70,6 +77,8 @@ interface JobShape {
   customerConfirmed?: boolean | null;
   customerId?: string | null;
   address?: string | null;
+  billingAddress?: string | null;
+  sameAsJobAddress?: boolean | null;
   // Job-level contact (overrides customer contact for this job).
   jobContactFirstName?: string | null;
   jobContactLastName?: string | null;
@@ -106,53 +115,6 @@ interface CustomerShape {
   phone?: string | null;
   mobile?: string | null;
 }
-
-// Lead jobs auto-created on the server land with a literal `address:
-// "Address not specified"` placeholder (see server/routes.ts:2663, :2927
-// and storage.ts:2267, :4133). Treat that placeholder as "no address" for
-// every guard / display path; otherwise linkCustomer's hasJobAddress check
-// trips on the placeholder and skips auto-fill.
-const PLACEHOLDER_ADDRESS_RE = /^\s*address not specified\s*$/i;
-function isMeaningfulAddress(value: string | null | undefined): boolean {
-  if (!value) return false;
-  const trimmed = value.trim();
-  if (!trimmed) return false;
-  return !PLACEHOLDER_ADDRESS_RE.test(trimmed);
-}
-
-// Many imported customers have a null `customers.address` but populated
-// `city`/`region`. A second slice of imports had the street address typed
-// into the `name` field itself ("175 gaddums", "21 Stanley road") — for
-// those the address columns are all empty and the name pattern-matches
-// "<digits> <word>". Compose a best-effort address from whichever of those
-// the customer has, so picking still surfaces something to display + save.
-// Mirrors the helper in GlobalJobCard.tsx — kept local to avoid a shared
-// import that has to thread through too many call sites.
-function composeCustomerAddress(
-  customer:
-    | {
-        address?: string | null;
-        city?: string | null;
-        region?: string | null;
-        name?: string | null;
-      }
-    | null
-    | undefined,
-): string {
-  if (!customer) return "";
-  const street = (customer.address || "").trim();
-  if (street) return street;
-  const parts = [customer.city, customer.region]
-    .map((p) => (p || "").trim())
-    .filter(Boolean);
-  if (parts.length) return parts.join(", ");
-  // Last-resort fallback: many imports stored the address in the name field.
-  // Heuristic: starts with one or more digits, whitespace, then a word.
-  const name = (customer.name || "").trim();
-  if (/^\d+\s+\S/.test(name)) return name;
-  return "";
-}
-
 
 export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
   const queryClient = useQueryClient();
@@ -467,18 +429,75 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
   const statusChip = getJobStatusChip(status);
   const statusLabel = statusChip.label;
 
+  // While this is set, the card offers the client's other sites. Set only
+  // when a customer is linked onto a job that has no real address yet
+  // (Create → lead, quote, work order, mulch, invoice). Opening an older
+  // job does not write a default address just by viewing it.
+  const [choosingSiteFor, setChoosingSiteFor] = useState<string | null>(null);
+
+  const writeJobPatch = useCallback((patch: Partial<JobShape>) => {
+    queryClient.setQueryData(
+      ["/api/jobs", jobId],
+      (old: { success?: boolean; data?: JobShape } | undefined) => {
+        if (!old?.data) return old;
+        return { ...old, data: { ...old.data, ...patch } };
+      },
+    );
+    if (typeof patch.address === "string") {
+      void patchDispatchJobInCache(jobId, {
+        address: patch.address,
+        ...(typeof patch.billingAddress === "string"
+          ? { billingAddress: patch.billingAddress }
+          : {}),
+      });
+    }
+  }, [jobId, queryClient]);
+
+  const applySiteAddress = useCallback((next: string) => {
+    const trimmed = next.trim();
+    if (!trimmed) return;
+    setAddress(trimmed);
+    const oldVal = job?.address ?? "";
+    if (addressKey(oldVal) === addressKey(trimmed)) return;
+    const patch: Partial<JobShape> = { address: trimmed };
+    const billing = job?.billingAddress ?? "";
+    const billingFollowsSite = job?.sameAsJobAddress !== false;
+    if (
+      billingFollowsSite &&
+      (!isMeaningfulAddress(billing) ||
+        !isMeaningfulAddress(oldVal) ||
+        addressKey(billing) === addressKey(oldVal))
+    ) {
+      patch.billingAddress = trimmed;
+    }
+    writeJobPatch(patch);
+    saveField.mutate(patch);
+  }, [job?.address, job?.billingAddress, job?.sameAsJobAddress, saveField, writeJobPatch]);
+
   // Link a customer to this job. On first link (no existing job.address),
   // also patch the job's address from the customer so it surfaces in
   // GlobalJobCard / dispatch board / map links without a second save step.
   // Never overwrites a real address the user already set on this job —
   // but the server's "Address not specified" placeholder counts as empty.
+  // Clients with more than one known site then get the address picker;
+  // the customer record stays the default until they choose another.
   const linkCustomer = (c: CustomerShape) => {
     if (!c.id) return;
     const patch: Partial<JobShape> = { customerId: c.id };
     if (!isMeaningfulAddress(job?.address)) {
       const composed = composeCustomerAddress(c);
-      if (composed) patch.address = composed;
+      if (composed) {
+        patch.address = composed;
+        setAddress(composed);
+      }
+      setChoosingSiteFor(c.id);
     }
+    queryClient.setQueryData(
+      ["/api/customers", c.id],
+      (old: { success?: boolean; data?: CustomerShape } | undefined) =>
+        old?.data ? old : { success: true, data: c },
+    );
+    writeJobPatch(patch);
     saveField.mutate(patch);
   };
 
@@ -588,10 +607,20 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
             </div>
           )}
 
+          {choosingSiteFor && choosingSiteFor === customerId && (
+            <CustomerSiteAddressPicker
+              customerId={choosingSiteFor}
+              excludeJobId={jobId}
+              value={address}
+              onSelect={applySiteAddress}
+            />
+          )}
+
           <div className="flex items-start gap-1.5 mt-2">
             <MapPin className="w-3.5 h-3.5 text-muted-foreground/70 flex-shrink-0 mt-2" />
             <div className="flex-1 min-w-0">
               <AddressAutocomplete
+                id="job-site-address"
                 value={address}
                 onChange={setAddress}
                 onAddressSelect={(parsed: ParsedAddress) => {
