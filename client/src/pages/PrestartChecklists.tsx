@@ -26,6 +26,7 @@ import { Plus, Trash2, Eye, ClipboardList, Loader2, Lock, Pencil, Copy, Settings
 import { format } from "date-fns";
 import type { PrestartChecklistTemplate, PrestartChecklist } from "@shared/schema";
 import SignaturePad from "@/components/SignaturePad";
+import { EquipmentOnTodaysJobs } from "@/components/EquipmentOnTodaysJobs";
 
 // jsonb shapes are loosely typed in the schema; describe them locally and
 // read templates/checklists through intersection types instead of casting.
@@ -268,6 +269,13 @@ export default function PrestartChecklists() {
           </Button>
         </div>
       </div>
+
+      <EquipmentOnTodaysJobs
+        onUse={(name) => {
+          setEquipmentName(name);
+          setIsNewOpen(true);
+        }}
+      />
 
       {/* Filter */}
       <div className="flex items-center gap-2">

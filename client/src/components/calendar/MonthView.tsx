@@ -15,6 +15,7 @@ import {
   isToday,
 } from "date-fns";
 import { Check, MessageSquare, Reply } from "lucide-react";
+import { JobEquipmentWarningMark } from "@/components/JobEquipmentWarningMark";
 import { getJobScheduledNZDates } from "@shared/dateUtils";
 import type { CalendarJob } from "./calendarMath";
 import { assignGanttLanes } from "./calendarMath";
@@ -238,6 +239,7 @@ export function MonthView({
                         >
                           {custName}
                         </span>
+                        <JobEquipmentWarningMark jobId={seg.job.id} />
                         {seg.job.customerConfirmed && (
                           <Check
                             className="h-3 w-3 shrink-0"

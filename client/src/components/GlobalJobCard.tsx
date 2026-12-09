@@ -99,6 +99,7 @@ import { JobChecklistPanel } from "./JobChecklistPanel";
 import { useRoleChecklistFeature } from "@/hooks/useRoleChecklistFeature";
 import { JobQuotingPanel } from "./JobQuotingPanel";
 import { JobCardMobile } from "./JobCardMobile";
+import { JobEquipmentNeeded } from "./JobEquipmentNeeded";
 import { JobCardDesktop } from "./JobCardDesktop";
 import { StaffTimeManager } from "./StaffTimeManager";
 import { StaffTimeTracker } from "./StaffTimeTracker";
@@ -755,11 +756,11 @@ export function GlobalJobCard({
     string | undefined
   >(undefined);
 
-  // Equipment addition state
-  const [isAddingEquipment, setIsAddingEquipment] = useState(false);
-  const [selectedEquipment, setSelectedEquipment] = useState<
-    Array<{ id: string; equipment: string; checked: boolean }>
-  >([]);
+  // Equipment needed, chosen before the job exists. Saved with the create request.
+  const [equipmentNeeded, setEquipmentNeeded] = useState<{
+    equipmentIds: string[];
+    otherLabels: string[];
+  }>({ equipmentIds: [], otherLabels: [] });
 
   // Booking cancellation state
   const [cancelBookingDialogOpen, setCancelBookingDialogOpen] = useState(false);
@@ -785,8 +786,6 @@ export function GlobalJobCard({
   const [internalNotesPopupOpen, setInternalNotesPopupOpen] = useState(false);
   const [internalNotesDraft, setInternalNotesDraft] = useState("");
   const [internalNotesFocused, setInternalNotesFocused] = useState(false);
-
-  const [gearDialogOpen, setGearDialogOpen] = useState(false);
 
   // Double-tap detection for mobile description
   const [lastDescriptionTap, setLastDescriptionTap] = useState(0);
@@ -1369,7 +1368,6 @@ export function GlobalJobCard({
       setIsPhotoCaptureOpen(false);
       setIsSpeechToQuoteOpen(false);
       setIsCatalogModalOpen(false);
-      setGearDialogOpen(false);
       setCallPickerOpen(false);
       setCancelBookingDialogOpen(false);
       setLinkClientDialogOpen(false);
@@ -2654,8 +2652,7 @@ export function GlobalJobCard({
       const jobData = {
         ...data,
         customerId: customerId,
-        equipmentChecklist:
-          selectedEquipment.length > 0 ? selectedEquipment : undefined,
+        equipmentNeeded,
       };
 
       const response = await apiRequest("POST", "/api/jobs", jobData);
@@ -2711,7 +2708,7 @@ export function GlobalJobCard({
         setCreatedJobId(jobId);
         setInternalMode("edit");
         setDescriptionPopupOpen(false); // Close popup after mode transition so split-screen renders cleanly
-        setSelectedEquipment([]); // Reset equipment selection for next create
+        setEquipmentNeeded({ equipmentIds: [], otherLabels: [] });
 
         // Upload any pending photos that were added before job was saved.
         // Send them all in one batch so they land in a single diary entry
@@ -3118,24 +3115,6 @@ export function GlobalJobCard({
       setPaidNotesValue(invoice.paidNotes || "");
     }
   }, [jobInvoiceResponse]);
-
-  // Fetch all equipment for quick-add dropdown — only when billing tab is
-  // active (matches materials/services gating above). Falls back to [] elsewhere
-  // so the licence-map code below stays correct.
-  const { data: equipmentData } = useQuery({
-    queryKey: ["/api/equipment"],
-    enabled: isOpen && (activeTab === "billing" || sidebarTab === "billing"),
-  });
-
-  const allEquipment = Array.isArray((equipmentData as any)?.data)
-    ? (equipmentData as any).data
-    : [];
-
-  // Build a map of equipment name → licenceRequired for inline job card inference
-  const equipmentLicenceMap: Record<string, string | null> = {};
-  for (const eq of allEquipment) {
-    if (eq.name) equipmentLicenceMap[eq.name] = eq.licenceRequired || null;
-  }
 
   // Create quote mutation
   const createQuoteMutation = useMutation({
@@ -7815,16 +7794,15 @@ The Treemarkables Team`;
                           </div>
                         )}
 
-                        {/* ServiceM8-Style Gear List Card - show in both create and edit modes */}
-                        {allEquipment.length > 0 && (
-                          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 md:bg-transparent md:shadow-none md:border-0 md:p-0 md:rounded-none space-y-3">
+                        {/* Equipment needed on create (Dispatch New and Calendar new job). */}
+                        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 md:bg-transparent md:shadow-none md:border-0 md:p-0 md:rounded-none space-y-3">
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
                                 <div className="w-6 h-6 bg-gray-100 rounded flex items-center justify-center">
                                   <Package className="h-4 w-4 text-gray-600" />
                                 </div>
                                 <h3 className="font-bold text-gray-900">
-                                  Gear List
+                                  Equipment needed
                                 </h3>
                               </div>
                               <button
@@ -7845,217 +7823,12 @@ The Treemarkables Team`;
                                 />
                               </button>
                             </div>
-
-                            {/* Multi-select button for equipment */}
-                            <div className="w-[200px]">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-8 text-xs w-full justify-between"
-                                disabled={isAddingEquipment}
-                                onClick={() => setGearDialogOpen(true)}
-                              >
-                                <span className="truncate">
-                                  {(
-                                    mode === "edit"
-                                      ? editingJob?.equipmentChecklist?.length
-                                      : selectedEquipment.length
-                                  )
-                                    ? `${mode === "edit" ? editingJob?.equipmentChecklist?.length : selectedEquipment.length} selected`
-                                    : "Select gear..."}
-                                </span>
-                                <ChevronDown className="h-3 w-3 ml-1 opacity-50" />
-                              </Button>
-
-                              <Dialog
-                                open={gearDialogOpen}
-                                onOpenChange={setGearDialogOpen}
-                              >
-                                <DialogContent className="max-w-sm max-h-[80vh] overflow-hidden flex flex-col">
-                                  <DialogHeader>
-                                    <DialogTitle>Select Gear</DialogTitle>
-                                    <DialogDescription>
-                                      Choose equipment for this job
-                                    </DialogDescription>
-                                  </DialogHeader>
-                                  <div className="flex-1 overflow-y-auto space-y-1 py-2">
-                                    {allEquipment.map((equip: any) => {
-                                      const currentChecklist =
-                                        mode === "edit"
-                                          ? editingJob?.equipmentChecklist || []
-                                          : selectedEquipment;
-                                      const isSelected = currentChecklist.some(
-                                        (item: any) =>
-                                          item.equipment === equip.name,
-                                      );
-                                      return (
-                                        <div
-                                          key={equip.id}
-                                          className={`flex items-center gap-3 px-3 py-3 rounded-lg cursor-pointer active:bg-gray-200 ${isSelected ? "bg-green-50" : "hover:bg-gray-50"}`}
-                                          onClick={async () => {
-                                            const currentList =
-                                              mode === "edit"
-                                                ? editingJob?.equipmentChecklist ||
-                                                  []
-                                                : selectedEquipment;
-
-                                            let updatedChecklist;
-                                            if (isSelected) {
-                                              updatedChecklist =
-                                                currentList.filter(
-                                                  (i: any) =>
-                                                    i.equipment !== equip.name,
-                                                );
-                                            } else {
-                                              const newItem = {
-                                                id: `equip-${Date.now()}-${equip.name}`,
-                                                equipment: equip.name,
-                                                checked: false,
-                                              };
-                                              updatedChecklist = [
-                                                ...currentList,
-                                                newItem,
-                                              ];
-                                            }
-
-                                            if (
-                                              mode === "edit" &&
-                                              editingJob?.id
-                                            ) {
-                                              // Optimistic update - update UI immediately
-                                              queryClient.setQueryData(
-                                                ["/api/jobs", editingJob.id],
-                                                (oldData: any) => {
-                                                  if (!oldData) return oldData;
-                                                  return {
-                                                    ...oldData,
-                                                    data: {
-                                                      ...oldData.data,
-                                                      equipmentChecklist:
-                                                        updatedChecklist,
-                                                    },
-                                                  };
-                                                },
-                                              );
-
-                                              // Background save - don't await
-                                              apiRequest(
-                                                "PATCH",
-                                                `/api/jobs/${editingJob.id}`,
-                                                {
-                                                  equipmentChecklist:
-                                                    updatedChecklist,
-                                                },
-                                              ).catch((error) =>
-                                                console.error(
-                                                  "Error saving equipment:",
-                                                  error,
-                                                ),
-                                              );
-                                            } else {
-                                              // Create mode - just update local state
-                                              setSelectedEquipment(
-                                                updatedChecklist,
-                                              );
-                                            }
-                                          }}
-                                        >
-                                          <div
-                                            className={`h-5 w-5 border-2 rounded flex items-center justify-center ${isSelected ? "bg-green-600 border-green-600" : "border-gray-300"}`}
-                                          >
-                                            {isSelected && (
-                                              <Check className="h-3.5 w-3.5 text-white" />
-                                            )}
-                                          </div>
-                                          <span className="text-base">
-                                            {equip.name}
-                                          </span>
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                </DialogContent>
-                              </Dialog>
-                            </div>
-
-                            {/* Selected equipment as removable tags */}
-                            {((mode === "edit" &&
-                              editingJob?.equipmentChecklist &&
-                              editingJob.equipmentChecklist.length > 0) ||
-                              (mode === "create" &&
-                                selectedEquipment.length > 0)) && (
-                              <div className="flex flex-wrap gap-1">
-                                {(mode === "edit"
-                                  ? editingJob?.equipmentChecklist || []
-                                  : selectedEquipment
-                                ).map((item: any) => (
-                                  <Badge
-                                    key={item.id}
-                                    variant="secondary"
-                                    className="h-6 text-xs bg-gray-100 text-gray-800 hover:bg-gray-200 cursor-pointer flex items-center gap-1"
-                                    title={equipmentLicenceMap[item.equipment] ? `Requires: ${equipmentLicenceMap[item.equipment]}` : undefined}
-                                    onClick={() => {
-                                      const currentList =
-                                        mode === "edit"
-                                          ? editingJob?.equipmentChecklist || []
-                                          : selectedEquipment;
-                                      const updatedChecklist =
-                                        currentList.filter(
-                                          (i: any) =>
-                                            i.equipment !== item.equipment,
-                                        );
-
-                                      if (mode === "edit" && editingJob?.id) {
-                                        // Optimistic update - update UI immediately
-                                        queryClient.setQueryData(
-                                          ["/api/jobs", editingJob.id],
-                                          (oldData: any) => {
-                                            if (!oldData) return oldData;
-                                            return {
-                                              ...oldData,
-                                              data: {
-                                                ...oldData.data,
-                                                equipmentChecklist:
-                                                  updatedChecklist,
-                                              },
-                                            };
-                                          },
-                                        );
-
-                                        // Background save - don't await
-                                        apiRequest(
-                                          "PATCH",
-                                          `/api/jobs/${editingJob.id}`,
-                                          {
-                                            equipmentChecklist:
-                                              updatedChecklist,
-                                          },
-                                        ).catch((error) =>
-                                          console.error(
-                                            "Error removing equipment:",
-                                            error,
-                                          ),
-                                        );
-                                      } else {
-                                        // Create mode - just update local state
-                                        setSelectedEquipment(updatedChecklist);
-                                      }
-                                    }}
-                                  >
-                                    {item.equipment}
-                                    {equipmentLicenceMap[item.equipment] && (
-                                      <span className="text-[9px] text-orange-600 font-medium ml-0.5 hidden sm:inline">
-                                        ·{equipmentLicenceMap[item.equipment]}
-                                      </span>
-                                    )}
-                                    <X className="w-3 h-3" />
-                                  </Badge>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        )}
+                            <JobEquipmentNeeded
+                              hideHeading
+                              draft={equipmentNeeded}
+                              onDraftChange={setEquipmentNeeded}
+                            />
+                        </div>
 
                         {/* Desktop Job Scope - below Gear List */}
                         <div className="hidden md:block">

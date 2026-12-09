@@ -1,7 +1,8 @@
 import { eq, and, gte, lt, asc } from "drizzle-orm";
 import { db } from "./db";
 import { storage } from "./storage";
-import { withTenant } from "./tenancy/tenantStore";
+import { currentBusinessId, withTenant } from "./tenancy/tenantStore";
+import { labelsForJobs } from "./jobEquipmentService";
 import * as schema from "@shared/schema";
 import { getNZDateString, jobRunsOnNZDate, nzTimeToUTC } from "@shared/dateUtils";
 import {
@@ -129,6 +130,18 @@ export async function buildTodayOverview(employeeId: string): Promise<TodayOverv
 
   const activeTeams = teams.filter((team) => team.isActive !== false);
 
+  const kitBusinessId = currentBusinessId()
+    || employees.find((employee) => employee.id === employeeId)?.businessId
+    || null;
+  let kitByJob = new Map<string, string[]>();
+  if (kitBusinessId) {
+    try {
+      kitByJob = await labelsForJobs(kitBusinessId, jobsToday);
+    } catch (err) {
+      console.error("Error loading today equipment labels:", err);
+    }
+  }
+
   const jobPeopleIds = new Map<string, string[]>();
   const jobRowsById = new Map<string, TodayJobRow>();
   for (const job of jobsToday) {
@@ -147,7 +160,7 @@ export async function buildTodayOverview(employeeId: string): Promise<TodayOverv
       address: job.address?.trim() || "",
       timeLabel: formatTimeRange(job.scheduledStartTime, job.scheduledEndTime),
       people,
-      kit: kitLabels(job.equipment),
+      kit: kitByJob.get(job.id) ?? kitLabels(job.equipment),
       bookedLabel: formatBookedAmount(bookedAmount),
       bookedAmount,
       riskAssessmentStatus: riskLinks.get(job.id)?.riskAssessmentStatus ?? "none",

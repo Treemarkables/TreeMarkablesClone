@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Check, MapPin, MessageSquare } from "lucide-react";
 import { ganttStreetAddress, type JobIdentityColor } from "./calendarMath";
+import { JobEquipmentWarningMark } from "@/components/JobEquipmentWarningMark";
 
 interface DispatchGanttJobCardContentProps {
   address?: string | null;
@@ -14,6 +15,7 @@ interface DispatchGanttJobCardContentProps {
   customerReplyReceived?: boolean;
   showDetails: boolean;
   footer?: ReactNode;
+  jobId?: string;
 }
 
 export function DispatchGanttJobCardContent({
@@ -26,6 +28,7 @@ export function DispatchGanttJobCardContent({
   customerReplyReceived,
   showDetails,
   footer,
+  jobId,
 }: DispatchGanttJobCardContentProps) {
   const street = ganttStreetAddress(address);
   const title = jobName.trim();
@@ -54,6 +57,7 @@ export function DispatchGanttJobCardContent({
         ) : (
           <span className="flex-1" />
         )}
+        {jobId ? <JobEquipmentWarningMark jobId={jobId} /> : null}
         {customerConfirmed && (
           <Check className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={3} style={{ color: color.border }} />
         )}

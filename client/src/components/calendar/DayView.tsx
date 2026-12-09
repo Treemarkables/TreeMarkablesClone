@@ -6,6 +6,7 @@
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { Check, MapPin, MessageSquare } from "lucide-react";
+import { JobEquipmentWarningMark } from "@/components/JobEquipmentWarningMark";
 import { DAILY_REVENUE_TARGET_GST_LABEL } from "@shared/dailyRevenueTarget";
 import {
   GANTT_COL_W,
@@ -264,6 +265,7 @@ export function DayView({ currentDate, onJobClick, data, dnd }: DayViewProps) {
                             <span className="text-[10px] font-semibold leading-tight flex-1 min-w-0 whitespace-normal break-words" style={{ color: c.text }}>
                               {custName}
                             </span>
+                            <JobEquipmentWarningMark jobId={job.id} />
                             {job.customerConfirmed && (
                               <Check className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={3} style={{ color: c.border }} />
                             )}
@@ -447,6 +449,7 @@ export function DayView({ currentDate, onJobClick, data, dnd }: DayViewProps) {
                             <span className="text-[10px] font-semibold leading-tight flex-1 min-w-0 whitespace-normal break-words" style={{ color: c.text }}>
                               {custName}
                             </span>
+                            <JobEquipmentWarningMark jobId={job.id} />
                             {job.customerConfirmed && (
                               <Check className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={3} style={{ color: c.border }} />
                             )}

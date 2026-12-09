@@ -145,6 +145,7 @@ interface ApiResponse<T> {
 import { GrossMarginCalculator } from "@/components/GrossMarginCalculator";
 import { StaffTimeTracker } from "@/components/StaffTimeTracker";
 import { CalendarGrid } from "@/components/CalendarGrid";
+import { JobEquipmentWarningMark } from "@/components/JobEquipmentWarningMark";
 import { DailyRevenueTargetControl } from "@/components/DailyRevenueTargetControl";
 import {
   DndContext,
@@ -3314,6 +3315,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                                         )}
                                       </div>
                                     </div>
+                                    <JobEquipmentWarningMark jobId={job.id} variant="line" />
 
                                     {/* Row 2: Location + Status Badge */}
                                     <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 mb-1">
@@ -3756,6 +3758,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                             )}
                           </div>
                         </div>
+                        <JobEquipmentWarningMark jobId={job.id} variant="line" />
 
                         {/* Row 2: Location + Service Type with Icon + Status Badge */}
                         <div className="flex items-center justify-between gap-2 mb-1.5">
