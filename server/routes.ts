@@ -139,6 +139,8 @@ import {
 import { registerQuoteFollowUpRoutes } from "./quoteFollowUpRoutes";
 import { registerInvoiceXeroRoutes } from "./invoiceXeroRoutes";
 import { registerJobsNotBilledRoutes } from "./jobsNotBilledRoutes";
+import { registerJobEquipmentRoutes } from "./jobEquipmentRoutes";
+import { equipmentJobCounts, jobEquipmentOnDate, replaceJobEquipment } from "./jobEquipmentService";
 import { registerStripePayoutRoutes } from "./stripePayoutRoutes";
 import { reconcileJobPaidFromPayments } from "./jobPaidFromPayments";
 import { ingestStripePayoutWebhook } from "./stripePayoutSync";
@@ -2349,6 +2351,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerQuoteFollowUpRoutes(app);
   registerInvoiceXeroRoutes(app);
   registerJobsNotBilledRoutes(app);
+  registerJobEquipmentRoutes(app);
   
   // ========================================
   // CLIENT-SIDE ERROR LOGGING
@@ -5722,6 +5725,8 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
     try {
       // Preprocess date fields - convert strings to Date objects
       const processedBody = { ...body };
+      const equipmentNeeded = processedBody.equipmentNeeded;
+      delete processedBody.equipmentNeeded;
       if ('equipment' in processedBody) {
         processedBody.equipment = sanitizeJobEquipment(processedBody.equipment);
       }
@@ -5997,6 +6002,17 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
       }
 
       const job = await storage.createJob(validation.data);
+
+      if (equipmentNeeded !== undefined) {
+        const linkBusinessId = job.businessId || currentBusinessId();
+        if (linkBusinessId) {
+          try {
+            await replaceJobEquipment(job.id, linkBusinessId, equipmentNeeded);
+          } catch (equipmentError) {
+            console.error("Error saving equipment needed on new job:", equipmentError);
+          }
+        }
+      }
 
       // Always sync customer info from job card to customer record
       if (job.customerId) {
@@ -21527,9 +21543,23 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
         equipment = await storage.getAllEquipment();
       }
 
+      let withCounts = equipment;
+      const countBusinessId = currentBusinessId();
+      if (countBusinessId) {
+        try {
+          const counts = await equipmentJobCounts(countBusinessId);
+          withCounts = equipment.map((item) => ({
+            ...item,
+            jobCount: counts[item.id] ?? 0,
+          }));
+        } catch (countError) {
+          console.error("Error counting equipment jobs:", countError);
+        }
+      }
+
       res.json({
         success: true,
-        data: equipment
+        data: withCounts
       });
     } catch (error) {
       console.error('Error fetching equipment:', error);
@@ -35128,7 +35158,31 @@ If you cannot find a value, use null. Do not guess.`
         return jDate === date;
       });
 
-      return res.json({ success: true, data: { briefing: briefing || null, jobNotes: notes, jobs: scheduledJobs } });
+      let equipmentByJob = new Map<string, { items: Array<{ label: string; equipmentId: string | null; messages: string[] }>; messages: string[] }>();
+      const briefingBusinessId = currentBusinessId();
+      if (briefingBusinessId) {
+        try {
+          const rows = await jobEquipmentOnDate(briefingBusinessId, date);
+          equipmentByJob = new Map(rows.map((row) => [row.jobId, {
+            items: row.items.map((item) => ({
+              label: item.label,
+              equipmentId: item.equipmentId,
+              messages: item.compliance.map((warning) => warning.message),
+            })),
+            messages: row.messages,
+          }]));
+        } catch (equipmentError) {
+          console.error("Error loading briefing equipment:", equipmentError);
+        }
+      }
+      const jobsWithEquipment = scheduledJobs.map((job) => {
+        const equipment = equipmentByJob.get(job.id);
+        return equipment
+          ? { ...job, equipmentNeeded: equipment.items, equipmentWarnings: equipment.messages }
+          : job;
+      });
+
+      return res.json({ success: true, data: { briefing: briefing || null, jobNotes: notes, jobs: jobsWithEquipment } });
     } catch (error) {
       console.error('Error fetching daily briefing:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch daily briefing' });

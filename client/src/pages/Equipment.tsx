@@ -1578,6 +1578,11 @@ export default function Equipment() {
                     <CardTitle className="text-lg" data-testid={`equipment-name-${item.id}`}>
                       {item.name}
                     </CardTitle>
+                    {typeof item.jobCount === "number" && (
+                      <p className="text-xs text-muted-foreground" data-testid={`equipment-job-count-${item.id}`}>
+                        Used on {item.jobCount} {item.jobCount === 1 ? "job" : "jobs"}
+                      </p>
+                    )}
                     <p className="text-sm text-gray-600">
                       {item.brand} {item.model} {item.year && `(${item.year})`}
                     </p>

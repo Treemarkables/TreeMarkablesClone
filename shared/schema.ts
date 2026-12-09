@@ -496,9 +496,11 @@ export const jobs = pgTable("jobs", {
   assignedTo: text("assigned_to").array(), // Employee IDs for calendar display
   estimatedDuration: integer("estimated_duration"), // hours
   actualDuration: integer("actual_duration"), // hours
-  // Job-level heavy plant from the locked catalogue in jobEquipmentCatalogue.ts.
-  // Stored as the exact UI labels (spaces, no hyphens). Shared on the job — not per person.
+  // Legacy plant labels (catalogue text and older free text). Register links live in
+  // job_equipment. equipment_links_backfilled means those links are the full set,
+  // including when the set is empty.
   equipment: text("equipment").array(),
+  equipmentLinksBackfilled: boolean("equipment_links_backfilled").notNull().default(false),
   specialInstructions: text("special_instructions"),
   beforePhotos: text("before_photos").array(),
   afterPhotos: text("after_photos").array(),
@@ -2565,6 +2567,25 @@ export const updateEquipmentSchema = insertEquipmentSchema.partial();
 export type Equipment = typeof equipment.$inferSelect;
 export type InsertEquipment = z.infer<typeof insertEquipmentSchema>;
 export type UpdateEquipment = z.infer<typeof updateEquipmentSchema>;
+
+// One row per register item or free-text "other" piece of gear on a job.
+// equipment_id and other_label are mutually exclusive (enforced in SQL).
+// Partial unique indexes live in the manual migration, not here.
+export const jobEquipment = pgTable("job_equipment", {
+  businessId: varchar("business_id"),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  jobId: varchar("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+  equipmentId: varchar("equipment_id").references(() => equipment.id, { onDelete: "cascade" }),
+  otherLabel: text("other_label"),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  jobIdx: index("job_equipment_job_idx").on(table.jobId),
+  equipmentIdx: index("job_equipment_equipment_idx").on(table.equipmentId),
+  businessIdx: index("job_equipment_business_idx").on(table.businessId),
+}));
+
+export type JobEquipmentLink = typeof jobEquipment.$inferSelect;
+export type InsertJobEquipmentLink = typeof jobEquipment.$inferInsert;
 
 // Odometer history used to estimate average daily km for RUC warnings.
 // source is 'prestart' | 'manual' | 'ruc_purchase'. A reading is stored only

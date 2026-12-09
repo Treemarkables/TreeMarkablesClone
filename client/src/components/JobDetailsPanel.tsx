@@ -46,7 +46,7 @@ import { AiPolishDescription } from "@/components/AiPolishDescription";
 import { JobTimerControl } from "@/components/JobTimerControl";
 import { patchDispatchJobInCache } from "@/lib/dispatchJobsCache";
 import { EquipmentQuickPick, insertAtCaret } from "@/components/EquipmentQuickPick";
-import { JobEquipmentChips } from "@/components/JobEquipmentChips";
+import { JobEquipmentNeeded } from "@/components/JobEquipmentNeeded";
 
 // The Web Speech API (webkitSpeechRecognition) is present on `window` inside the
 // iOS Capacitor WKWebView but is a silent no-op there — recognition never starts,
@@ -921,10 +921,7 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
           data-testid="internal-notes"
         />
         <div className="mt-3 pt-3 border-t border-orange/25">
-          <div className="text-[12.5px] font-semibold text-orange mb-2">
-            Equipment
-          </div>
-          <JobEquipmentChips jobId={jobId} selected={job?.equipment} />
+          <JobEquipmentNeeded jobId={jobId} />
         </div>
       </div>
 

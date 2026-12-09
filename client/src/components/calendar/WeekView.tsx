@@ -13,6 +13,7 @@ import {
   isSameDay,
 } from "date-fns";
 import { Check, MessageSquare } from "lucide-react";
+import { JobEquipmentWarningMark } from "@/components/JobEquipmentWarningMark";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import type { CalendarJob } from "./calendarMath";
 import { effectiveGanttMins, jobRevenue, formatNZD, revenueChipClass } from "./calendarMath";
@@ -173,6 +174,7 @@ export function WeekView({
                             <div className="font-semibold line-clamp-2 leading-tight flex-1">
                               {getCustomerName(job)}
                             </div>
+                            <JobEquipmentWarningMark jobId={job.id} />
                             {job.customerConfirmed && (
                               <Check className="h-4 w-4 flex-shrink-0" strokeWidth={3} style={{ color: c.border }} />
                             )}

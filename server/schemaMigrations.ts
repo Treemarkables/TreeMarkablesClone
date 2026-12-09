@@ -19,6 +19,7 @@ import type { PoolClient } from "pg";
 import { pool } from "./db";
 import { TREEMARKABLES_BUSINESS_IDS } from "../shared/roleChecklistAccess";
 import { planUntouchedDraftRefresh } from "../shared/quoteFollowUps";
+import { backfillJobEquipmentLinks } from "./jobEquipmentService";
 
 interface Migration {
   // Stable name shown in logs. Append-only — do not rename existing entries.
@@ -1293,6 +1294,59 @@ const MIGRATIONS: Migration[] = [
           await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${table} TO app_tenant`);
         }
       }
+    },
+  },
+  {
+    // Job card equipment needed → equipment register. Same DDL as
+    // migrations/manual/20261209_job_equipment.sql. Backfill copies legacy
+    // text (unique name / rego / phrase, otherwise free-text other).
+    name: "job-equipment-links",
+    statements: [
+      `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS equipment_links_backfilled boolean NOT NULL DEFAULT false`,
+      `CREATE TABLE IF NOT EXISTS job_equipment (
+        business_id varchar,
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        job_id varchar NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+        equipment_id varchar REFERENCES equipment(id) ON DELETE CASCADE,
+        other_label text,
+        created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE INDEX IF NOT EXISTS job_equipment_job_idx ON job_equipment (job_id)`,
+      `CREATE INDEX IF NOT EXISTS job_equipment_equipment_idx ON job_equipment (equipment_id)`,
+      `CREATE INDEX IF NOT EXISTS job_equipment_business_idx ON job_equipment (business_id)`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS job_equipment_job_item_uniq ON job_equipment (job_id, equipment_id) WHERE equipment_id IS NOT NULL`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS job_equipment_job_other_uniq ON job_equipment (job_id, lower(other_label)) WHERE other_label IS NOT NULL`,
+    ],
+    postChecks: async (client) => {
+      await client.query(`
+        DO $$ BEGIN
+          IF NOT EXISTS (
+            SELECT 1 FROM pg_constraint WHERE conname = 'job_equipment_target_chk'
+          ) THEN
+            ALTER TABLE job_equipment ADD CONSTRAINT job_equipment_target_chk CHECK (
+              (equipment_id IS NOT NULL AND other_label IS NULL)
+              OR (equipment_id IS NULL AND other_label IS NOT NULL AND length(btrim(other_label)) > 0)
+            );
+          END IF;
+        END $$
+      `);
+      await client.query(`ALTER TABLE job_equipment ENABLE ROW LEVEL SECURITY`);
+      const pol = await client.query(
+        `SELECT 1 FROM pg_policy WHERE polname = 'tenant_isolation' AND polrelid = 'job_equipment'::regclass LIMIT 1`,
+      );
+      if (pol.rowCount === 0) {
+        await client.query(
+          `CREATE POLICY tenant_isolation ON job_equipment
+             USING (business_id = nullif(current_setting('app.current_business', true), ''))
+             WITH CHECK (business_id = nullif(current_setting('app.current_business', true), ''))`,
+        );
+        console.log(`[schema] created tenant_isolation policy on job_equipment`);
+      }
+      const hasRole = await client.query(`SELECT 1 FROM pg_roles WHERE rolname = 'app_tenant' LIMIT 1`);
+      if ((hasRole.rowCount ?? 0) > 0) {
+        await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON job_equipment TO app_tenant`);
+      }
+      await backfillJobEquipmentLinks(client);
     },
   },
 ];

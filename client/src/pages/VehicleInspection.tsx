@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { VehicleJobEquipmentNote } from "@/components/EquipmentOnTodaysJobs";
 import {
   ClipboardCheck,
   Check,
@@ -430,6 +431,7 @@ export default function VehicleInspection() {
                   ))}
                 </SelectContent>
               </Select>
+              <VehicleJobEquipmentNote equipmentId={selectedVehicleId} />
               <p className="text-xs text-muted-foreground mt-1.5">
                 Don't see your vehicle?{" "}
                 <Link

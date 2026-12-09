@@ -56,6 +56,7 @@ import {
 import { useCalendarData } from "@/components/calendar/useCalendarData";
 import { DailyRevenueTargetControl } from "@/components/DailyRevenueTargetControl";
 import { DispatchGanttJobCardContent } from "@/components/calendar/DispatchGanttJobCardContent";
+import { JobEquipmentWarningMark } from "@/components/JobEquipmentWarningMark";
 
 type ViewMode = "day" | "week" | "2weeks" | "4weeks" | "month";
 
@@ -667,6 +668,7 @@ export function CalendarGrid({
                                 drag to assign
                               </span>
                             }
+                            jobId={job.id}
                           />
                         </button>
                       );
@@ -866,6 +868,7 @@ export function CalendarGrid({
                             customerConfirmed={job.customerConfirmed}
                             customerReplyReceived={Boolean(job.customerReplyReceivedAt)}
                             showDetails={blockW > 8}
+                            jobId={job.id}
                           />
                         </button>
                       );
@@ -932,6 +935,7 @@ export function CalendarGrid({
                                   <div className="font-semibold line-clamp-2 leading-tight flex-1">
                                     {getCustomerName(job)}
                                   </div>
+                                  <JobEquipmentWarningMark jobId={job.id} />
                                   {job.customerConfirmed && (
                                     <Check className="h-4 w-4 flex-shrink-0" strokeWidth={3} style={{ color: c.border }} />
                                   )}

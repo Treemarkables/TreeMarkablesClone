@@ -78,6 +78,8 @@ interface Job {
   specialInstructions?: string;
   equipment?: string[];
   equipmentChecklist?: EquipmentChecklistItem[];
+  equipmentNeeded?: { label: string; messages: string[] }[];
+  equipmentWarnings?: string[];
   checklist?: ChecklistItem[];
 }
 
@@ -105,6 +107,13 @@ interface BriefingData {
 function buildGearList(
   job: Job,
 ): { name: string; fromChecklist: boolean; checked: boolean }[] {
+  if (Array.isArray(job.equipmentNeeded)) {
+    return job.equipmentNeeded.map((item) => ({
+      name: item.label,
+      fromChecklist: false,
+      checked: false,
+    }));
+  }
   const seen = new Set<string>();
   const items: { name: string; fromChecklist: boolean; checked: boolean }[] =
     [];
@@ -321,6 +330,11 @@ function JobCard({
               </li>
             ))}
           </ul>
+            {(job.equipmentWarnings ?? []).map((message) => (
+              <p key={message} className="mt-2 text-xs text-amber-800 dark:text-amber-200" data-testid={`briefing-equipment-warning-${job.id}`}>
+                {message}
+              </p>
+            ))}
         </div>
       )}
 
