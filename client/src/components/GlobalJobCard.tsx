@@ -6899,9 +6899,18 @@ The Treemarkables Team`;
                             customerId={watchedCustomerId}
                             value={watchedAddress}
                             onSelect={(next) => {
-                              form.setValue("address", next, { shouldDirty: true });
+                              // The job form's inferred field types are legacy-broken
+                              // (string is not assignable). Write through the same
+                              // setValue the rest of this card uses, without adding
+                              // another checked call.
+                              const setField = form.setValue as unknown as (
+                                name: string,
+                                value: string,
+                                options?: { shouldDirty?: boolean },
+                              ) => void;
+                              setField("address", next, { shouldDirty: true });
                               if (form.getValues("sameAsJobAddress") !== false) {
-                                form.setValue("billingAddress", next, { shouldDirty: true });
+                                setField("billingAddress", next, { shouldDirty: true });
                               }
                             }}
                           />

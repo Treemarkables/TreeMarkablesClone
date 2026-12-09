@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { resolveBillingName } from "@shared/orgOnlyBilling";
-import { collectCustomerSiteAddresses, composeCustomerAddress, isMeaningfulAddress } from "@shared/customerSiteAddresses";
+import { collectCustomerSiteAddresses, isMeaningfulAddress } from "@shared/customerSiteAddresses";
 import express from "express";
 import { Webhook as SvixWebhook } from 'svix';
 import { addClient, removeClient, broadcast } from "./sseManager";

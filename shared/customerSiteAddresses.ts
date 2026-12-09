@@ -20,32 +20,6 @@ export function addressKey(value: string): string {
     .trim();
 }
 
-// Many imported customers have a null address column but a city/region, or the
-// street typed into the name ("175 gaddums"). Same rules the job card already
-// uses when it copies a customer onto a new job.
-export function composeCustomerAddress(
-  customer:
-    | {
-        address?: string | null;
-        city?: string | null;
-        region?: string | null;
-        name?: string | null;
-      }
-    | null
-    | undefined,
-): string {
-  if (!customer) return "";
-  const street = (customer.address || "").trim();
-  if (street && isMeaningfulAddress(street)) return street;
-  const parts = [customer.city, customer.region]
-    .map((p) => (p || "").trim())
-    .filter(Boolean);
-  if (parts.length) return parts.join(", ");
-  const name = (customer.name || "").trim();
-  if (/^\d+\s+\S/.test(name)) return name;
-  return "";
-}
-
 export type SiteAddressSource = "primary" | "job" | "contact";
 
 export interface SiteAddressOption {

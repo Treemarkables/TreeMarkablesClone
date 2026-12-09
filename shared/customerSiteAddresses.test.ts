@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import {
   addressKey,
   collectCustomerSiteAddresses,
-  composeCustomerAddress,
   defaultSiteAddress,
   isMeaningfulAddress,
 } from "./customerSiteAddresses.ts";
@@ -107,19 +106,5 @@ describe("collectCustomerSiteAddresses", () => {
     });
     assert.equal(options.length, 1);
     assert.equal(options[0]?.source, "primary");
-  });
-});
-
-describe("composeCustomerAddress", () => {
-  it("uses city and region when the street is empty", () => {
-    assert.equal(
-      composeCustomerAddress({ address: null, city: "Gisborne", region: "Gisborne" }),
-      "Gisborne, Gisborne",
-    );
-  });
-
-  it("uses a name that looks like a street address", () => {
-    assert.equal(composeCustomerAddress({ name: "175 gaddums" }), "175 gaddums");
-    assert.equal(composeCustomerAddress({ name: "Jules Hal" }), "");
   });
 });

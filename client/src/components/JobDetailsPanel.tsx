@@ -36,9 +36,9 @@ import { useSpeechToText } from "@/hooks/useSpeechToText";
 import { SpeechToQuote } from "@/components/SpeechToQuote";
 import { AddressAutocomplete, type ParsedAddress } from "@/components/AddressAutocomplete";
 import { CustomerSiteAddressPicker } from "@/components/CustomerSiteAddressPicker";
+import { composeCustomerAddress } from "@shared/customerAddress";
 import {
   addressKey,
-  composeCustomerAddress,
   isMeaningfulAddress,
 } from "@shared/customerSiteAddresses";
 import { JobSiteMapSection } from "@/components/JobSiteMapSection";
