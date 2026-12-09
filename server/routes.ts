@@ -128,6 +128,8 @@ import { registerXeroRoutes } from "./xeroRoutes";
 import { registerBugReportRoutes } from "./bugReports";
 import { registerOpsRoutes } from "./opsRoutes";
 import { invokeJobCreate, registerAssistantJobRoutes } from "./assistantJobRoutes";
+import { registerEmailJobRoutes } from "./emailJobRoutes";
+import { createEmailJobDeps } from "./emailJobStore";
 import {
   createTreemarkablesCustomer,
   findTreemarkablesCustomerMatches,
@@ -6148,6 +6150,9 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
     createCustomer: createTreemarkablesCustomer,
     createJob: (body) => invokeJobCreate(createJobFromBody, body),
   });
+
+  // GDC work-request emails. Secret: INFLOW_EMAIL_JOBS_SECRET (server env only).
+  registerEmailJobRoutes(app, createEmailJobDeps());
 
   // Fix fake job descriptions with real ServiceM8 data
   app.post('/api/jobs/fix-fake-descriptions', async (req: Request, res: Response) => {

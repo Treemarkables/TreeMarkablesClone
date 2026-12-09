@@ -2069,8 +2069,13 @@ class DatabaseStorage implements IStorage {
     return await db.select().from(schema.jobs)
       .where(and(
         eq(schema.jobs.status, 'completed'),
-        // import_source defaults to 'manual'; anything else is migrated history.
-        or(isNull(schema.jobs.importSource), eq(schema.jobs.importSource, 'manual')),
+        // import_source defaults to 'manual'. servicem8_import and csv imports are
+        // migrated history and stay out of this reminder. 'email' is a live
+        // Gisborne District Council work order from POST /api/integrations/email-jobs.
+        or(
+          isNull(schema.jobs.importSource),
+          inArray(schema.jobs.importSource, ['manual', 'email']),
+        ),
         gte(schema.jobs.completedDate, completedBetween.from),
         lte(schema.jobs.completedDate, completedBetween.to),
         sql`NOT EXISTS (SELECT 1 FROM ${schema.invoices} i WHERE i.job_id = ${schema.jobs.id})`,

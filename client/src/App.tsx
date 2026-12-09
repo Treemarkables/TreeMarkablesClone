@@ -174,7 +174,7 @@ const ProfitabilityCalculator = lazy(() => import("@/pages/ProfitabilityCalculat
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Plus, ChevronDown, History as HistoryIcon, Users, Package, Settings2, Code, RefreshCw, LogOut, Calendar as CalendarIcon, ChevronLeft, ChevronRight, MessageSquare, Filter, Search, X, User, ArrowLeft, LayoutGrid } from "lucide-react";
-import { useJobFilters, useLaneFilter, DISPATCH_STATUS_FILTERS, useDispatchSearchOpen } from "@/lib/dispatchHeaderStore";
+import { useJobFilters, useLaneFilter, useCouncilOnly, DISPATCH_STATUS_FILTERS, useDispatchSearchOpen } from "@/lib/dispatchHeaderStore";
 import { Link, useLocation } from "wouter";
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -372,6 +372,7 @@ function SidebarContent({ children }: { children: React.ReactNode | ((activeTab:
   const isDispatchPage = location === '/dispatch';
   const [dispatchFilters, setDispatchFilters] = useJobFilters();
   const [dispatchLane, setDispatchLane] = useLaneFilter();
+  const [councilOnly, setCouncilOnly] = useCouncilOnly();
   const [dispatchSearchOpen, setDispatchSearchOpen] = useDispatchSearchOpen();
 
   // Logged-in tenant identity for the header wordmark. Shares the cache key
@@ -412,6 +413,16 @@ function SidebarContent({ children }: { children: React.ReactNode | ((activeTab:
             .map((f) => DISPATCH_STATUS_FILTERS.find((t) => t.value === f)?.label ?? f)
             .join(" + ")
         : `${dispatchFilters.length} filters`;
+  const baseFilterLabel =
+    dispatchLane !== "all"
+      ? (dispatchLanes.find((l) => l.id === dispatchLane)?.name ?? "Lane")
+      : statusFilterLabel;
+  const filterButtonLabel = councilOnly
+    ? baseFilterLabel === "All"
+      ? "Council"
+      : `${baseFilterLabel} · Council`
+    : baseFilterLabel;
+  const filtersActive = dispatchFilters.length > 0 || dispatchLane !== "all" || councilOnly;
 
   // Close search strip when leaving dispatch page
   useEffect(() => {
@@ -597,14 +608,15 @@ function SidebarContent({ children }: { children: React.ReactNode | ((activeTab:
                       <Button
                         variant="ghost"
                         size="icon"
-                        className={`${MOBILE_HEADER_ICON} ${(dispatchFilters.length > 0 || dispatchLane !== "all") ? "text-primary" : "text-muted-foreground"}`}
+                        className={`${MOBILE_HEADER_ICON} ${filtersActive ? "text-primary" : "text-muted-foreground"}`}
                         aria-label="Filter jobs"
+                        aria-pressed={councilOnly}
                         data-testid="mobile-filter-dropdown-trigger"
                       >
                         <Filter className="h-6 w-6" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    <DropdownMenuContent align="end" className="min-w-64">
                       <DropdownMenuCheckboxItem
                         checked={dispatchFilters.length === 0}
                         onSelect={(e) => e.preventDefault()}
@@ -624,6 +636,16 @@ function SidebarContent({ children }: { children: React.ReactNode | ((activeTab:
                           {tab.label}
                         </DropdownMenuCheckboxItem>
                       ))}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuCheckboxItem
+                        checked={councilOnly}
+                        onSelect={(e) => e.preventDefault()}
+                        onCheckedChange={(checked) => setCouncilOnly(checked === true)}
+                        data-testid="mobile-filter-council"
+                        className="whitespace-nowrap"
+                      >
+                        Gisborne District Council
+                      </DropdownMenuCheckboxItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                   {/* Dedicated Lanes filter button — mobile */}
@@ -810,17 +832,15 @@ function SidebarContent({ children }: { children: React.ReactNode | ((activeTab:
                       <Button
                         variant="ghost"
                         size="sm"
-                        className={`gap-1.5 ${dispatchFilters.length > 0 ? "bg-accent text-accent-foreground" : "text-foreground"}`}
+                        className={`gap-1.5 ${filtersActive ? "bg-accent text-accent-foreground" : "text-foreground"}`}
                         data-testid="desktop-filter-dropdown-trigger"
                       >
                         <Filter className="h-4 w-4" />
-                        {dispatchLane !== "all"
-                          ? (dispatchLanes.find(l => l.id === dispatchLane)?.name ?? "Lane")
-                          : statusFilterLabel}
+                        {filterButtonLabel}
                         <ChevronDown className="h-3 w-3" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    <DropdownMenuContent align="end" className="min-w-64">
                       <DropdownMenuCheckboxItem
                         checked={dispatchFilters.length === 0}
                         onSelect={(e) => e.preventDefault()}
@@ -840,6 +860,16 @@ function SidebarContent({ children }: { children: React.ReactNode | ((activeTab:
                           {tab.label}
                         </DropdownMenuCheckboxItem>
                       ))}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuCheckboxItem
+                        checked={councilOnly}
+                        onSelect={(e) => e.preventDefault()}
+                        onCheckedChange={(checked) => setCouncilOnly(checked === true)}
+                        data-testid="desktop-filter-council"
+                        className="whitespace-nowrap"
+                      >
+                        Gisborne District Council
+                      </DropdownMenuCheckboxItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                   {/* Dedicated Lanes filter button */}
