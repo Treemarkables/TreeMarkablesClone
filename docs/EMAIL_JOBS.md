@@ -26,6 +26,7 @@ The compare is constant-time. A missing or wrong token returns 401.
   "description": "Remove the hanging limb over the footpath",
   "priority": "urgent",
   "notes": "School gate",
+  "receivedAt": "2026-12-10T09:15:00+13:00",
   "dryRun": false,
   "photos": [
     { "filename": "limb.jpg", "mimeType": "image/jpeg", "base64": "<base64>" }
@@ -41,6 +42,7 @@ The compare is constant-time. A missing or wrong token returns 401.
 | `description` | yes | The work. Stored after a blank line. |
 | `priority` | no | `low`, `medium`, `high`, or `urgent`. Set on the job when the thread is first filed. A later message does not change it. |
 | `notes` | no | Stored on the job when the thread is first filed. A later message puts its notes on the diary entry only. |
+| `receivedAt` | no | ISO timestamp from the email Date header (`2026-12-10T09:15:00+13:00` or `...Z`). Stored on `jobs.received_at` when the thread is first filed. Omitted, `null`, or `""` stores the job-card create time instead. A later message on the same thread does not change it. |
 | `dryRun` | no | JSON boolean `true` returns the read-back and writes nothing. The string `"true"` is rejected. |
 | `photos` | no | Up to 15 images. jpeg, png, gif, webp, heic, or heif. 10MB each, 32MB combined, so the body stays under the app's 50MB JSON limit. The file bytes must match the type. |
 
@@ -59,6 +61,7 @@ A new thread creates one job:
 - `status` `work_order`, no `scheduledDate`
 - `external_id` `gmail:<gmailThreadId>`
 - `import_source` `email`
+- `received_at` the `receivedAt` instant, or the create time when `receivedAt` was omitted
 - `leadSource` `repeat`
 - no price and no line items
 
@@ -68,7 +71,7 @@ This path does not go through `POST /api/jobs`. It does not email the customer, 
 
 ## Same thread again
 
-If a job with that `external_id` already exists in Treemarkables, the call does not create another job. It adds one diary note (and any photos) for this message. If this `gmailMessageId` is already on that job, the call writes nothing and returns the existing job with `created: false`.
+If a job with that `external_id` already exists in Treemarkables, the call does not create another job. It adds one diary note (and any photos) for this message. It does not change `received_at`. If this `gmailMessageId` is already on that job, the call writes nothing and returns the existing job with `created: false`.
 
 If more than one job already has that `external_id`, the call returns 409 and writes nothing.
 

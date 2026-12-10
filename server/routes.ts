@@ -139,6 +139,7 @@ import {
 import { registerQuoteFollowUpRoutes } from "./quoteFollowUpRoutes";
 import { registerInvoiceXeroRoutes } from "./invoiceXeroRoutes";
 import { registerJobsNotBilledRoutes } from "./jobsNotBilledRoutes";
+import { registerCouncilTurnaroundRoutes } from "./councilTurnaroundRoutes";
 import { registerStripePayoutRoutes } from "./stripePayoutRoutes";
 import { reconcileJobPaidFromPayments } from "./jobPaidFromPayments";
 import { ingestStripePayoutWebhook } from "./stripePayoutSync";
@@ -385,7 +386,7 @@ function serializeJobTimestamps(job: any): any {
   const serialized = { ...job };
   
   // Convert timestamp fields to ISO UTC strings
-  const timestampFields = ['scheduledDate', 'scheduledEndDate', 'completedDate', 'workOrderAt', 'createdAt', 'updatedAt', 'startTime', 'endTime', 'lastActivityAt', 'customerConfirmedAt', 'confirmationReplySentAt', 'customerReplyReceivedAt', 'recentActivityAt', 'proposalSentDate', 'quotePresentedDate'];
+  const timestampFields = ['scheduledDate', 'scheduledEndDate', 'completedDate', 'receivedAt', 'workOrderAt', 'createdAt', 'updatedAt', 'startTime', 'endTime', 'lastActivityAt', 'customerConfirmedAt', 'confirmationReplySentAt', 'customerReplyReceivedAt', 'recentActivityAt', 'proposalSentDate', 'quotePresentedDate'];
   
   for (const field of timestampFields) {
     if (serialized[field]) {
@@ -2349,6 +2350,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerQuoteFollowUpRoutes(app);
   registerInvoiceXeroRoutes(app);
   registerJobsNotBilledRoutes(app);
+  registerCouncilTurnaroundRoutes(app);
   
   // ========================================
   // CLIENT-SIDE ERROR LOGGING

@@ -140,7 +140,7 @@ function SidebarNavContent({
 
   const vehicleActive = location === "/vehicle-inspection" || location === "/vehicle-inspection-history";
   const safetyActive = location === "/safety" || location.startsWith("/safety/") || ["/jha-assessment", "/jha-history", "/near-miss-report", "/near-miss-history"].includes(location);
-  const financeActive = ["/metrics", "/profitability-calculator"].includes(location);
+  const financeActive = ["/metrics", "/profitability-calculator", "/council-turnaround"].includes(location);
   const opsActive = ["/calendar", "/workflows", "/follow-up-queue", "/quote-follow-ups", "/reputation", "/reviews", "/marketing", "/inbox"].includes(location);
 
   const [vehicleOpen, setVehicleOpen] = useState(vehicleActive);
@@ -548,6 +548,11 @@ function SidebarNavContent({
                           </SidebarMenuSubButton>
                         </SidebarMenuSubItem>
                         </PlanGate>
+                        <SidebarMenuSubItem>
+                          <SidebarMenuSubButton asChild isActive={location === "/council-turnaround"}>
+                            <Link href="/council-turnaround" onClick={handleLinkClick} data-testid="link-council-turnaround"><span>Council turnaround</span></Link>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
                       </SidebarMenuSub>
                     </CollapsibleContent>
                   </SidebarMenuItem>

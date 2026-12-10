@@ -1295,6 +1295,15 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    // Work-order received time (council email Date header). Nullable.
+    // Same SQL as migrations/manual/20261210_jobs_received_at.sql.
+    // Readers fall back to created_at when this is null. No backfill.
+    name: "jobs-received-at",
+    statements: [
+      `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS received_at timestamp`,
+    ],
+  },
 ];
 
 function textOrNull(value: unknown): string | null {
