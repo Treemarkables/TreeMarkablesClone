@@ -22,6 +22,7 @@ import { invoicePrintTarget } from "@/lib/printInvoice";
 import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { jobAlreadySentToXero, jobShowsPaidBadge } from "@shared/jobPaymentDisplay";
 import { PaidStatusBadge } from "@/components/PaidStatusBadge";
+import { EmailJobReceivedLine, emailJobClockFromRecord } from "@/components/EmailJobReceivedLine";
 import {
   X as XIcon,
   Camera,
@@ -442,6 +443,10 @@ export function JobCardMobile({
           </Button>
         </div>
       </div>
+      <EmailJobReceivedLine
+        job={emailJobClockFromRecord(job)}
+        className="px-4 pb-2 text-sm text-muted-foreground"
+      />
 
       {job && (
         <div className="px-4 pb-2" data-testid="job-card-mobile-risk">

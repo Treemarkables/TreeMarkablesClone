@@ -70,6 +70,7 @@ import { getJobStatusBadge } from "@/lib/jobStatusColors";
 import { invoicedJobValueExGst } from "@/lib/invoicedJobValue";
 import { jobAlreadySentToXero, jobShowsPaidBadge } from "@shared/jobPaymentDisplay";
 import { PaidStatusBadge } from "@/components/PaidStatusBadge";
+import { EmailJobReceivedLine, emailJobClockFromRecord } from "@/components/EmailJobReceivedLine";
 import { Button } from "@/components/ui/button";
 import { JobRiskAssessmentBar, riskStatusFromUnknown } from "@/components/JobRiskStatusChip";
 import {
@@ -601,6 +602,10 @@ export function JobCardDesktop({
             </button>
           </div>
         </div>
+        <EmailJobReceivedLine
+          job={emailJobClockFromRecord(job)}
+          className="px-6 pb-2 text-sm text-muted-foreground"
+        />
 
         {job && (
           <div className="px-6 pb-3" data-testid="job-card-desktop-risk">

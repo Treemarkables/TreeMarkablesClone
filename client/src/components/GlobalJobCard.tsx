@@ -100,6 +100,7 @@ import { useRoleChecklistFeature } from "@/hooks/useRoleChecklistFeature";
 import { JobQuotingPanel } from "./JobQuotingPanel";
 import { JobCardMobile } from "./JobCardMobile";
 import { JobCardDesktop } from "./JobCardDesktop";
+import { EmailJobReceivedLine } from "./EmailJobReceivedLine";
 import { StaffTimeManager } from "./StaffTimeManager";
 import { StaffTimeTracker } from "./StaffTimeTracker";
 import { ExpenseManager } from "./ExpenseManager";
@@ -4943,6 +4944,7 @@ The Treemarkables Team`;
                   : `Job ${editingJob?.jobNumber || ""}`}
               </h1>
             </div>
+            <EmailJobReceivedLine job={editingJob} className="text-xs text-muted-foreground" />
             {/* Row 2: Price + Payment status badge (only rendered when there's something to show) */}
             {mode === "edit" &&
               (() => {

@@ -489,6 +489,10 @@ export const jobs = pgTable("jobs", {
   scheduledStartTime: text("scheduled_start_time"), // e.g., "08:00"
   scheduledEndTime: text("scheduled_end_time"), // e.g., "10:00"
   completedDate: timestamp("completed_date"),
+  // When the work order was received. Email-job create stores the email Date
+  // header here (or the job-card create time when the caller omits it).
+  // Null on older rows and on jobs not filed from email; readers fall back to created_at.
+  receivedAt: timestamp("received_at"),
   workOrderAt: timestamp("work_order_at"), // Timestamp set when the job first transitions to status 'work_order' (i.e. quote accepted). The Dispatch "Work Order" chip still FIFO-sorts by this. The Unscheduled rail sorts by recent activity (see shared/dispatchJobOrder.ts).
   status: text("status").notNull().default('quote'), // lead, quote, mulch, scheduled, work_order, completed, unsuccessful
   priority: text("priority"), // low, medium, high, urgent
@@ -1273,7 +1277,9 @@ export const insertQuoteSchema = createInsertSchema(quotes)
     validUntil: z.union([z.date(), z.string().transform((str) => new Date(str))]).optional(),
   });
 export const insertJobSchema = createInsertSchema(jobs)
-  .omit({ id: true, createdAt: true, updatedAt: true })
+  // receivedAt is set by the email-job path, not the job-card form. Leaving it
+  // on this schema would let a later save clear the council received time.
+  .omit({ id: true, createdAt: true, updatedAt: true, receivedAt: true })
   .extend({
     status: JobStatus.optional().default('lead'),
     checklist: z.array(checklistItemSchema).optional().default([]),

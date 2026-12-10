@@ -69,6 +69,8 @@ export interface ParsedEmailJob {
   description: string;
   priority?: EmailJobPriority;
   notes?: string;
+  /** Email Date header, as an ISO instant. Absent when the caller omitted it. */
+  receivedAt?: Date;
   dryRun: boolean;
   photos: IncomingEmailPhoto[];
 }
@@ -163,6 +165,23 @@ function asText(
     return { ok: false, message: `${field} is too long` };
   }
   return { ok: true, value: trimmed };
+}
+
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
+
+/** Optional email Date header. Omitted, null, or "" means "use the job create time". */
+export function parseReceivedAt(
+  value: unknown,
+): { ok: true; value?: Date } | { ok: false; message: string } {
+  if (value == null || value === "") return { ok: true };
+  if (typeof value !== "string" || !ISO_INSTANT.test(value.trim())) {
+    return { ok: false, message: "receivedAt must be an ISO timestamp" };
+  }
+  const date = new Date(value.trim());
+  if (Number.isNaN(date.getTime())) {
+    return { ok: false, message: "receivedAt must be an ISO timestamp" };
+  }
+  return { ok: true, value: date };
 }
 
 function asGmailId(
@@ -291,6 +310,9 @@ export function parseEmailJobBody(
     notes = parsedNotes.value;
   }
 
+  const receivedAt = parseReceivedAt(record.receivedAt);
+  if (!receivedAt.ok) return { ok: false, status: 400, message: receivedAt.message };
+
   let photos: IncomingEmailPhoto[] = [];
   if (record.photos != null) {
     if (!Array.isArray(record.photos)) {
@@ -331,6 +353,7 @@ export function parseEmailJobBody(
       description: description.value,
       priority,
       notes,
+      receivedAt: receivedAt.value,
       dryRun: record.dryRun === true,
       photos,
     },
@@ -406,6 +429,8 @@ export function buildEmailJobInsert(input: {
   notes?: string;
   externalId: string;
   now: Date;
+  /** Email Date header. Omitted means the job card create time (`now`). */
+  receivedAt?: Date;
 }): Record<string, unknown> {
   return {
     customerId: GDC_CUSTOMER_ID,
@@ -420,6 +445,7 @@ export function buildEmailJobInsert(input: {
     externalId: input.externalId,
     importSource: EMAIL_JOB_IMPORT_SOURCE,
     leadSource: "repeat",
+    receivedAt: input.receivedAt ?? input.now,
     metricsEligible: true,
     metricsStartDate: input.now,
     lastActivityAt: input.now,

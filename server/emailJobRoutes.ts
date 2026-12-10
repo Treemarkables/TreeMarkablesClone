@@ -81,6 +81,10 @@ function readbackFor(
     importSource: EMAIL_JOB_IMPORT_SOURCE,
     gmailThreadId: parsed.gmailThreadId,
     gmailMessageId: parsed.gmailMessageId,
+    receivedAt: action === "create" ? (parsed.receivedAt?.toISOString() ?? null) : null,
+    receivedAtSource: action === "create"
+      ? (parsed.receivedAt ? "email" : "created")
+      : "unchanged",
     photoCount: photos.length,
     photos: photos.map((photo) => ({
       filename: photo.filename,
@@ -232,6 +236,8 @@ export async function applyEmailJob(
     }
 
     let created = false;
+    const now = new Date();
+    const storedReceivedAt = request.receivedAt ?? now;
     if (!existing) {
       const jobNumber = await deps.nextJobNumber();
       const insert = insertJobSchema.safeParse(buildEmailJobInsert({
@@ -241,13 +247,15 @@ export async function applyEmailJob(
         priority: request.priority,
         notes: request.notes,
         externalId,
-        now: new Date(),
+        now,
+        receivedAt: request.receivedAt,
       }));
       if (!insert.success) {
         console.error("[email-jobs] job schema:", JSON.stringify(insert.error.issues));
         return { status: 500, body: envelope({ externalId, message: "Job data was not accepted" }) };
       }
-      createdJob = await deps.createJob(insert.data);
+      // receivedAt is omitted from insertJobSchema so the job card cannot clear it.
+      createdJob = await deps.createJob(Object.assign({}, insert.data, { receivedAt: storedReceivedAt }));
       existing = createdJob;
       created = true;
     }
@@ -301,7 +309,17 @@ export async function applyEmailJob(
         externalId,
         diaryEntryId: diary.id,
         photoCount: photoUrls.length,
-        readback: { ...readback, action: created ? "create" : "append" },
+        ...(created ? { receivedAt: storedReceivedAt.toISOString() } : {}),
+        readback: {
+          ...readback,
+          action: created ? "create" : "append",
+          ...(created
+            ? {
+                receivedAt: storedReceivedAt.toISOString(),
+                receivedAtSource: request.receivedAt ? "email" : "created",
+              }
+            : { receivedAtSource: "unchanged" }),
+        },
       }),
     };
   } catch (error) {

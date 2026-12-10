@@ -77,6 +77,7 @@ const JobDashboard = lazy(() => import("@/pages/JobDashboard"));
 const TodayDashboard = lazy(() => import("@/pages/TodayDashboard"));
 const JobCardPreview = lazy(() => import("@/pages/JobCardPreview"));
 const MetricsDashboard = lazy(() => import("@/pages/MetricsDashboard"));
+const CouncilTurnaround = lazy(() => import("@/pages/CouncilTurnaround"));
 const Tasks = lazy(() => import("@/pages/Tasks"));
 const Videos = lazy(() => import("@/pages/Videos"));
 const Library = lazy(() => import("@/pages/Library"));
@@ -1395,6 +1396,13 @@ function Router() {
             <UpgradeGate requires="plan:crew" feature="The Metrics Dashboard">
               <MetricsDashboard />
             </UpgradeGate>
+          </SidebarLayout>
+        </ProtectedRoute>
+      </Route>
+      <Route path="/council-turnaround">
+        <ProtectedRoute>
+          <SidebarLayout>
+            <CouncilTurnaround />
           </SidebarLayout>
         </ProtectedRoute>
       </Route>

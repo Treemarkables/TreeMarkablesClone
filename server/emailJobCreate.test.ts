@@ -455,6 +455,134 @@ describe("email job endpoint", () => {
   });
 });
 
+describe("email job received time", () => {
+  it("stores the email Date header on the new job", async () => {
+    const { app, state } = harness();
+    const server = await listen(app);
+    try {
+      const created = await post(
+        `${server.url}/api/integrations/email-jobs`,
+        { ...base, receivedAt: "2026-12-10T09:15:00+13:00" },
+        "Bearer test-secret",
+      );
+      assert.equal(created.status, 200, JSON.stringify(created.json));
+      assert.equal(created.json.created, true);
+      assert.equal(created.json.receivedAt, "2026-12-09T20:15:00.000Z");
+      const job = state.jobs[0].body;
+      assert.ok(job);
+      assert.ok(job.receivedAt instanceof Date);
+      assert.equal(job.receivedAt.toISOString(), "2026-12-09T20:15:00.000Z");
+      const parsed = insertJobSchema.safeParse(job);
+      assert.equal(parsed.success, true, JSON.stringify(parsed.success ? {} : parsed.error.issues));
+      const readback = created.json.readback as Record<string, unknown>;
+      assert.equal(readback.receivedAt, "2026-12-09T20:15:00.000Z");
+      assert.equal(readback.receivedAtSource, "email");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("stores the create time when receivedAt is omitted", async () => {
+    const { app, state } = harness();
+    const server = await listen(app);
+    try {
+      const before = Date.now();
+      const created = await post(
+        `${server.url}/api/integrations/email-jobs`,
+        base,
+        "Bearer test-secret",
+      );
+      const after = Date.now();
+      assert.equal(created.status, 200, JSON.stringify(created.json));
+      const job = state.jobs[0].body;
+      assert.ok(job?.receivedAt instanceof Date);
+      assert.ok(job.receivedAt.getTime() >= before && job.receivedAt.getTime() <= after);
+      assert.equal(job.receivedAt.toISOString(), created.json.receivedAt);
+      const readback = created.json.readback as Record<string, unknown>;
+      assert.equal(readback.receivedAtSource, "created");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("rejects a receivedAt that is not an ISO timestamp and writes nothing", async () => {
+    const { app, state } = harness();
+    const server = await listen(app);
+    try {
+      const rejected = await post(
+        `${server.url}/api/integrations/email-jobs`,
+        { ...base, receivedAt: "10 Dec 2026 09:15 +1300" },
+        "Bearer test-secret",
+      );
+      assert.equal(rejected.status, 400);
+      assert.equal(rejected.json.message, "receivedAt must be an ISO timestamp");
+      assert.equal(state.jobs.length, 0);
+      const empty = await post(
+        `${server.url}/api/integrations/email-jobs`,
+        { ...base, receivedAt: "" },
+        "Bearer test-secret",
+      );
+      assert.equal(empty.status, 200, JSON.stringify(empty.json));
+      assert.equal(state.jobs.length, 1);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("does not change receivedAt when a later message is appended", async () => {
+    const { app, state } = harness();
+    const server = await listen(app);
+    try {
+      const first = await post(
+        `${server.url}/api/integrations/email-jobs`,
+        { ...base, receivedAt: "2026-12-01T01:00:00Z" },
+        "Bearer test-secret",
+      );
+      assert.equal(first.json.created, true);
+      const second = await post(
+        `${server.url}/api/integrations/email-jobs`,
+        {
+          ...base,
+          gmailMessageId: "18f3a2b4c5d6e800",
+          receivedAt: "2026-12-09T01:00:00Z",
+          description: "More branches came down",
+        },
+        "Bearer test-secret",
+      );
+      assert.equal(second.status, 200, JSON.stringify(second.json));
+      assert.equal(second.json.created, false);
+      assert.equal(second.json.receivedAt, undefined);
+      const readback = second.json.readback as Record<string, unknown>;
+      assert.equal(readback.receivedAtSource, "unchanged");
+      assert.equal(state.jobs.length, 1);
+      assert.equal(state.jobs[0].body?.receivedAt instanceof Date, true);
+      assert.equal(state.jobs[0].body?.receivedAt?.toISOString(), "2026-12-01T01:00:00.000Z");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("echoes the email time on a dry run and writes nothing", async () => {
+    const { app, state } = harness();
+    const server = await listen(app);
+    try {
+      const preview = await post(
+        `${server.url}/api/integrations/email-jobs`,
+        { ...base, dryRun: true, receivedAt: "2026-12-10T09:15:00Z" },
+        "Bearer test-secret",
+      );
+      assert.equal(preview.status, 200);
+      assert.equal(preview.json.wrote, false);
+      const readback = preview.json.readback as Record<string, unknown>;
+      assert.equal(readback.receivedAt, "2026-12-10T09:15:00.000Z");
+      assert.equal(readback.receivedAtSource, "email");
+      assert.equal(state.jobs.length, 0);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
 describe("email job photo rules", () => {
   it("keeps image filenames and rejects the wrong bytes", () => {
     assert.equal(safePhotoFilename("../../limb.PNG", "image/png"), "limb.PNG");
