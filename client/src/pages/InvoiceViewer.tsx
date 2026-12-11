@@ -7,7 +7,9 @@ import { Link } from "wouter";
 import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { composeCustomerAddress } from "@shared/customerAddress";
 import { jobShowsPaidBadge } from "@shared/jobPaymentDisplay";
+import { invoiceMoneyTotals, invoiceSubtotalExGst, lineExGst } from "@shared/invoiceDiscount";
 import { PaidStatusBadge } from "@/components/PaidStatusBadge";
+import { StruckPrice } from "@/components/StruckPrice";
 
 interface InvoiceViewerProps {}
 
@@ -69,32 +71,17 @@ export default function InvoiceViewer({}: InvoiceViewerProps) {
 
   // Calculate totals from line items (invoices use 'items', jobs use 'lineItems')
   const lineItems = invoice.items || invoice.lineItems || [];
-  const lineItemTotal = lineItems.reduce((sum: number, item: any) => {
-    // Check both 'total' and 'amount' fields for backwards compatibility
-    const itemTotal = item.total || item.amount;
-    const total = typeof itemTotal === 'string' ? parseFloat(itemTotal) : (itemTotal || 0);
-    return sum + total;
-  }, 0);
-
-  const gstRate = 0.15;
-  // Line items are ex-GST, so add GST to get total
-  const hasLineItems = lineItems.length > 0 && lineItemTotal > 0;
-  let totalAmount: number;
-  let subtotal: number;
-  let gstAmount: number;
-  
-  if (hasLineItems) {
-    // Line items contain ex-GST amounts
-    subtotal = lineItemTotal;
-    gstAmount = subtotal * gstRate;
-    totalAmount = subtotal + gstAmount;
-  } else {
-    // If no line items, treat invoice amount as ex-GST
-    const invoiceAmount = invoice.totalAmount || invoice.amount || 0;
-    subtotal = invoiceAmount;
-    gstAmount = subtotal * gstRate;
-    totalAmount = subtotal + gstAmount;
-  }
+  const money = invoiceMoneyTotals({ ...invoice, items: lineItems });
+  const showInvoiceDiscount = money.discountDollars > 0.004;
+  const hasLineDiscount = lineItems.some((item: any) => lineExGst(item).percent > 0);
+  const lineItemTotal = lineItems.reduce((sum: number, item: any) => sum + lineExGst(item).discounted, 0);
+  const hasLineItems = lineItems.length > 0 && (lineItemTotal > 0.004 || hasLineDiscount || showInvoiceDiscount);
+  const payable = hasLineItems || showInvoiceDiscount
+    ? invoiceSubtotalExGst({ ...invoice, items: lineItems })
+    : (parseFloat(String(invoice.totalAmount || invoice.amount || 0)) || 0);
+  const subtotal = showInvoiceDiscount ? money.subtotalExGst : payable;
+  const gstAmount = Math.round(payable * 0.15 * 100) / 100;
+  const totalAmount = Math.round((payable + gstAmount) * 100) / 100;
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-NZ', {
@@ -316,31 +303,34 @@ export default function InvoiceViewer({}: InvoiceViewerProps) {
                       <tr className="bg-gray-50">
                         <th className="border border-gray-300 px-2 py-1 text-left">Description</th>
                         <th className="border border-gray-300 px-2 py-1 text-center">Qty</th>
-                        <th className="border border-gray-300 px-2 py-1 text-center">Unit</th>
-                        <th className="border border-gray-300 px-2 py-1 text-right">Unit Price</th>
+                        <th className="border border-gray-300 px-2 py-1 text-center hidden sm:table-cell">Unit</th>
+                        <th className="border border-gray-300 px-2 py-1 text-right hidden sm:table-cell">Unit Price</th>
                         <th className="border border-gray-300 px-2 py-1 text-right">Total (inc GST)</th>
                       </tr>
                     </thead>
                     <tbody>
                       {lineItems.map((item: any, index: number) => {
-                        // Get unit price - handle both 'rate' (invoice) and 'unitPrice' (job) fields
-                        const unitPrice = item.rate || item.unitPrice || 0;
-                        const unitPriceNum = typeof unitPrice === 'string' ? parseFloat(unitPrice) : unitPrice;
-                        
-                        // Get total - handle both 'total' and 'amount' fields
-                        const total = item.total || item.amount || 0;
-                        const totalNum = typeof total === 'string' ? parseFloat(total) : total;
-                        
-                        // Description fallback to job description or "Tree Service"
+                        const pair = lineExGst(item);
+                        const qty = Number(item.quantity) || 1;
+                        const unitCurrent = pair.percent > 0 ? pair.discounted / qty : (pair.original / qty || 0);
+                        const unitOriginal = pair.percent > 0 ? pair.original / qty : unitCurrent;
                         const description = item.description || job?.description || invoice.notes || 'Tree Service';
-                        
+
                         return (
                           <tr key={index}>
-                            <td className="border border-gray-300 px-2 py-1">{description}</td>
+                            <td className="border border-gray-300 px-2 py-1 break-words">{description}</td>
                             <td className="border border-gray-300 px-2 py-1 text-center">{item.quantity || 1}</td>
-                            <td className="border border-gray-300 px-2 py-1 text-center">{item.unit || 'each'}</td>
-                            <td className="border border-gray-300 px-2 py-1 text-right">{formatCurrency(unitPriceNum)}</td>
-                            <td className="border border-gray-300 px-2 py-1 text-right">{formatCurrency(totalNum * 1.15)}</td>
+                            <td className="border border-gray-300 px-2 py-1 text-center hidden sm:table-cell">{item.unit || 'each'}</td>
+                            <td className="border border-gray-300 px-2 py-1 text-right hidden sm:table-cell">
+                              <StruckPrice original={unitOriginal} current={unitCurrent} format={formatCurrency} />
+                            </td>
+                            <td className="border border-gray-300 px-2 py-1 text-right">
+                              <StruckPrice
+                                original={pair.percent > 0 ? pair.original * 1.15 : pair.discounted * 1.15}
+                                current={pair.discounted * 1.15}
+                                format={formatCurrency}
+                              />
+                            </td>
                           </tr>
                         );
                       })}
@@ -400,6 +390,18 @@ export default function InvoiceViewer({}: InvoiceViewerProps) {
                   <span>Subtotal (excl GST):</span>
                   <span>{formatCurrency(subtotal)}</span>
                 </div>
+                {showInvoiceDiscount && (
+                  <>
+                    <div className="flex justify-between text-gray-700">
+                      <span>{money.discountLabel}:</span>
+                      <span>{formatCurrency(-money.discountDollars)}</span>
+                    </div>
+                    <div className="flex justify-between text-gray-700">
+                      <span>Discounted subtotal:</span>
+                      <span>{formatCurrency(payable)}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between text-gray-700">
                   <span>GST (15%):</span>
                   <span>{formatCurrency(gstAmount)}</span>

@@ -1304,6 +1304,17 @@ const MIGRATIONS: Migration[] = [
       `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS received_at timestamp`,
     ],
   },
+  {
+    // Whole-invoice discount. Nullable, no backfill. Same SQL as
+    // migrations/manual/20261211_invoices_discount.sql. Per-line discounts
+    // live in the items JSON and need no column.
+    name: "invoices-discount",
+    statements: [
+      `ALTER TABLE invoices ADD COLUMN IF NOT EXISTS discount_amount numeric(10, 2)`,
+      `ALTER TABLE invoices ADD COLUMN IF NOT EXISTS discount_type text`,
+      `ALTER TABLE invoices ADD COLUMN IF NOT EXISTS discount_value numeric(10, 2)`,
+    ],
+  },
 ];
 
 function textOrNull(value: unknown): string | null {

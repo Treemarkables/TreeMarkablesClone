@@ -3357,8 +3357,16 @@ export const invoices = pgTable("invoices", {
   issueDate: timestamp("issue_date").notNull(),
   dueDate: timestamp("due_date").notNull(),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  // Whole-invoice discount, ex GST. Nullable: older invoices keep a negative
+  // "Discount" line in items and leave these empty.
+  // discount_amount is the dollars taken off the ex-GST subtotal.
+  // discount_type is 'fixed' or 'percentage'.
+  // discount_value is what was typed, so a percent reopens as a percent.
+  discountAmount: decimal("discount_amount", { precision: 10, scale: 2 }),
+  discountType: text("discount_type"),
+  discountValue: decimal("discount_value", { precision: 10, scale: 2 }),
   status: text("status").notNull(), // pending, paid, overdue, cancelled
-  items: jsonb("items").notNull(), // Array of {description, quantity, rate, amount}
+  items: jsonb("items").notNull(), // Array of {description, quantity, rate, amount, discountPercent?}
   description: text("description"), // General description shown on the invoice
   notes: text("notes"),
   paidAt: timestamp("paid_at"), // When payment was received

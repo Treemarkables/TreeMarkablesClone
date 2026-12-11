@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { resolveBillingName } from "@shared/orgOnlyBilling";
+import { invoiceMoneyTotals, invoiceSubtotalExGst, lineExGst } from "@shared/invoiceDiscount";
+import { StruckPrice } from "@/components/StruckPrice";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -251,21 +253,17 @@ export default function InvoiceView() {
     resolveBillingName(job?.billingNameOverride || invoice.contactName || customer?.name || null, customer);
 
   const lineItems: any[] = Array.isArray(invoice.items) ? invoice.items : [];
-  const lineItemTotal = lineItems.reduce((sum, item) => {
-    const t = item.total ?? item.amount;
-    const n = typeof t === "string" ? parseFloat(t) : t || 0;
-    return sum + (Number.isFinite(n) ? n : 0);
-  }, 0);
-
-  const hasLineItems = lineItems.length > 0 && lineItemTotal > 0;
-  let subtotal: number;
-  if (hasLineItems) {
-    subtotal = lineItemTotal;
-  } else {
-    subtotal = parseFloat(invoice.amount || "0") || 0;
-  }
-  const gst = subtotal * 0.15;
-  const total = subtotal + gst;
+  const money = invoiceMoneyTotals(invoice);
+  const showInvoiceDiscount = money.discountDollars > 0.004;
+  const hasLineDiscount = lineItems.some((item) => lineExGst(item).percent > 0);
+  const lineItemTotal = lineItems.reduce((sum, item) => sum + lineExGst(item).discounted, 0);
+  // A 100% invoice or line discount still has lines to show. A legacy negative
+  // Discount line that nets to zero keeps the old "no line table" fallback.
+  const hasLineItems = lineItems.length > 0 && (lineItemTotal > 0.004 || hasLineDiscount || showInvoiceDiscount);
+  const subtotal = showInvoiceDiscount ? money.subtotalExGst : invoiceSubtotalExGst(invoice);
+  const payable = invoiceSubtotalExGst(invoice);
+  const gst = Math.round(payable * 0.15 * 100) / 100;
+  const total = Math.round((payable + gst) * 100) / 100;
 
   const isOverdue =
     invoice.dueDate &&
@@ -514,36 +512,40 @@ export default function InvoiceView() {
                           Description
                         </th>
                         <th className="text-center font-normal pb-2">Qty</th>
-                        <th className="text-right font-normal pb-2">Unit</th>
+                        <th className="text-right font-normal pb-2 hidden sm:table-cell">Unit</th>
                         <th className="text-right font-normal pb-2">Total</th>
                       </tr>
                     </thead>
                     <tbody>
                       {lineItems.map((item, idx) => {
-                        const unitPrice = item.rate ?? item.unitPrice ?? 0;
-                        const unitNum =
-                          typeof unitPrice === "string"
-                            ? parseFloat(unitPrice)
-                            : unitPrice;
-                        const t = item.total ?? item.amount ?? 0;
-                        const tNum =
-                          typeof t === "string" ? parseFloat(t) : t;
+                        const pair = lineExGst(item);
+                        const qty = Number(item.quantity) || 1;
+                        const unitCurrent = pair.percent > 0 ? pair.discounted / qty : (pair.original / qty || 0);
+                        const unitOriginal = pair.percent > 0 ? pair.original / qty : unitCurrent;
                         return (
                           <tr
                             key={idx}
                             className="border-b border-gray-50 last:border-b-0 text-gray-900"
                           >
-                            <td className="py-3 pr-2">
+                            <td className="py-3 pr-2 break-words">
                               {item.description || "Tree Service"}
                             </td>
                             <td className="text-center py-3">
                               {item.quantity || 1}
                             </td>
-                            <td className="text-right py-3">
-                              {formatCurrency(unitNum || 0)}
+                            <td className="text-right py-3 hidden sm:table-cell">
+                              <StruckPrice
+                                original={unitOriginal}
+                                current={unitCurrent}
+                                format={formatCurrency}
+                              />
                             </td>
                             <td className="text-right py-3">
-                              {formatCurrency((tNum || 0) * 1.15)}
+                              <StruckPrice
+                                original={pair.percent > 0 ? pair.original * 1.15 : pair.discounted * 1.15}
+                                current={pair.discounted * 1.15}
+                                format={formatCurrency}
+                              />
                             </td>
                           </tr>
                         );
@@ -597,6 +599,18 @@ export default function InvoiceView() {
                   <span>Subtotal (excl GST)</span>
                   <span>{formatCurrency(subtotal)}</span>
                 </div>
+                {showInvoiceDiscount && (
+                  <>
+                    <div className="flex justify-between text-gray-600" data-testid="row-invoice-discount">
+                      <span>{money.discountLabel}</span>
+                      <span>{formatCurrency(-money.discountDollars)}</span>
+                    </div>
+                    <div className="flex justify-between text-gray-600">
+                      <span>Discounted subtotal</span>
+                      <span>{formatCurrency(payable)}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between text-gray-600">
                   <span>GST (15%)</span>
                   <span>{formatCurrency(gst)}</span>

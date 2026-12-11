@@ -18,6 +18,54 @@ export interface InvoiceSourceLineItem {
   unitCost?: number;
 }
 
+export interface ImportedInvoiceDiscount {
+  discountType: "fixed" | "percentage";
+  /** What was typed: a percent, or fixed dollars ex GST. */
+  discountValue: number;
+  /** Dollars ex GST taken off the proposal subtotal. */
+  discountAmount: number;
+}
+
+export interface InvoiceLineSource {
+  items: InvoiceSourceLineItem[];
+  /** Set only when the lines came from a discounted proposal. */
+  discount: ImportedInvoiceDiscount | null;
+}
+
+function sourceNumber(value: unknown): number {
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  if (typeof value === "string" && value.trim()) {
+    const n = parseFloat(value);
+    return Number.isFinite(n) ? n : 0;
+  }
+  return 0;
+}
+
+/**
+ * Proposal discount for the invoice columns. Proposals store the dollar
+ * amount; a percentage is rebuilt from that amount and the pre-discount
+ * subtotal so the invoice reopens showing the percent.
+ */
+export function proposalDiscountForInvoice(proposal: {
+  discountAmount?: unknown;
+  discountType?: unknown;
+  subtotal?: unknown;
+} | null | undefined): ImportedInvoiceDiscount | null {
+  if (!proposal) return null;
+  const dollars = sourceNumber(proposal.discountAmount);
+  if (dollars <= 0) return null;
+  const rounded = Math.round(dollars * 100) / 100;
+  const subtotal = sourceNumber(proposal.subtotal);
+  if (proposal.discountType === "percentage" && subtotal > 0) {
+    return {
+      discountType: "percentage",
+      discountValue: Math.round((dollars / subtotal) * 10000) / 100,
+      discountAmount: rounded,
+    };
+  }
+  return { discountType: "fixed", discountValue: rounded, discountAmount: rounded };
+}
+
 // Proposals/quotes: accepted wins, then sent, then the most recent.
 export function pickInvoiceSourceDocument(docs: any[] | null | undefined): any {
   const list = Array.isArray(docs) ? docs : [];
@@ -28,7 +76,7 @@ export function pickInvoiceSourceDocument(docs: any[] | null | undefined): any {
   );
 }
 
-export function extractInvoiceLineItems({
+export function extractInvoiceSource({
   proposals,
   quotes,
   jobLineItems,
@@ -36,7 +84,7 @@ export function extractInvoiceLineItems({
   proposals?: any[] | null;
   quotes?: any[] | null;
   jobLineItems?: any[] | null;
-}): InvoiceSourceLineItem[] {
+}): InvoiceLineSource {
   const proposal = pickInvoiceSourceDocument(proposals);
   const quote = pickInvoiceSourceDocument(quotes);
 
@@ -65,32 +113,10 @@ export function extractInvoiceLineItems({
     });
   });
 
-  // Carry the proposal-level discount onto the invoice as a negative line
-  // item. Proposals store discountAmount as ex-GST dollars against the
-  // pre-discount `subtotal`; invoices have no discount column, so without
-  // this row an invoice built from a discounted proposal (e.g. a VIP
-  // percentage discount) reverts to the full pre-discount price.
-  if (items.length > 0) {
-    const discountDollars =
-      parseFloat(proposal?.discountAmount?.toString() || "0") || 0;
-    if (discountDollars > 0) {
-      const preDiscountSubtotal =
-        parseFloat(proposal?.subtotal?.toString() || "0") || 0;
-      const percent =
-        proposal?.discountType === "percentage" && preDiscountSubtotal > 0
-          ? Math.round((discountDollars / preDiscountSubtotal) * 10000) / 100
-          : null;
-      items.push({
-        id: Math.random().toString(),
-        description: percent ? `Discount (${percent}%)` : "Discount",
-        quantity: 1,
-        unitPrice: -discountDollars,
-        total: -discountDollars,
-      });
-    }
-  }
+  // A proposal discount fills the invoice columns. It is not a negative line.
+  const discount = items.length > 0 ? proposalDiscountForInvoice(proposal) : null;
 
-  // Fall back to the quote's line items.
+  // Fall back to the quote's line items. Quote lines do not carry the proposal discount.
   if (items.length === 0 && Array.isArray(quote?.lineItems)) {
     quote.lineItems.forEach((item: any) => {
       items.push({
@@ -125,5 +151,13 @@ export function extractInvoiceLineItems({
     });
   }
 
-  return items;
+  return { items, discount: items.length > 0 && discount ? discount : null };
+}
+
+export function extractInvoiceLineItems(input: {
+  proposals?: any[] | null;
+  quotes?: any[] | null;
+  jobLineItems?: any[] | null;
+}): InvoiceSourceLineItem[] {
+  return extractInvoiceSource(input).items;
 }

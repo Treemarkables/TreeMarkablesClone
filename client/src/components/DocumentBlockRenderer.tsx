@@ -26,7 +26,9 @@ import type {
   DocumentBlockConfigGoogleReview,
 } from '@shared/schema';
 import type { CompanyInfo } from '@shared/documentBlockDefaults';
+import { lineExGst } from '@shared/invoiceDiscount';
 import { LinkifiedText } from '@/utils/linkify';
+import { StruckPrice } from '@/components/StruckPrice';
 import { ProposalReviewsWidget } from '@/components/ProposalReviewsWidget';
 
 /**
@@ -164,6 +166,7 @@ export interface DocumentRenderContext {
     rate?: number;
     total?: number;
     amount?: number;
+    discountPercent?: number;
   }>;
   hasLineItems: boolean;
   subtotal: number;
@@ -173,6 +176,10 @@ export interface DocumentRenderContext {
   // block renders a "Discount" line between subtotal and GST. Optional —
   // invoice callers and discount-free proposals omit it.
   discountAmount?: number;
+  /** "Discount (10%)" when the invoice stores a percent. Proposals omit this. */
+  discountLabel?: string;
+  /** Ex-GST subtotal after the invoice discount. Omitted by proposals. */
+  discountedSubtotal?: number;
   jobNumber?: number;
 
   // Proposal-flavoured fields — all optional; invoice callers can omit.
@@ -474,14 +481,25 @@ export function renderDocumentBlock(
               <tbody>
                 {ctx.lineItems.map((item, i) => {
                   const qty = item.quantity || 1;
-                  const rate = item.unitPrice || item.rate || 0;
-                  const itemTotal = item.total || item.amount || qty * rate;
+                  const pair = lineExGst(item);
+                  const unitCurrent = pair.percent > 0 ? pair.discounted / qty : (pair.original / qty || 0);
+                  const unitOriginal = pair.percent > 0 ? pair.original / qty : unitCurrent;
                   return (
                     <tr key={item.id} className="even:bg-gray-50">
                       <td className="border border-gray-200 px-2 py-2 text-xs text-gray-900"><LinkifiedText text={item.description} /></td>
                       {cfg.showQty && <td className="border border-gray-200 px-2 py-2 text-xs text-center text-gray-900">{qty}</td>}
-                      {cfg.showRate && <td className="border border-gray-200 px-2 py-2 text-xs text-right text-gray-900">{formatCurrency(rate)}</td>}
-                      <td className="border border-gray-200 px-2 py-2 text-xs text-right font-medium text-gray-900">{formatCurrency(typeof itemTotal === 'string' ? parseFloat(itemTotal as string) : (itemTotal as number))}</td>
+                      {cfg.showRate && (
+                        <td className="border border-gray-200 px-2 py-2 text-xs text-right text-gray-900">
+                          <StruckPrice original={unitOriginal} current={unitCurrent} format={formatCurrency} />
+                        </td>
+                      )}
+                      <td className="border border-gray-200 px-2 py-2 text-xs text-right font-medium text-gray-900">
+                        <StruckPrice
+                          original={pair.percent > 0 ? pair.original : pair.discounted}
+                          current={pair.discounted}
+                          format={formatCurrency}
+                        />
+                      </td>
                     </tr>
                   );
                 })}
@@ -501,7 +519,8 @@ export function renderDocumentBlock(
               {ctx.optionsSelectedExGst !== undefined && ctx.optionsSelectedExGst > 0 && (
                 <div className="flex justify-between text-xs"><span className="text-green-700 font-medium">Includes optional extras:</span><span className="text-green-700 font-medium">+{formatCurrency(ctx.optionsSelectedExGst)}</span></div>
               )}
-              {ctx.discountAmount !== undefined && ctx.discountAmount > 0 && <div className="flex justify-between text-xs"><span className="text-gray-600">Discount:</span><span className="text-black">-{formatCurrency(ctx.discountAmount)}</span></div>}
+              {ctx.discountAmount !== undefined && ctx.discountAmount > 0 && <div className="flex justify-between text-xs"><span className="text-gray-600">{ctx.discountLabel || "Discount"}:</span><span className="text-black">-{formatCurrency(ctx.discountAmount)}</span></div>}
+              {ctx.discountedSubtotal !== undefined && ctx.discountAmount !== undefined && ctx.discountAmount > 0 && <div className="flex justify-between text-xs"><span className="text-gray-600">Discounted subtotal:</span><span className="text-black">{formatCurrency(ctx.discountedSubtotal)}</span></div>}
               {cfg.showGST && <div className="flex justify-between text-xs border-b border-gray-200 pb-1"><span className="text-gray-600">{editText('labelGST', cfg.labelGST || 'GST (15%)')}:</span><span className="text-black">{formatCurrency(ctx.gstAmount)}</span></div>}
               <div className="flex justify-between pt-2"><span className="text-sm font-bold text-black">{editText('labelTotal', cfg.labelTotal || 'Total Amount')}:</span><span className="text-sm font-bold text-black">{formatCurrency(ctx.totalAmount)}</span></div>
             </div>

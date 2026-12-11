@@ -64,8 +64,27 @@ export function mapXeroInvoiceAmounts(invoice: XeroInvoiceTotals | null | undefi
   if (!invoice) return { invoiceAmount: null, jobAmounts: null };
 
   const subtotal = parseMoney(readTotal(invoice, "subTotal", "SubTotal"));
-  if (subtotal === null || subtotal <= 0) {
+  if (subtotal === null || subtotal < 0) {
     return { invoiceAmount: null, jobAmounts: null };
+  }
+  // A 100% discount is a real zero: SubTotal and Total are both 0. Write that
+  // zero so a stale pre-discount amount is not left behind. A zero SubTotal
+  // next to a positive Total is the old GST-inclusive mis-read and is not written.
+  if (subtotal === 0) {
+    const total = parseMoney(readTotal(invoice, "total", "Total"));
+    if (total !== 0) {
+      return { invoiceAmount: null, jobAmounts: null };
+    }
+    const totalTax = parseMoney(readTotal(invoice, "totalTax", "TotalTax"));
+    return {
+      invoiceAmount: "0.00",
+      jobAmounts: {
+        subtotal: "0.00",
+        totalAmount: "0.00",
+        totalIncludingGst: "0.00",
+        gstAmount: money(totalTax ?? 0),
+      },
+    };
   }
 
   const total = parseMoney(readTotal(invoice, "total", "Total"));

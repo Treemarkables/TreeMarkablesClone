@@ -16,9 +16,12 @@
 // - Cancelled invoices never count. Multiple counted invoices (progress
 //   billing) sum.
 //
-// invoice.amount is the ex-GST subtotal (InvoiceBuilder recomputes it from
-// line items on every save) — same basis as the job-card header, which is
-// ex-GST throughout. Falls back to summing items when amount is missing/0.
+// invoice.amount is the ex-GST total after any invoice discount. A 100%
+// discount counts as $0 so the quoted price does not come back. An unpriced
+// placeholder (no discount, nothing on the lines or amount) still does not
+// override the quote.
+
+import { countedInvoiceExGst } from "@shared/invoiceDiscount";
 
 const PAST_QUOTE_STATUSES = new Set(["work_order", "invoiced", "completed"]);
 
@@ -28,11 +31,6 @@ export function invoicedJobValueExGst(
 ): number | undefined {
   const list = Array.isArray(invoices) ? (invoices as Array<Record<string, unknown>>) : [];
   const jobPastQuoting = PAST_QUOTE_STATUSES.has(String(jobStatus ?? ""));
-  const toNum = (v: unknown): number => {
-    if (v == null) return 0;
-    const n = typeof v === "string" ? parseFloat(v) : (v as number);
-    return Number.isFinite(n) ? n : 0;
-  };
   let total = 0;
   let counted = 0;
   for (const inv of list) {
@@ -40,14 +38,8 @@ export function invoicedJobValueExGst(
     if (status === "cancelled") continue;
     const issued = inv?.sentDate != null || status === "sent" || status === "paid" || status === "overdue";
     if (!issued && !jobPastQuoting) continue;
-    let amount = toNum(inv?.amount);
-    if (amount <= 0) {
-      const items = (inv?.items as Array<Record<string, unknown>> | undefined) ?? [];
-      amount = Array.isArray(items)
-        ? items.reduce((sum, it) => sum + (toNum(it?.amount) || toNum(it?.total)), 0)
-        : 0;
-    }
-    if (amount <= 0) continue; // unpriced placeholder rows don't zero the header
+    const amount = countedInvoiceExGst(inv);
+    if (amount == null) continue; // unpriced placeholder rows don't zero the header
     counted++;
     total += amount;
   }
