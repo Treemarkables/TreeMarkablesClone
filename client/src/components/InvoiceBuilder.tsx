@@ -43,7 +43,12 @@ import { useToast } from "@/hooks/use-toast";
 import { InvoiceTemplate } from "@/components/InvoiceTemplate";
 import { EmailComposerModal } from "@/components/EmailComposerModal";
 import { extractInvoiceLineItems } from "@/lib/invoiceLineItemSources";
-import { invoiceDescriptionFromSources } from "@/lib/invoiceJobDescription";
+import {
+  invoiceDescriptionFromSources,
+  resolveCurrentJobDescription,
+  savedInvoiceDescriptionText,
+  shouldPromptJobDescriptionChange,
+} from "@/lib/invoiceJobDescription";
 import { SMSComposerModal } from "@/components/SMSComposerModal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { usePrintInvoice } from "@/hooks/usePrintInvoice";
@@ -129,6 +134,8 @@ export function InvoiceBuilder({
   const [editableContactName, setEditableContactName] = useState("");
   const [editableEmail, setEditableEmail] = useState("");
   const [editableDescription, setEditableDescription] = useState("");
+  // Keep invoice text hides the "job description changed" banner until close.
+  const [keepInvoiceText, setKeepInvoiceText] = useState(false);
   const [editableNotes, setEditableNotes] = useState("");
   const [customDueDate, setCustomDueDate] = useState<string>("");
   const [lineItems, setLineItems] = useState<InvoiceLineItem[]>([]);
@@ -188,8 +195,15 @@ export function InvoiceBuilder({
     staleTime: PER_JOB_STALE_MS,
   });
 
-  // Fetch existing invoices for this job
-  const { data: invoicesResponse, isLoading: loadingInvoices } = useQuery({
+  // Fetch existing invoices for this job. The payload includes the job.
+  // Refetch on open: a 60s cache was still serving the description from
+  // before a job-card edit, so the builder compared the invoice to the old text.
+  const {
+    data: invoicesResponse,
+    isLoading: loadingInvoices,
+    isFetchedAfterMount: invoicesFetchedAfterMount,
+    refetch: refetchInvoices,
+  } = useQuery({
     queryKey: ["/api/invoices", job.id],
     queryFn: async () => {
       const response = await fetch(`/api/invoices?jobId=${job.id}`);
@@ -197,8 +211,42 @@ export function InvoiceBuilder({
       return response.json();
     },
     enabled: isOpen && !!job.id,
-    staleTime: PER_JOB_STALE_MS,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
+
+  const existingInvoiceForDescription = (invoicesResponse?.data ?? [])[0] ?? null;
+  const savedDescription = savedInvoiceDescriptionText(existingInvoiceForDescription);
+  const currentJobDescription = resolveCurrentJobDescription({
+    passedDescription: job.description,
+    fetchedDescription: invoicesFetchedAfterMount
+      ? (existingInvoiceForDescription?.job?.description ?? null)
+      : undefined,
+    fetchSettled: invoicesFetchedAfterMount,
+    invoiceDescription: savedDescription,
+  });
+  const showJobDescriptionBanner = shouldPromptJobDescriptionChange({
+    hasExistingInvoice: !!existingInvoiceForDescription,
+    sentDate: existingInvoiceForDescription?.sentDate,
+    status: existingInvoiceForDescription?.status,
+    savedDescription,
+    jobDescription: currentJobDescription,
+    editorDescription: editableDescription,
+    dismissed: keepInvoiceText,
+  });
+
+  const refreshDescriptionFromJob = async () => {
+    const result = await refetchInvoices();
+    const row = result.data?.data?.[0];
+    setEditableDescription(
+      resolveCurrentJobDescription({
+        passedDescription: job.description,
+        fetchedDescription: row ? (row.job?.description ?? null) : null,
+        fetchSettled: true,
+        invoiceDescription: savedInvoiceDescriptionText(row),
+      }),
+    );
+  };
 
   // Fetch business settings for invoice payment days
   const { data: businessSettings } = useQuery({
@@ -231,6 +279,7 @@ export function InvoiceBuilder({
       setSections([]);
       setDeletedSectionIds([]);
       initialisedFromFallbackRef.current = false;
+      setKeepInvoiceText(false);
     }
   }, [isOpen]);
 
@@ -547,6 +596,7 @@ export function InvoiceBuilder({
       setCustomDueDate("");
       setInitializedJobId(null);
       setGstInclusive(false);
+      setKeepInvoiceText(false);
     }
   }, [isOpen]);
 
@@ -1389,7 +1439,49 @@ export function InvoiceBuilder({
                 </div>
 
                 <div className="p-4 space-y-1.5 border-b border-border">
-                  <Label className="text-sm font-medium">Description</Label>
+                  {showJobDescriptionBanner && (
+                    <div
+                      className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
+                      data-testid="banner-job-description-changed"
+                      role="status"
+                    >
+                      <p>The job description has changed since this invoice was made</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setEditableDescription(currentJobDescription)}
+                          data-testid="button-use-job-description"
+                        >
+                          Use job description
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setKeepInvoiceText(true)}
+                          data-testid="button-keep-invoice-text"
+                        >
+                          Keep invoice text
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <Label className="text-sm font-medium">Description</Label>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        void refreshDescriptionFromJob();
+                      }}
+                      data-testid="button-refresh-description-from-job"
+                      className="h-7 shrink-0 text-xs"
+                    >
+                      Refresh from job
+                    </Button>
+                  </div>
                   <Textarea
                     value={editableDescription}
                     onChange={(e) => setEditableDescription(e.target.value)}
