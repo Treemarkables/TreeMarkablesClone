@@ -66,10 +66,9 @@ import {
   Loader2,
   RotateCcw,
 } from "lucide-react";
-import { getJobStatusBadge } from "@/lib/jobStatusColors";
 import { invoicedJobValueExGst } from "@/lib/invoicedJobValue";
 import { jobAlreadySentToXero, jobShowsPaidBadge } from "@shared/jobPaymentDisplay";
-import { PaidStatusBadge } from "@/components/PaidStatusBadge";
+import { JobCardIdentity, JobCardStatusBand } from "@/components/JobCardIdentity";
 import { EmailJobReceivedLine, emailJobClockFromRecord } from "@/components/EmailJobReceivedLine";
 import { Button } from "@/components/ui/button";
 import { JobRiskAssessmentBar, riskStatusFromUnknown } from "@/components/JobRiskStatusChip";
@@ -359,7 +358,6 @@ export function JobCardDesktop({
 
   const jobNumber = (job?.jobNumber as string | number | undefined) ?? undefined;
   const status = (job?.status as string | undefined) ?? "lead";
-  const badge = getJobStatusBadge(status);
 
   // Once this job has an invoice that counts (issued, or any draft after the
   // job is won — see invoicedJobValueExGst), the header price follows the
@@ -492,11 +490,6 @@ export function JobCardDesktop({
     </button>
   );
 
-  const customerSummary =
-    [(customer?.name as string | undefined), (job?.address as string | undefined)]
-      .filter(Boolean)
-      .join(" · ");
-
   // ── Bottom action bar handlers ────────────────────────────────────────
   // Pick the best phone for the native dialer: job-level mobile → customer
   // mobile → job-level phone → customer phone. Strip spaces so tel: parses
@@ -553,54 +546,49 @@ export function JobCardDesktop({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-muted flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-3 sm:p-4"
       data-testid="job-card-desktop"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="bg-background rounded-2xl shadow-xl border border-border w-full max-w-[1480px] h-[92vh] flex flex-col overflow-hidden">
+      <div className="bg-background rounded-[28px] shadow-2xl border border-border w-full max-w-[1480px] h-[92vh] flex flex-col overflow-hidden">
+        <JobCardStatusBand status={status} />
 
         {/* ── Header ── */}
         <div className="bg-card border-b border-border flex-shrink-0">
-        <div className="px-6 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <h2 className="text-[22px] font-extrabold tracking-tight text-foreground truncate">
-              Job {jobNumber ?? ""}
-            </h2>
-            <span
-              className="text-[11px] font-bold px-2.5 py-0.5 rounded-full text-white flex-shrink-0"
-              style={{ background: badge.bg }}
-            >
-              {badge.label}
-            </span>
-            <span className="text-[13px] font-bold bg-primary text-brand-lime px-2.5 py-1 rounded-full flex-shrink-0" data-testid="job-card-desktop-price">
-              {formatNzd(jobValue)}
-            </span>
-            {showPaidBadge && <PaidStatusBadge />}
-            {customerSummary && (
-              <span className="text-[12px] text-muted-foreground truncate">· {customerSummary}</span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <Button
-              size="sm"
-              onClick={onSave}
-              disabled={isSaving || !onSave}
-              className="bg-primary text-brand-lime font-bold px-5 h-9 rounded-full"
-              data-testid="btn-save-job"
-            >
-              {isSaving ? "Saving..." : "Save"}
-            </Button>
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label="Close"
-              className="w-9 h-9 rounded-full bg-secondary text-muted-foreground grid place-items-center hover:bg-border"
-            >
-              <XIcon className="w-4 h-4" />
-            </button>
-          </div>
+        <div className="px-6 py-5">
+          <JobCardIdentity
+            customerName={customer?.name as string | undefined}
+            jobNumber={jobNumber}
+            jobTitle={job?.title as string | undefined}
+            address={job?.address as string | undefined}
+            status={status}
+            priceLabel={formatNzd(jobValue)}
+            showPaid={showPaidBadge}
+            priceTestId="job-card-desktop-price"
+            actions={
+              <>
+                <Button
+                  size="sm"
+                  onClick={onSave}
+                  disabled={isSaving || !onSave}
+                  className="bg-primary text-brand-lime font-bold px-5 h-10 rounded-full"
+                  data-testid="btn-save-job"
+                >
+                  {isSaving ? "Saving..." : "Save"}
+                </Button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  aria-label="Close"
+                  className="w-10 h-10 rounded-full bg-secondary text-muted-foreground grid place-items-center"
+                >
+                  <XIcon className="w-4 h-4" />
+                </button>
+              </>
+            }
+          />
         </div>
         <EmailJobReceivedLine
           job={emailJobClockFromRecord(job)}
