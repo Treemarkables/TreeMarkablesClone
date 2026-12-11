@@ -1,14 +1,12 @@
 import OpenAI from "openai";
 import { clientSafeErrorText } from "./httpErrorText";
+import { OPENAI_MODEL_DEFAULT_ID, openAiChatRequest, openaiModelDefault } from "./openaiModels";
 
 /**
  * Screenshot → lead details for the Create Lead from Message dialog.
- *
- * OpenAI shut down `gpt-5` on 11 Dec 2026 (replacement: `gpt-6.2-sol`).
- * Override with OPENAI_VISION_MODEL if a key cannot use that id.
- * The key is OPENAI_API_KEY, the same client the rest of the server uses.
+ * The model is OPENAI_MODEL_DEFAULT (gpt-6.2-sol). The key is OPENAI_API_KEY.
  */
-export const DEFAULT_LEAD_SCREENSHOT_MODEL = "gpt-6.2-sol";
+export const DEFAULT_LEAD_SCREENSHOT_MODEL = OPENAI_MODEL_DEFAULT_ID;
 
 /** Decoded image cap. The JSON body limit is already 50mb; this fails clearly before the model call. */
 export const MAX_SCREENSHOT_BYTES = 15 * 1024 * 1024;
@@ -60,8 +58,7 @@ export type ScreenshotMime =
 const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis", "heif", "mif1", "msf1"]);
 
 export function leadScreenshotModel(env: NodeJS.ProcessEnv = process.env): string {
-  const configured = env.OPENAI_VISION_MODEL?.trim();
-  return configured || DEFAULT_LEAD_SCREENSHOT_MODEL;
+  return openaiModelDefault(env);
 }
 
 export function sniffImageMime(bytes: Buffer): ScreenshotMime | null {
@@ -303,7 +300,7 @@ export async function completeLeadScreenshot(
   request: LeadScreenshotRequest,
 ): Promise<string> {
   const response = await openai.chat.completions.create(
-    {
+    openAiChatRequest({
       model: request.model,
       messages: [
         {
@@ -314,10 +311,9 @@ export async function completeLeadScreenshot(
           ],
         },
       ],
-      response_format: { type: "json_object" },
-      max_completion_tokens: MAX_COMPLETION_TOKENS,
-      reasoning_effort: "low",
-    },
+      json: true,
+      maxCompletionTokens: MAX_COMPLETION_TOKENS,
+    }),
     { timeout: VISION_TIMEOUT_MS },
   );
   const message = response.choices[0]?.message as VisionMessage | undefined;

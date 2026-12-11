@@ -136,10 +136,10 @@ describe("model output", () => {
 });
 
 describe("provider errors", () => {
-  it("uses gpt-6.2-sol unless OPENAI_VISION_MODEL is set", () => {
+  it("uses gpt-6.2-sol unless OPENAI_MODEL_DEFAULT is set", () => {
     assert.equal(DEFAULT_LEAD_SCREENSHOT_MODEL, "gpt-6.2-sol");
     assert.equal(leadScreenshotModel({} as NodeJS.ProcessEnv), "gpt-6.2-sol");
-    assert.equal(leadScreenshotModel({ OPENAI_VISION_MODEL: " gpt-6-luna " } as NodeJS.ProcessEnv), "gpt-6-luna");
+    assert.equal(leadScreenshotModel({ OPENAI_MODEL_DEFAULT: " gpt-6-luna " } as NodeJS.ProcessEnv), "gpt-6-luna");
     assert.match(LEAD_SCREENSHOT_PROMPT, /TOP of the screen/);
     assert.match(LEAD_SCREENSHOT_PROMPT, /header number into "phone"/);
   });

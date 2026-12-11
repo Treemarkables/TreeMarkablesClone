@@ -21,6 +21,7 @@
 import { createHash, randomBytes } from "crypto";
 import { and, desc, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import OpenAI from "openai";
+import { aiFailure, createChatCompletion } from "../openaiModels";
 import * as schema from "@shared/schema";
 import { ownerDb, pool } from "../db";
 import { storage } from "../storage";
@@ -705,28 +706,32 @@ async function extractWithAnthropic(buffer: Buffer, mimeType: string, hint: stri
   return { extracted: normaliseExtraction(parseJsonLoose(text)), raw: text };
 }
 
-// Existing-prod fallback: the same GPT-5 vision path the manual "snap a bill"
+// Existing-prod fallback: the same vision path the manual "snap a bill"
 // route uses, so the pipeline works before ANTHROPIC_API_KEY is set on DO.
 async function extractWithOpenAI(buffer: Buffer, mimeType: string, hint: string | null): Promise<{ extracted: ExtractedInvoice; raw: string }> {
   const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
   const base64 = buffer.toString("base64");
   const isPdf = mimeType === "application/pdf";
   const instruction = `${EXTRACTION_SYSTEM}\n\nJSON schema:\n${JSON.stringify(EXTRACTION_SCHEMA)}\n\n${EXTRACTION_USER_TEXT}${hint ? `\n\nSupplier-specific note: ${hint}` : ""}`;
-  // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-  const resp = await openai.chat.completions.create({
-    model: "gpt-5",
-    messages: [{
-      role: "user",
-      content: [
-        { type: "text", text: instruction },
-        isPdf
-          ? ({ type: "file", file: { filename: "invoice.pdf", file_data: `data:application/pdf;base64,${base64}` } } as unknown as { type: "text"; text: string })
-          : ({ type: "image_url", image_url: { url: `data:${mimeType};base64,${base64}` } } as unknown as { type: "text"; text: string }),
-      ],
-    }],
-    response_format: { type: "json_object" },
-    max_completion_tokens: 6000,
-  });
+  let resp;
+  try {
+    resp = await createChatCompletion(openai, {
+      messages: [{
+        role: "user",
+        content: [
+          { type: "text", text: instruction },
+          isPdf
+            ? ({ type: "file", file: { filename: "invoice.pdf", file_data: `data:application/pdf;base64,${base64}` } } as unknown as { type: "text"; text: string })
+            : ({ type: "image_url", image_url: { url: `data:${mimeType};base64,${base64}` } } as unknown as { type: "text"; text: string }),
+        ],
+      }],
+      json: true,
+      maxCompletionTokens: 6000,
+    });
+  } catch (error) {
+    const failure = aiFailure(error, "Could not read the supplier invoice");
+    throw new Error(failure.message);
+  }
   const raw = resp.choices[0]?.message?.content || "{}";
   return { extracted: normaliseExtraction(parseJsonLoose(raw)), raw };
 }
@@ -737,7 +742,7 @@ export async function extractInvoiceFields(buffer: Buffer, mimeType: string, hin
     return { ...r, provider: "anthropic" };
   }
   if (!process.env.OPENAI_API_KEY) throw new Error("No extraction provider configured (set ANTHROPIC_API_KEY)");
-  console.warn("🧾 inbound-invoice: ANTHROPIC_API_KEY unset — falling back to the GPT-5 extractor");
+  console.warn("🧾 inbound-invoice: ANTHROPIC_API_KEY unset — falling back to the OpenAI extractor");
   const r = await extractWithOpenAI(buffer, mimeType, hint);
   return { ...r, provider: "openai" };
 }

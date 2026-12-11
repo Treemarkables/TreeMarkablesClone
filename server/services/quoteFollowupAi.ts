@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { aiFailure, createChatCompletion } from '../openaiModels';
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
@@ -64,13 +65,18 @@ Job description: ${jobBlurb || '(not provided)'}
 
 Draft the follow-up message now.`;
 
-  const aiResponse = await openai.chat.completions.create({
-    model: 'gpt-5',
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
-    ],
-  });
+  let aiResponse;
+  try {
+    aiResponse = await createChatCompletion(openai, {
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+    });
+  } catch (error) {
+    const failure = aiFailure(error, 'Could not draft the quote follow-up');
+    throw new Error(failure.message);
+  }
 
   const body = (aiResponse.choices[0]?.message?.content || '').trim();
   if (!body) {
