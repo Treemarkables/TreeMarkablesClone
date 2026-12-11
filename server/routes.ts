@@ -167,6 +167,12 @@ import {
 } from "./stripe";
 import * as billing from "./billing";
 import * as usageMeter from "./services/usageMeter";
+import {
+  completeLeadScreenshot,
+  extractLeadFromScreenshot,
+  leadScreenshotModel,
+  mapLeadScreenshotFailure,
+} from "./leadScreenshotExtract";
 import * as supplierIngest from "./services/supplierInvoiceIngest";
 import { computeJobRiskFlags } from "./services/scheduleRiskFlags";
 import { createTenant } from "./onboarding";
@@ -4391,92 +4397,30 @@ Use empty string if a field cannot be determined.`
     }
   });
 
-  // POST /api/leads/extract-from-screenshot - Extract lead details from SMS screenshot using AI vision
+  // POST /api/leads/extract-from-screenshot - Extract lead details from a messaging screenshot.
+  // The global JSON parser already allows 50mb (server/index.ts), which covers a
+  // base64 iPhone screenshot. The client compresses before upload; this handler
+  // still rejects an oversized or unreadable image with a specific message.
   app.post('/api/leads/extract-from-screenshot', async (req: Request, res: Response) => {
     try {
-      const { image } = req.body;
-      
-      if (!image) {
-        return res.status(400).json({
-          success: false,
-          message: 'Screenshot image is required'
-        });
-      }
-
       const businessId = req.session.businessId;
       if (businessId) {
         const ok = await usageMeter.guard('ai', businessId, 'lead_extract_screenshot');
         if (!ok) return res.status(429).json({ success: false, message: 'Monthly AI limit reached — upgrade your plan or wait for the next billing cycle.' });
       }
 
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-      const visionResponse = await openai.chat.completions.create({
-        model: "gpt-5",
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: `Analyze this screenshot of an SMS/text message conversation from an iPhone or Android phone. This is for a field-service business in New Zealand.
-
-Extract the following information:
-1. Phone number - Look at the TOP of the screen where the contact info is shown (usually shows the phone number like "+64 21 231 8338")
-2. Customer name - Look for names in the messages, especially after "Thank you," or in greetings. If no explicit name is given anywhere, try to derive one from the email address local part (the bit before @): split it on dots, underscores, hyphens or digits, drop digits, and Title Case the remaining words. e.g. "debmasters18@gmail.com" → "Deb Masters", "john.smith@…" → "John Smith", "jane_doe2@…" → "Jane Doe". Only do this fallback when no real name is found, and never invent a name from a generic local part like "info", "admin", "contact", "hello", "sales", "office", "enquiries".
-3. Email address - Look for any email addresses mentioned anywhere in the messages (e.g. someone@example.com, someone@gmail.com)
-4. Address - Look for street addresses, often marked with a 📍 pin emoji or containing road/street names
-5. Job description - Any details about the work or service requested.
-
-Return your response as JSON in this exact format:
-{
-  "name": "customer name or empty string",
-  "phone": "phone number from top of screen or empty string",
-  "email": "email address found in messages or empty string",
-  "address": "full street address or empty string", 
-  "description": "any job details mentioned or empty string"
-}
-
-Important: The phone number is typically shown at the very TOP of the iPhone Messages screen as the contact identifier. Look carefully through ALL messages in the conversation for email addresses - they are often shared by the customer as contact information.`
-              },
-              {
-                type: "image_url",
-                image_url: {
-                  url: `data:image/jpeg;base64,${image}`
-                }
-              }
-            ],
-          },
-        ],
-        response_format: { type: "json_object" },
-        max_completion_tokens: 1024,
+      const data = await extractLeadFromScreenshot({
+        image: req.body?.image,
+        apiKey: process.env.OPENAI_API_KEY,
+        model: leadScreenshotModel(),
+        complete: (request) => completeLeadScreenshot(openai, request),
       });
-
-      const rawContent = visionResponse.choices[0].message.content || '{}';
-      console.log('📸 AI Vision raw response:', rawContent);
-      const extracted = JSON.parse(rawContent);
-      console.log('📸 AI Vision extracted data:', JSON.stringify(extracted));
-
-      const responseData = {
-        name: extracted.name || '',
-        phone: extracted.phone || '',
-        email: extracted.email || '',
-        address: extracted.address || '',
-        description: extracted.description || ''
-      };
-      console.log('📸 Sending response:', JSON.stringify(responseData));
-
       if (businessId) await usageMeter.recordUsage('ai', businessId, { feature: 'lead_extract_screenshot' });
-
-      res.json({
-        success: true,
-        data: responseData
-      });
+      res.json({ success: true, data });
     } catch (error) {
-      console.error('Error extracting from screenshot:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Failed to extract details from screenshot'
-      });
+      const mapped = mapLeadScreenshotFailure(error);
+      console.error('Error extracting from screenshot:', mapped.message);
+      res.status(mapped.status).json({ success: false, message: mapped.message });
     }
   });
 

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +15,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import {
+  isHeicFile,
+  prepareScreenshotForUpload,
+  screenshotErrorDescription,
+} from "@/lib/screenshotImage";
 import {
   MessageSquare,
   Camera,
@@ -58,9 +63,29 @@ export function CreateLeadFromMessageDialog({
   const [extractedData, setExtractedData] = useState<ExtractedLeadData | null>(
     null,
   );
-  const [isExtracting, setIsExtracting] = useState(false);
+  const [isPreparingImage, setIsPreparingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  const acceptImageFile = useCallback(async (file: File) => {
+    setIsPreparingImage(true);
+    setExtractedData(null);
+    try {
+      const prepared = await prepareScreenshotForUpload(file);
+      setSelectedImage(file);
+      setImagePreview(`data:image/jpeg;base64,${prepared.base64}`);
+    } catch (error) {
+      setSelectedImage(null);
+      setImagePreview(null);
+      toast({
+        title: "Screenshot not accepted",
+        description: screenshotErrorDescription(error),
+        variant: "destructive",
+      });
+    } finally {
+      setIsPreparingImage(false);
+    }
+  }, [toast]);
 
   // Handle clipboard paste for screenshots - works from ANY tab
   useEffect(() => {
@@ -72,9 +97,12 @@ export function CreateLeadFromMessageDialog({
 
       let imageFile: File | null = null;
 
+      const looksLikeImage = (type: string, name?: string) =>
+        type.startsWith("image/") || isHeicFile({ type, name });
+
       if (items) {
         for (const item of Array.from(items)) {
-          if (item.type.startsWith("image/")) {
+          if (looksLikeImage(item.type)) {
             const file = item.getAsFile();
             if (file) {
               imageFile = file;
@@ -86,7 +114,7 @@ export function CreateLeadFromMessageDialog({
 
       if (!imageFile && files) {
         for (const file of Array.from(files)) {
-          if (file.type.startsWith("image/")) {
+          if (looksLikeImage(file.type, file.name)) {
             imageFile = file;
             break;
           }
@@ -99,14 +127,8 @@ export function CreateLeadFromMessageDialog({
       e.preventDefault();
       e.stopImmediatePropagation();
 
-      setSelectedImage(imageFile);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string);
-      };
-      reader.readAsDataURL(imageFile);
-      setExtractedData(null);
       setActiveTab("screenshot");
+      void acceptImageFile(imageFile);
     };
 
     // Capture phase + window target so we run before document-level handlers
@@ -114,7 +136,7 @@ export function CreateLeadFromMessageDialog({
     window.addEventListener("paste", handlePaste, { capture: true });
     return () =>
       window.removeEventListener("paste", handlePaste, { capture: true });
-  }, [open]);
+  }, [open, acceptImageFile]);
 
   const extractFromTextMutation = useMutation({
     mutationFn: async (data: { message: string; phone?: string }) => {
@@ -192,12 +214,11 @@ export function CreateLeadFromMessageDialog({
         });
       }
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
       console.log("📸 onError called:", error);
       toast({
         title: "Extraction Failed",
-        description:
-          error.message || "Could not extract details from screenshot",
+        description: screenshotErrorDescription(error),
         variant: "destructive",
       });
     },
@@ -205,15 +226,8 @@ export function CreateLeadFromMessageDialog({
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setSelectedImage(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-      setExtractedData(null);
-    }
+    e.target.value = "";
+    if (file) void acceptImageFile(file);
   };
 
   const handleExtractFromText = () => {
@@ -231,32 +245,19 @@ export function CreateLeadFromMessageDialog({
     });
   };
 
-  const handleExtractFromScreenshot = async () => {
-    // Use imagePreview directly if available (from paste), or read from selectedImage
-    if (imagePreview) {
-      // imagePreview is already a base64 data URL
-      const base64 = imagePreview.split(",")[1];
-      if (base64) {
-        extractFromScreenshotMutation.mutate(base64);
-        return;
-      }
-    }
-
-    if (!selectedImage) {
+  const handleExtractFromScreenshot = () => {
+    const base64 = imagePreview?.split(",")[1];
+    if (!base64) {
       toast({
         title: "No Screenshot",
-        description: "Please upload a screenshot first",
+        description: isPreparingImage
+          ? "The screenshot is still being compressed"
+          : "Please upload a screenshot first",
         variant: "destructive",
       });
       return;
     }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64 = (reader.result as string).split(",")[1];
-      extractFromScreenshotMutation.mutate(base64);
-    };
-    reader.readAsDataURL(selectedImage);
+    extractFromScreenshotMutation.mutate(base64);
   };
 
   const handleCreateLead = () => {
@@ -283,7 +284,8 @@ export function CreateLeadFromMessageDialog({
 
   const isExtracting_ =
     extractFromTextMutation.isPending ||
-    extractFromScreenshotMutation.isPending;
+    extractFromScreenshotMutation.isPending ||
+    isPreparingImage;
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -371,7 +373,7 @@ Thank you, Jack
               <input
                 type="file"
                 ref={fileInputRef}
-                accept="image/*"
+                accept="image/*,.heic,.heif"
                 onChange={handleImageSelect}
                 className="hidden"
                 data-testid="input-screenshot-file"
@@ -404,12 +406,18 @@ Thank you, Jack
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <CardContent className="flex flex-col items-center justify-center py-8">
-                    <Upload className="h-10 w-10 text-muted-foreground mb-3" />
+                    {isPreparingImage ? (
+                      <Loader2 className="h-10 w-10 text-muted-foreground mb-3 animate-spin" />
+                    ) : (
+                      <Upload className="h-10 w-10 text-muted-foreground mb-3" />
+                    )}
                     <p className="text-sm font-medium">
-                      Paste or click to upload
+                      {isPreparingImage ? "Preparing screenshot..." : "Paste or click to upload"}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      Press Cmd+V to paste a screenshot, or click to browse
+                      {isPreparingImage
+                        ? "Large photos are compressed before they are sent"
+                        : "Press Cmd+V to paste a screenshot, or click to browse"}
                     </p>
                   </CardContent>
                 </Card>
