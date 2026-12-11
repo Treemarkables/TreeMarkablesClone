@@ -51,6 +51,13 @@ interface Invoice {
   discountAmount?: string | number | null;
   discountType?: string | null;
   discountValue?: string | number | null;
+  // The builder preview passes the job alongside the invoice. These are not
+  // read off `invoice` itself; they are here so that object type-checks.
+  jobId?: string;
+  address?: string;
+  items?: unknown;
+  customer?: unknown;
+  job?: unknown;
 }
 
 interface InvoiceTemplateProps {
