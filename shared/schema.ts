@@ -5331,6 +5331,68 @@ export const dailyOpsNotes = pgTable("daily_ops_notes", {
   dateIdx: index("daily_ops_notes_business_date_idx").on(table.businessId, table.date),
 }));
 
+// Per-day crew board (Dispatch → Crews). A crew is a named group for one NZ
+// date, not a permanent team. Membership is a time segment so someone can
+// start on one crew and move to another at 1pm. A merge ("Crew 1 joins Crew 2
+// from 1:00pm") is its own row. Who is actually on a job stays on
+// jobs.assigned_to / assigned_team / assigned_staff_ids and job_staff_assignments.
+export const crewDays = pgTable("crew_days", {
+  businessId: varchar("business_id"),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  nzDate: text("nz_date").notNull(), // YYYY-MM-DD Pacific/Auckland
+  name: text("name").notNull(),
+  color: text("color").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  dateIdx: index("crew_days_business_date_idx").on(table.businessId, table.nzDate),
+}));
+
+export const crewMembers = pgTable("crew_members", {
+  businessId: varchar("business_id"),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  crewDayId: varchar("crew_day_id").notNull().references(() => crewDays.id, { onDelete: "cascade" }),
+  employeeId: varchar("employee_id").notNull(),
+  // HH:MM wall clock. Null from = start of day, null to = end of day.
+  // to_time is exclusive so a 13:00 cut puts the 1pm job on the later crew.
+  fromTime: text("from_time"),
+  toTime: text("to_time"),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  crewIdx: index("crew_members_crew_day_idx").on(table.crewDayId),
+  employeeIdx: index("crew_members_employee_idx").on(table.employeeId),
+}));
+
+export const crewMerges = pgTable("crew_merges", {
+  businessId: varchar("business_id"),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  nzDate: text("nz_date").notNull(),
+  fromCrewDayId: varchar("from_crew_day_id").notNull().references(() => crewDays.id, { onDelete: "cascade" }),
+  intoCrewDayId: varchar("into_crew_day_id").notNull().references(() => crewDays.id, { onDelete: "cascade" }),
+  fromTime: text("from_time").notNull(), // HH:MM, inclusive
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  dateIdx: index("crew_merges_business_date_idx").on(table.businessId, table.nzDate),
+}));
+
+// One saved "usual crews" layout per business. crews JSON:
+// [{ name, color, sortOrder, employeeIds }] — morning shape, no mid-day joins.
+export const crewDefaultSetups = pgTable("crew_default_setups", {
+  businessId: varchar("business_id").notNull(),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().default("Usual crews"),
+  crews: jsonb("crews").$type<{ name: string; color: string; sortOrder: number; employeeIds: string[] }[]>().notNull(),
+  updatedAt: timestamp("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  businessUnique: uniqueIndex("crew_default_setups_business_uniq").on(table.businessId),
+}));
+
+export type CrewDayRow = typeof crewDays.$inferSelect;
+export type CrewMemberRow = typeof crewMembers.$inferSelect;
+export type CrewMergeRow = typeof crewMerges.$inferSelect;
+export type CrewDefaultSetupRow = typeof crewDefaultSetups.$inferSelect;
+
 export const checklistTemplates = pgTable("checklist_templates", {
   businessId: varchar("business_id"),
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

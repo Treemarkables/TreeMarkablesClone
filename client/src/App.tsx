@@ -98,6 +98,7 @@ const CommunicationsManagement = lazy(() => import("@/pages/CommunicationsManage
 const Calls = lazy(() => import("@/pages/Calls"));
 const WatchVideo = lazy(() => import("@/pages/WatchVideo"));
 const Dispatch = lazy(() => import("@/pages/Dispatch"));
+const CrewBoardDemo = import.meta.env.DEV ? lazy(() => import("@/pages/CrewBoardDemo")) : null;
 const WorkflowAutomation = lazy(() => import("@/components/WorkflowAutomation").then((m) => ({ default: m.WorkflowAutomation })));
 const History = lazy(() => import("@/pages/History"));
 const Clients = lazy(() => import("@/pages/Clients"));
@@ -1339,6 +1340,11 @@ function Router() {
   return (
     <Switch>
       <Route path="/login" component={PublicLogin}/>
+      {CrewBoardDemo ? (
+        <Route path="/crew-board-demo">
+          <CrewBoardDemo />
+        </Route>
+      ) : null}
       <Route path="/signup" component={PublicSignup}/>
       <Route path="/home" component={PublicHome}/>
       <Route path="/tree-removal" component={PublicTreeRemoval}/>
