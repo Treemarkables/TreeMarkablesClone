@@ -32,7 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Trash2, Upload, Copy, Video as VideoIcon, Search, Pencil, Check, X, ChevronDown, Sparkles, Loader2 } from "lucide-react";
+import { Trash2, Upload, Copy, Video as VideoIcon, Search, Pencil, Check, X, ChevronDown, Sparkles, Loader2, Play } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { type UploadProgress } from "@/lib/uploadWithProgress";
 import { uploadJobVideo } from "@/lib/directVideoUpload";
@@ -41,9 +41,11 @@ import { videoHasCaptions } from "@/lib/videoCaptions";
 
 interface JobVideosProps {
   jobId: string;
+  /** Open the list immediately (the diary header chip uses this inside a dialog). */
+  startOpen?: boolean;
 }
 
-export function JobVideos({ jobId }: JobVideosProps) {
+export function JobVideos({ jobId, startOpen = false }: JobVideosProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -52,7 +54,7 @@ export function JobVideos({ jobId }: JobVideosProps) {
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   // Real upload progress (XHR-backed). null while idle.
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   // AI quote-from-video flow: post-upload we ask "generate description?", then
@@ -781,5 +783,36 @@ export function JobVideos({ jobId }: JobVideosProps) {
         </DialogContent>
       </Dialog>
     </Card>
+  );
+}
+
+/** Tiny header chip: thumbnail, play mark, and a count. Opens the videos UI. */
+export function JobVideoChip({ jobId, onOpen }: { jobId: string; onOpen: () => void }) {
+  const { data: response } = useQuery({
+    queryKey: ["/api/jobs", jobId, "videos"],
+    queryFn: async () => {
+      const r = await fetch(`/api/jobs/${jobId}/videos`, { credentials: "include" });
+      if (!r.ok) return { success: false, data: [] as Array<{ thumbnailUrl?: string | null }> };
+      return r.json();
+    },
+    enabled: !!jobId,
+  });
+  const videos: Array<{ thumbnailUrl?: string | null }> = response?.data || [];
+  const count = videos.length;
+  const thumb = videos[0]?.thumbnailUrl || "";
+  const label = count === 1 ? "1 video" : count > 1 ? `${count} videos` : "Video";
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="inline-flex h-7 items-center gap-1.5 rounded-full border border-[#E7E5E4] bg-white pl-1 pr-2 text-[12px] font-medium text-[#09090B]"
+      data-testid="diary-video-chip"
+    >
+      <span className="relative grid h-5 w-7 place-items-center overflow-hidden rounded bg-[#18181B]">
+        {thumb ? <img src={thumb} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null}
+        <Play className="relative h-2.5 w-2.5 fill-white text-white" />
+      </span>
+      {label}
+    </button>
   );
 }

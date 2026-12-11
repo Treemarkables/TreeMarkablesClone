@@ -11405,7 +11405,7 @@ Return only the rewritten description, nothing else.`,
       try {
         const diaryEntry = await storage.createJobDiaryEntry({
           jobId: id,
-          entryType: 'email', // Use 'email' type so it can display with invoice icon
+          entryType: 'job_event',
           title: 'Invoice Created',
           description: diaryText, // Database requires description field
           content: diaryText,

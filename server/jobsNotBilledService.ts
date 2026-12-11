@@ -461,7 +461,7 @@ async function createDraftInvoice(
 
   const diaryId = await writeDiary(businessId, {
     jobId: claimed.jobId,
-    entryType: "note",
+    entryType: "job_event",
     title: "Invoice created",
     description: `Draft invoice ${created.invoiceNumber} created for $${preview.subtotal.toFixed(2)} exc. GST. It has not been sent.`,
     authorName,

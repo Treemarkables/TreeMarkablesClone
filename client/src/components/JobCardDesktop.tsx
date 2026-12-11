@@ -101,7 +101,7 @@ import { useWebCall } from "@/contexts/WebCallContext";
 import { useJobActions } from "@/hooks/useJobActions";
 import { JobDetailsPanel } from "@/components/JobDetailsPanel";
 import { JobDiarySection } from "@/components/JobDiarySection";
-import { JobVideos } from "@/components/JobVideos";
+import { JobVideoChip, JobVideos } from "@/components/JobVideos";
 import { JobBillingPanel } from "@/components/JobBillingPanel";
 import { JobChecklistPanel } from "@/components/JobChecklistPanel";
 import { useRoleChecklistFeature } from "@/hooks/useRoleChecklistFeature";
@@ -285,6 +285,8 @@ export function JobCardDesktop({
   // Split ratio (left pane as a percentage). 60/40 default to match the
   // approved mockup. Clamped to 30–80 during drag so neither pane disappears.
   const [splitPct, setSplitPct] = useState<number>(() => readStoredSplitPct());
+  const [diaryWide, setDiaryWide] = useState(false);
+  const [videosOpen, setVideosOpen] = useState(false);
 
   // Persist tab + split changes back to localStorage on every change. No
   // debounce on splitPct — writes are cheap and we want the new value to
@@ -623,7 +625,7 @@ export function JobCardDesktop({
         <div
           ref={splitTrackRef}
           className="flex-1 grid relative min-h-0"
-          style={{ gridTemplateColumns: `${splitPct}% ${100 - splitPct}%` }}
+          style={{ gridTemplateColumns: diaryWide ? "minmax(0, 1fr)" : `${splitPct}% minmax(0, 1fr)` }}
         >
           {/* Drag handle — visually a thin vertical bar between the two panes. */}
           <div
@@ -638,7 +640,7 @@ export function JobCardDesktop({
             onPointerMove={onPointerMoveHandle}
             onPointerUp={onPointerUpHandle}
             onKeyDown={onKeyDownHandle}
-            className="absolute top-0 bottom-0 -ml-1 w-2 cursor-col-resize z-10 hover:bg-brand-lime/30 focus:bg-brand-lime/30 outline-none group"
+            className={`absolute top-0 bottom-0 -ml-1 w-2 cursor-col-resize z-10 hover:bg-brand-lime/30 focus:bg-brand-lime/30 outline-none group ${diaryWide ? "hidden" : ""}`}
             style={{ left: `${splitPct}%` }}
             data-testid="split-handle"
           >
@@ -646,7 +648,7 @@ export function JobCardDesktop({
           </div>
 
           {/* LEFT — tab strip + body */}
-          <div className="border-r border-border flex flex-col min-w-0 min-h-0">
+          <div className={`border-r border-border flex flex-col min-w-0 min-h-0 ${diaryWide ? "hidden" : ""}`}>
             <div className="bg-card border-b border-border px-4 flex items-center gap-1.5 flex-shrink-0">
               {TABS.filter((t) => {
                 // Back Costing is only meaningful once work has happened —
@@ -707,20 +709,7 @@ export function JobCardDesktop({
               parent can open its document modals when a diary entry
               referencing one is tapped. Undefined is safe — JobDiarySection
               no-ops the click. */}
-          <div className="bg-card min-w-0 min-h-0 overflow-hidden flex flex-col">
-            {/* Job Videos sits above the diary feed — same vertical order as
-                the legacy GlobalJobCard layout. Collapsed by default; expand
-                to upload a walkthrough and (post-upload) opt into the AI
-                quote-description flow.
-
-                Cap to ~half the right-column height with internal scroll —
-                otherwise an expanded panel (video player + list of videos
-                + retry buttons) pushes past the parent's overflow-hidden
-                boundary, hiding content with no way to scroll. Collapsed
-                state still uses only its natural ~40px height. */}
-            <div className="p-3 flex-shrink-0 max-h-[50vh] overflow-y-auto">
-              <JobVideos jobId={jobId} />
-            </div>
+          <div className="bg-[#F7F6F2] min-w-0 min-h-0 overflow-hidden flex flex-col" style={diaryWide ? { gridColumn: "1 / -1" } : undefined}>
             <JobDiarySection
               jobId={jobId}
               customerId={customerId}
@@ -730,6 +719,12 @@ export function JobCardDesktop({
               onQuoteClick={onQuoteClick}
               onInvoiceClick={onInvoiceClick}
               onProposalClick={onProposalClick}
+              headerSlot={<JobVideoChip jobId={jobId} onOpen={() => setVideosOpen(true)} />}
+              widened={diaryWide}
+              onToggleWiden={() => setDiaryWide((open) => !open)}
+              onSchedule={actions?.schedule}
+              onCreateQuote={actions?.quote}
+              onCreateInvoice={actions?.invoice}
             />
           </div>
         </div>
@@ -934,6 +929,15 @@ export function JobCardDesktop({
           jobId={jobId}
         />
       )}
+      <Dialog open={videosOpen} onOpenChange={setVideosOpen}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Job videos</DialogTitle>
+            <DialogDescription>Walkthroughs attached to this job.</DialogDescription>
+          </DialogHeader>
+          <JobVideos jobId={jobId} startOpen />
+        </DialogContent>
+      </Dialog>
       {showSmsModal && (
         <SMSComposerModal
           isOpen={showSmsModal}
