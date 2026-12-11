@@ -14,10 +14,11 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest } from "@/lib/queryClient";
 import {
-  extractInvoiceLineItems,
+  extractInvoiceSource,
   pickInvoiceSourceDocument,
 } from "@/lib/invoiceLineItemSources";
 import { invoiceDescriptionFromSources, invoiceJobDescriptionFromDraft } from "@/lib/invoiceJobDescription";
+import { invoiceMoneyTotals } from "@shared/invoiceDiscount";
 import { readJobDescriptionDraft } from "@/lib/jobDescriptionDraft";
 
 // One-button "job's done" flow: mark the job complete, generate the invoice
@@ -151,21 +152,35 @@ export function CompleteAndInvoiceDialog({
     : undefined;
   const alreadyIssued = isInvoiceIssued(existingInvoice);
 
-  const lineItems = useMemo(
+  const source = useMemo(
     () =>
-      extractInvoiceLineItems({
+      extractInvoiceSource({
         proposals,
         quotes,
         jobLineItems: job?.lineItems,
-      }).filter((item) => item.description.trim()),
+      }),
     [proposals, quotes, job?.lineItems],
   );
+  const lineItems = useMemo(
+    () => source.items.filter((item) => item.description.trim()),
+    [source],
+  );
+  const importedDiscount = source.discount;
 
-  // Ex-GST, matching invoice.amount. An existing draft wins over a re-derive:
-  // it may carry edits made in the builder.
+  // Ex-GST after the invoice discount. An existing draft wins over a re-derive:
+  // it may carry edits made in the builder. amount is that after-discount figure.
+  const freshTotals = invoiceMoneyTotals({
+    items: lineItems.map((item) => ({
+      quantity: item.quantity,
+      rate: item.unitPrice,
+      amount: item.total,
+    })),
+    discountType: importedDiscount?.discountType,
+    discountValue: importedDiscount?.discountValue,
+  });
   const subtotal = existingInvoice
     ? parseFloat(existingInvoice.amount ?? "0") || 0
-    : lineItems.reduce((sum, item) => sum + (item.total || 0), 0);
+    : freshTotals.afterDiscountExGst;
   const total = subtotal * 1.15;
 
   // Recipient/address/contact resolve in the same order as the InvoiceBuilder:
@@ -265,6 +280,9 @@ export function CompleteAndInvoiceDialog({
                   serviceId: item.serviceId,
                   unitCost: item.unitCost,
                 })),
+                discountType: importedDiscount?.discountType ?? null,
+                discountValue: importedDiscount?.discountValue ?? null,
+                discountAmount: importedDiscount?.discountAmount ?? null,
               },
             },
           );
@@ -421,6 +439,12 @@ export function CompleteAndInvoiceDialog({
                             <span className="tabular-nums">{formatNzd(item.total || 0)}</span>
                           </li>
                         ))}
+                        {importedDiscount && freshTotals.discountDollars > 0 && (
+                          <li className="flex justify-between gap-4 text-muted-foreground">
+                            <span>{freshTotals.discountLabel}</span>
+                            <span className="tabular-nums">-{formatNzd(freshTotals.discountDollars)}</span>
+                          </li>
+                        )}
                       </ul>
                     )}
                   </>

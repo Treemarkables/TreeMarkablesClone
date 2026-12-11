@@ -42,7 +42,15 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { InvoiceTemplate } from "@/components/InvoiceTemplate";
 import { EmailComposerModal } from "@/components/EmailComposerModal";
-import { extractInvoiceLineItems } from "@/lib/invoiceLineItemSources";
+import { extractInvoiceLineItems, extractInvoiceSource } from "@/lib/invoiceLineItemSources";
+import {
+  invoiceMoneyTotals,
+  isIntentionalZeroInvoice,
+  lineDiscountPercent,
+  readStoredDiscount,
+  storedLineFromEntered,
+} from "@shared/invoiceDiscount";
+import { StruckPrice } from "@/components/StruckPrice";
 import {
   invoiceDescriptionFromSources,
   resolveCurrentJobDescription,
@@ -73,6 +81,7 @@ interface InvoiceLineItem {
   materialId?: string; // Link to material for margin tracking
   serviceId?: string; // Link to service for margin tracking
   unitCost?: number; // Cost per unit for margin calculation
+  discountPercent?: number; // Optional per-line percent. unitPrice stays the original rate.
 }
 
 interface CreatedInvoice {
@@ -144,6 +153,10 @@ export function InvoiceBuilder({
   // see InvoiceView/PDF which add 15% on top), so inclusive entries are
   // divided by 1.15 at save time rather than teaching every consumer a mode.
   const [gstInclusive, setGstInclusive] = useState(false);
+  // Whole-invoice discount. discountValue is what was typed (dollars, or a
+  // percent). Zero means no discount and is stored as null.
+  const [discountType, setDiscountType] = useState<"fixed" | "percentage">("fixed");
+  const [discountValue, setDiscountValue] = useState(0);
   // Which line item is currently expanded for editing. null = all rows
   // collapsed (compact display). Click a row to expand its editor.
   const [editingInvoiceItemId, setEditingInvoiceItemId] = useState<string | null>(null);
@@ -297,6 +310,13 @@ export function InvoiceBuilder({
       jobLineItems: job.lineItems as any[] | null,
     });
 
+  const invoiceSource = () =>
+    extractInvoiceSource({
+      proposals: proposalsResponse?.data,
+      quotes: quotesResponse?.data,
+      jobLineItems: job.lineItems as any[] | null,
+    });
+
   // Initialize fields when modal opens or when job changes.
   //
   // No "wait for all three queries" gate here. GlobalJobCard pre-fetches
@@ -389,6 +409,7 @@ export function InvoiceBuilder({
             serviceId: item.serviceId,
             materialId: item.materialId,
             unitCost: item.unitCost ? parseFloat(item.unitCost) : undefined,
+            discountPercent: lineDiscountPercent(item) || undefined,
           }),
         );
         setLineItems(convertedItems);
@@ -516,6 +537,8 @@ export function InvoiceBuilder({
     // $0.00 copied from the job before pricing existed) — safe to replace with
     // the priced proposal/quote items. A non-zero total means real prices the
     // user may have set by hand, so we never stomp those.
+    // A 100% discount also sums to $0 (a negative Discount line, or every line
+    // at 100% off). That zero is the price, not a placeholder.
     const existingItemsTotal = (existingInvoices[0]?.items || []).reduce(
       (sum: number, it: any) =>
         sum + (parseFloat(it.amount || it.total || 0) || 0),
@@ -525,6 +548,14 @@ export function InvoiceBuilder({
       (sum, it) => sum + (it.total || 0),
       0,
     );
+    const existingIsFullDiscount =
+      existingInvoices.length > 0 && isIntentionalZeroInvoice(existingInvoices[0]);
+
+    const replaceWithSource =
+      existingInvoices.length === 0 ||
+      (hasProposalOrQuoteItems &&
+        (!existingItemsLookLikeProposalItems ||
+          (existingItemsTotal === 0 && extractedTotal > 0 && !existingIsFullDiscount)));
 
     if (existingInvoices.length === 0) {
       // New invoice — always set line items from proposal/quote/fallback
@@ -532,15 +563,26 @@ export function InvoiceBuilder({
     } else if (
       hasProposalOrQuoteItems &&
       (!existingItemsLookLikeProposalItems ||
-        (existingItemsTotal === 0 && extractedTotal > 0))
+        (existingItemsTotal === 0 && extractedTotal > 0 && !existingIsFullDiscount))
     ) {
       // Existing invoice but either its items weren't sourced from the current
       // proposal/quote, OR they're unpriced $0.00 placeholders while a priced
       // source is available — auto-import so the user doesn't have to click the
-      // Import button manually.
+      // Import button manually. A 100% discount is left as saved.
       setLineItems(extractedItems);
     }
     // else: existing invoice already has proposal-sourced, priced items — keep them as-is.
+
+    if (replaceWithSource) {
+      const imported = invoiceSource().discount;
+      setDiscountType(imported?.discountType ?? "fixed");
+      setDiscountValue(imported?.discountValue ?? 0);
+      setGstInclusive(false);
+    } else if (existingInvoices[0]) {
+      const saved = readStoredDiscount(existingInvoices[0]);
+      setDiscountType(saved.type);
+      setDiscountValue(saved.value);
+    }
 
     // Set description from proposal/quote (only if no existing invoice).
     // job.description is the text on the job card at the moment Invoice was
@@ -596,39 +638,46 @@ export function InvoiceBuilder({
       setCustomDueDate("");
       setInitializedJobId(null);
       setGstInclusive(false);
+      setDiscountType("fixed");
+      setDiscountValue(0);
       setKeepInvoiceText(false);
     }
   }, [isOpen]);
 
-  const round2 = (n: number) => Math.round(n * 100) / 100;
-
-  // Convert an entered line item to the ex-GST values that get stored.
-  // Identity in exclusive mode; in inclusive mode strips the 15% GST.
-  const toStoredExGst = (item: InvoiceLineItem): InvoiceLineItem =>
-    gstInclusive
-      ? {
-          ...item,
-          unitPrice: round2(item.unitPrice / 1.15),
-          total: round2(item.total / 1.15),
-        }
-      : item;
-
-  // Calculate totals. Subtotal is always ex-GST (what gets stored as
-  // invoice.amount); in inclusive mode the entered sum IS the total.
-  const calculateTotals = () => {
-    const entered = lineItems.reduce(
-      (sum, item) => sum + (item.total || 0),
-      0,
+  // Entered prices may include GST. Strip that first, then apply the line
+  // percent. The invoice discount is applied to the ex-GST subtotal.
+  const toStoredExGst = (item: InvoiceLineItem): InvoiceLineItem => {
+    const stored = storedLineFromEntered(
+      {
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        discountPercent: item.discountPercent,
+      },
+      gstInclusive,
     );
-    if (gstInclusive) {
-      const subtotal = lineItems.reduce(
-        (sum, item) => sum + round2((item.total || 0) / 1.15),
-        0,
-      );
-      return { subtotal, gst: entered - subtotal, total: entered };
-    }
-    const gst = entered * 0.15;
-    return { subtotal: entered, gst, total: entered + gst };
+    return {
+      ...item,
+      quantity: stored.quantity,
+      unitPrice: stored.rate,
+      total: stored.amount,
+      discountPercent: stored.discountPercent,
+    };
+  };
+
+  // Subtotal is the lines before the invoice discount. invoice.amount is the
+  // ex-GST amount after that discount. GST is 15% of the after-discount amount.
+  const calculateTotals = () => {
+    const stored = lineItems.map(toStoredExGst);
+    return invoiceMoneyTotals({
+      items: stored.map((item) => ({
+        quantity: item.quantity,
+        rate: item.unitPrice,
+        amount: item.total,
+        discountPercent: item.discountPercent,
+      })),
+      discountType: discountValue > 0 ? discountType : null,
+      discountValue: discountValue > 0 ? discountValue : null,
+    });
   };
 
   // Update line item
@@ -641,9 +690,10 @@ export function InvoiceBuilder({
       items.map((item) => {
         if (item.id === id) {
           const updated = { ...item, [field]: value };
-          // Recalculate total if quantity or unitPrice changed
-          if (field === "quantity" || field === "unitPrice") {
-            updated.total = updated.quantity * updated.unitPrice;
+          if (field === "quantity" || field === "unitPrice" || field === "discountPercent") {
+            const percent = Math.min(100, Math.max(0, Number(updated.discountPercent) || 0));
+            updated.discountPercent = percent > 0 ? percent : undefined;
+            updated.total = updated.quantity * updated.unitPrice * (1 - percent / 100);
           }
           return updated;
         }
@@ -681,15 +731,18 @@ export function InvoiceBuilder({
   // auto-init effect so a manual click produces exactly what the modal already
   // tried to pre-fill (the two used to diverge — see extractLineItemsFromSources).
   const importFromQuoteOrProposal = () => {
-    const extractedItems = extractLineItemsFromSources();
+    const source = invoiceSource();
 
-    console.log("🔍 Import Debug - Extracted Items:", extractedItems);
+    console.log("🔍 Import Debug - Extracted Items:", source.items);
 
-    if (extractedItems.length > 0) {
-      setLineItems(extractedItems);
+    if (source.items.length > 0) {
+      setLineItems(source.items);
       // Quote/proposal prices are ex-GST — reinterpreting them as inclusive
-      // would silently shrink the invoice.
+      // would silently shrink the invoice. A proposal discount fills the
+      // invoice discount fields instead of a negative line.
       setGstInclusive(false);
+      setDiscountType(source.discount?.discountType ?? "fixed");
+      setDiscountValue(source.discount?.discountValue ?? 0);
     } else {
       toast({
         title: "No Items Found",
@@ -737,11 +790,23 @@ export function InvoiceBuilder({
     setIsCreating(true);
 
     try {
-      const formattedLineItems = filledLineItems.map(toStoredExGst).map((item) => ({
+      const storedForCreate = filledLineItems.map(toStoredExGst);
+      const createTotals = invoiceMoneyTotals({
+        items: storedForCreate.map((item) => ({
+          quantity: item.quantity,
+          rate: item.unitPrice,
+          amount: item.total,
+          discountPercent: item.discountPercent,
+        })),
+        discountType: discountValue > 0 ? discountType : null,
+        discountValue: discountValue > 0 ? discountValue : null,
+      });
+      const formattedLineItems = storedForCreate.map((item) => ({
         description: item.description,
         quantity: item.quantity,
         rate: item.unitPrice,
         amount: item.total,
+        discountPercent: item.discountPercent,
         category: item.category || "other",
         materialId: item.materialId,
         serviceId: item.serviceId,
@@ -762,6 +827,9 @@ export function InvoiceBuilder({
             notes: editableNotes,
             description: editableDescription,
             lineItems: formattedLineItems,
+            discountType: discountValue > 0 ? discountType : null,
+            discountValue: discountValue > 0 ? discountValue : null,
+            discountAmount: createTotals.discountDollars > 0 ? createTotals.discountDollars : null,
           },
         },
       );
@@ -854,21 +922,32 @@ export function InvoiceBuilder({
 
       // Format line items for database (using rate/amount instead of unitPrice/total)
       const storedItems = filledItems.map(toStoredExGst);
+      const updateTotals = invoiceMoneyTotals({
+        items: storedItems.map((item) => ({
+          quantity: item.quantity,
+          rate: item.unitPrice,
+          amount: item.total,
+          discountPercent: item.discountPercent,
+        })),
+        discountType: discountValue > 0 ? discountType : null,
+        discountValue: discountValue > 0 ? discountValue : null,
+      });
       const formattedLineItems = storedItems.map((item) => ({
         description: item.description,
         quantity: item.quantity.toString(),
         rate: item.unitPrice,
         amount: item.total,
+        discountPercent: item.discountPercent,
       }));
-
-      // Calculate new amount from line items
-      const subtotal = storedItems.reduce((sum, item) => sum + item.total, 0);
 
       const updateData = {
         address: editableAddress,
         contactName: editableContactName || undefined,
         items: formattedLineItems,
-        amount: subtotal.toString(),
+        amount: updateTotals.afterDiscountExGst.toFixed(2),
+        discountType: discountValue > 0 ? discountType : null,
+        discountValue: discountValue > 0 ? discountValue.toFixed(2) : null,
+        discountAmount: discountValue > 0 ? updateTotals.discountDollars.toFixed(2) : null,
         description: editableDescription,
         notes: editableNotes,
         ...(customDueDate ? { dueDate: customDueDate } : {}),
@@ -1256,7 +1335,8 @@ export function InvoiceBuilder({
     onClose();
   };
 
-  const { subtotal, gst, total } = calculateTotals();
+  const totals = calculateTotals();
+  const showInvoiceDiscount = totals.discountDollars > 0.004;
   const isLoading = loadingProposals || loadingQuotes;
   const previewDates = invoicePreviewDates({
     storedIssueDate: createdInvoice?.issueDate,
@@ -1574,8 +1654,12 @@ export function InvoiceBuilder({
                               <span className="text-sm text-gray-500 tabular-nums">
                                 Qty: {item.quantity}
                               </span>
-                              <span className="text-[15px] font-semibold text-gray-900 tabular-nums">
-                                ${item.total.toFixed(2)}
+                              <span className="text-[15px] font-semibold text-gray-900">
+                                <StruckPrice
+                                  original={(item.discountPercent || 0) > 0 ? item.quantity * item.unitPrice : item.total}
+                                  current={item.total}
+                                  format={(amount) => `$${amount.toFixed(2)}`}
+                                />
                               </span>
                               <button
                                 type="button"
@@ -1774,9 +1858,11 @@ export function InvoiceBuilder({
                                                       `Item #${material.itemNumber}`,
                                                     unitPrice: price,
                                                     quantity: li.quantity || 1,
+                                                    discountPercent: li.discountPercent,
                                                     total:
                                                       (li.quantity || 1) *
-                                                      price,
+                                                      price *
+                                                      (1 - (Math.min(100, Math.max(0, li.discountPercent || 0)) / 100)),
                                                     category:
                                                       material.category ===
                                                       "Labour"
@@ -1901,10 +1987,36 @@ export function InvoiceBuilder({
                           </div>
                           <div>
                             <Label className="text-xs text-muted-foreground mb-1 block">
+                              Disc %
+                            </Label>
+                            <Input
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="0.01"
+                              value={item.discountPercent || ""}
+                              onChange={(e) =>
+                                updateLineItem(
+                                  item.id,
+                                  "discountPercent",
+                                  parseFloat(e.target.value) || 0,
+                                )
+                              }
+                              placeholder="0"
+                              className="text-sm"
+                              data-testid={`input-item-discount-${index}`}
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground mb-1 block">
                               Total{gstInclusive ? " (incl GST)" : ""}
                             </Label>
                             <div className="h-9 flex items-center px-3 bg-muted rounded-md text-sm font-semibold">
-                              ${item.total.toFixed(2)}
+                              <StruckPrice
+                                original={(item.discountPercent || 0) > 0 ? item.quantity * item.unitPrice : item.total}
+                                current={item.total}
+                                format={(amount) => `$${amount.toFixed(2)}`}
+                              />
                             </div>
                           </div>
                         </div>
@@ -1943,21 +2055,63 @@ export function InvoiceBuilder({
                       </Button>
                     </div>
 
-                    {/* Totals footer — single source of truth for totals */}
-                    <div className="border-t border-border bg-muted/40 px-4 py-3 space-y-1">
+                    {/* Discount sits between Add row and Subtotal. */}
+                    <div
+                      className="border-t border-border bg-muted/40 px-4 py-3 space-y-2"
+                      data-testid="row-invoice-discount"
+                    >
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <span className="text-sm font-medium">Discount</span>
+                        <div className="flex gap-1.5">
+                          <Input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={discountValue || ""}
+                            onChange={(e) => setDiscountValue(parseFloat(e.target.value) || 0)}
+                            placeholder="0"
+                            className="h-9 w-24 text-sm"
+                            data-testid="input-invoice-discount"
+                          />
+                          <Select
+                            value={discountType}
+                            onValueChange={(v) => setDiscountType(v === "percentage" ? "percentage" : "fixed")}
+                          >
+                            <SelectTrigger className="h-9 w-[7.5rem]" data-testid="select-invoice-discount-type">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="fixed">$ Fixed</SelectItem>
+                              <SelectItem value="percentage">% Percent</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">
                           Subtotal (excl GST)
                         </span>
-                        <span className="font-medium tabular-nums">${subtotal.toFixed(2)}</span>
+                        <span className="font-medium tabular-nums">${totals.subtotalExGst.toFixed(2)}</span>
                       </div>
+                      {showInvoiceDiscount && (
+                        <>
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">{totals.discountLabel}</span>
+                            <span className="font-medium tabular-nums">{`-$${totals.discountDollars.toFixed(2)}`}</span>
+                          </div>
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">Discounted subtotal</span>
+                            <span className="font-medium tabular-nums">${totals.afterDiscountExGst.toFixed(2)}</span>
+                          </div>
+                        </>
+                      )}
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">GST (15%)</span>
-                        <span className="font-medium tabular-nums">${gst.toFixed(2)}</span>
+                        <span className="font-medium tabular-nums">${totals.gst.toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between text-base font-bold border-t border-border pt-2 mt-2">
                         <span>Total</span>
-                        <span className="tabular-nums">${total.toFixed(2)}</span>
+                        <span className="tabular-nums">${totals.totalIncGst.toFixed(2)}</span>
                       </div>
                     </div>
                   </div>
@@ -2270,7 +2424,10 @@ export function InvoiceBuilder({
                       invoiceNumber: createdInvoice?.invoiceNumber || `Preview`,
                       customerId: customer.id,
                       jobId: job.id,
-                      amount: subtotal.toString(),
+                      amount: totals.afterDiscountExGst.toFixed(2),
+                      discountType: discountValue > 0 ? discountType : null,
+                      discountValue: discountValue > 0 ? discountValue : null,
+                      discountAmount: totals.discountDollars > 0 ? totals.discountDollars.toFixed(2) : null,
                       status: "draft" as const,
                       dueDate: previewDates.dueDate,
                       issueDate: previewDates.issueDate,
@@ -2279,6 +2436,7 @@ export function InvoiceBuilder({
                         quantity: item.quantity,
                         rate: item.unitPrice,
                         amount: item.total,
+                        discountPercent: item.discountPercent,
                         category: item.category || "other",
                       })),
                       address: editableAddress,
@@ -2292,7 +2450,11 @@ export function InvoiceBuilder({
                     contactName={editableContactName}
                     contactEmail={editableEmail}
                     template={invoiceTemplate}
-                    lineItems={lineItems.map(toStoredExGst)}
+                    lineItems={lineItems.map(toStoredExGst).map((item) => ({
+                      ...item,
+                      rate: item.unitPrice,
+                      amount: item.total,
+                    }))}
                     description={editableDescription}
                     sectionConfig={Array.isArray(invoiceTemplate.sectionConfig) ? invoiceTemplate.sectionConfig as InvoiceSectionConfig[] : undefined}
                   />

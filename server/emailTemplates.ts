@@ -302,7 +302,10 @@ function escRich(s: string): string {
 export interface InvoiceEmailLineItem {
   description: string;
   quantity?: number | string;
+  /** Line total after a per-line discount, ex GST. */
   price: number;
+  /** Original line total, ex GST. Struck through when it is higher than price. */
+  originalPrice?: number;
 }
 
 export interface InvoiceEmailOptions {
@@ -318,9 +321,16 @@ export interface InvoiceEmailOptions {
   /** Site the work was carried out at (optional banner). */
   workAddress?: string;
   lineItems: InvoiceEmailLineItem[];
+  /** Ex-GST amount after the invoice discount. GST is 15% of this. */
   subtotal: number;
   gst: number;
   total: number;
+  /** Whole-invoice discount. `subtotal` is the discounted ex-GST amount. */
+  invoiceDiscount?: {
+    label: string;
+    amount: number;
+    originalSubtotal: number;
+  };
   paidAmount: number;
   balanceDue: number;
   /** Online-invoice link (view + pay). */
@@ -402,7 +412,7 @@ export function renderInvoiceEmail(opts: InvoiceEmailOptions): string {
     .map(it => `<tr>
         <td style="padding:11px 0;border-bottom:1px solid ${b.line};font-size:14px;color:${b.ink};">${esc(it.description || '')}</td>
         <td align="center" style="padding:11px 0;border-bottom:1px solid ${b.line};font-size:14px;color:${b.muted};width:46px;">${esc(String(it.quantity ?? 1))}</td>
-        <td align="right" style="padding:11px 0;border-bottom:1px solid ${b.line};font-size:14px;color:${b.ink};white-space:nowrap;width:96px;">${money(it.price)}</td>
+        <td align="right" style="padding:11px 0;border-bottom:1px solid ${b.line};font-size:14px;color:${b.ink};white-space:nowrap;width:160px;">${it.originalPrice != null && it.originalPrice > it.price + 0.004 ? `<span style="text-decoration:line-through;color:${b.muted};">${money(it.originalPrice)}</span> ` : ''}${money(it.price)}</td>
       </tr>`)
     .join('');
 
@@ -499,7 +509,9 @@ export function renderInvoiceEmail(opts: InvoiceEmailOptions): string {
       <!-- Totals -->
       <tr><td style="padding:6px 28px 0;">
         <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="right" style="width:240px;border-collapse:collapse;">
-          ${totalRow('Subtotal', money(opts.subtotal))}
+          ${opts.invoiceDiscount && opts.invoiceDiscount.amount > 0
+            ? `${totalRow('Subtotal', money(opts.invoiceDiscount.originalSubtotal))}${totalRow(esc(opts.invoiceDiscount.label), '-' + money(opts.invoiceDiscount.amount))}${totalRow('Discounted subtotal', money(opts.subtotal))}`
+            : totalRow('Subtotal', money(opts.subtotal))}
           ${totalRow('GST', money(opts.gst))}
           ${totalRow('Total', money(opts.total), { strong: true, topRule: true })}
           ${totalRow('Paid', money(opts.paidAmount))}

@@ -12,6 +12,7 @@ import {
   xeroReportedInvoiceTotal,
 } from '@shared/jobPaymentDisplay';
 import { mapXeroInvoiceAmounts } from '@shared/xeroInvoiceAmounts';
+import { xeroLinesForInvoice } from '@shared/invoiceDiscount';
 import { nzInvoiceCalendarDates } from '@shared/dateUtils';
 import { TimeTrackingService } from './timeTrackingService';
 
@@ -510,23 +511,13 @@ export function registerXeroRoutes(app: any, storage: IStorage) {
         if (invoice) {
           console.log(`💰 Found invoice ${invoice.invoiceNumber} for job ${job.id}, amount: $${invoice.amount}`);
           
-          // Invoice items are stored in the JSONB 'items' column
-          const invoiceItems = (invoice.items as any[]) || [];
-          console.log(`📋 Found ${invoiceItems.length} line item(s) in invoice`);
-          
-          for (const item of invoiceItems) {
-            const qty = Number(item.quantity) || 1;
-            const unitAmt = Number(item.rate || item.unitPrice) > 0
-              ? Number(item.rate || item.unitPrice)
-              : (Number(item.total || item.amount || item.totalPrice) || 0) / qty;
-            invoiceLineItems.push({
-              description: item.description || 'Tree Service',
-              quantity: qty,
-              unitAmount: unitAmt,
-              accountCode,
-              taxType,
-            });
-          }
+          // Invoice items are stored in the JSONB 'items' column.
+          // A per-line percent is Xero DiscountRate on the original unit price.
+          // The whole-invoice discount is one negative Discount line, skipped
+          // when a negative Discount line is already in the items.
+          const builtLines = xeroLinesForInvoice(invoice, accountCode, taxType);
+          console.log(`📋 Found ${builtLines.length} Xero line(s) for invoice ${invoice.invoiceNumber}`);
+          invoiceLineItems.push(...builtLines);
 
           // Fallback: invoice exists with a total amount but no itemised lines
           // (happens when a job is invoiced directly without a proposal or line-by-line breakdown)

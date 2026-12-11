@@ -5,6 +5,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { resolveInvoiceTemplateDates } from '@shared/dateUtils';
+import { invoiceMoneyTotals, invoiceSubtotalExGst, lineExGst } from '@shared/invoiceDiscount';
+import { StruckPrice } from '@/components/StruckPrice';
 import { Download, Mail, Copy, CreditCard, MessageSquare } from 'lucide-react';
 import type { DocumentTemplate, Customer, InvoiceSectionConfig, DocumentBlock } from '@shared/schema';
 import { LinkifiedText } from '@/utils/linkify';
@@ -29,22 +31,33 @@ interface InvoiceLineItem {
   taxable?: boolean;
   rate?: number;
   amount?: number;
+  discountPercent?: number;
 }
 
 interface Invoice {
   id: string;
   invoiceNumber: string;
   customerId: string;
-  amount: number;
+  amount: number | string;
   status: 'draft' | 'sent' | 'viewed' | 'paid' | 'overdue' | 'cancelled';
   dueDate: string;
   issueDate: string;
   paymentTerms?: string;
   notes?: string;
-  createdAt: string;
+  createdAt?: string;
   updatedAt?: string;
   paidDate?: string;
   paidAmount?: number;
+  discountAmount?: string | number | null;
+  discountType?: string | null;
+  discountValue?: string | number | null;
+  // The builder preview passes the job alongside the invoice. These are not
+  // read off `invoice` itself; they are here so that object type-checks.
+  jobId?: string;
+  address?: string;
+  items?: unknown;
+  customer?: unknown;
+  job?: unknown;
 }
 
 interface InvoiceTemplateProps {
@@ -132,30 +145,30 @@ export const InvoiceTemplate = forwardRef<HTMLDivElement, InvoiceTemplateProps>(
     sectionConfig.forEach(s => { sectionLabel[s.id] = s.label; });
   }
 
-  // Calculate totals
-  const lineItemSubtotal = lineItems.reduce((sum, item) => {
-    const itemTotal = item.total || item.amount;
-    const total = typeof itemTotal === 'string' ? parseFloat(itemTotal) : itemTotal;
-    return sum + (total || 0);
-  }, 0);
-  const hasLineItems = lineItems.length > 0 && lineItemSubtotal > 0;
-  
-  const gstRate = 0.15;
-  
-  let subtotal: number;
-  let gstAmount: number;
-  let totalAmount: number;
-  
-  if (hasLineItems) {
-    subtotal = lineItemSubtotal;
-    gstAmount = subtotal * gstRate;
-    totalAmount = subtotal + gstAmount;
-  } else {
-    const invoiceAmount = typeof invoice.amount === 'string' ? parseFloat(invoice.amount) : invoice.amount;
-    subtotal = invoiceAmount;
-    gstAmount = subtotal * gstRate;
-    totalAmount = subtotal + gstAmount;
-  }
+  // Calculate totals. Line amounts are ex GST. A column discount is applied
+  // after the lines; GST is 15% of what's left.
+  const money = invoiceMoneyTotals({
+    items: lineItems,
+    discountType: invoice.discountType,
+    discountValue: invoice.discountValue,
+    discountAmount: invoice.discountAmount,
+    amount: invoice.amount,
+  });
+  const showInvoiceDiscount = money.discountDollars > 0.004;
+  const hasLineDiscount = lineItems.some((item) => lineExGst(item).percent > 0);
+  const hasLineItems = lineItems.length > 0 && (
+    money.subtotalExGst > 0.004 || hasLineDiscount || showInvoiceDiscount
+  );
+  const payable = invoiceSubtotalExGst({
+    items: lineItems,
+    discountType: invoice.discountType,
+    discountValue: invoice.discountValue,
+    discountAmount: invoice.discountAmount,
+    amount: invoice.amount,
+  });
+  const subtotal = showInvoiceDiscount ? money.subtotalExGst : payable;
+  const gstAmount = Math.round(payable * 0.15 * 100) / 100;
+  const totalAmount = Math.round((payable + gstAmount) * 100) / 100;
 
   // Missing issue date → now. Missing due date → issue date + 7 local days.
   const { issueDate, dueDate } = resolveInvoiceTemplateDates(invoice);
@@ -176,6 +189,9 @@ export const InvoiceTemplate = forwardRef<HTMLDivElement, InvoiceTemplateProps>(
     subtotal,
     gstAmount,
     totalAmount,
+    discountAmount: showInvoiceDiscount ? money.discountDollars : undefined,
+    discountLabel: showInvoiceDiscount ? money.discountLabel : undefined,
+    discountedSubtotal: showInvoiceDiscount ? payable : undefined,
     jobNumber: jobNumber || undefined,
   };
 
@@ -347,17 +363,24 @@ export const InvoiceTemplate = forwardRef<HTMLDivElement, InvoiceTemplateProps>(
                         <tbody>
                           {lineItems.map((item, index) => {
                             const qty = item.quantity || 1;
-                            const rate = item.unitPrice || item.rate || 0;
-                            const itemTotal = item.total || item.amount || (qty * rate);
+                            const pair = lineExGst(item);
+                            const unitCurrent = pair.percent > 0 ? pair.discounted / qty : (pair.original / qty || 0);
+                            const unitOriginal = pair.percent > 0 ? pair.original / qty : unitCurrent;
                             return (
                               <tr key={item.id} className="even:bg-gray-50" data-testid={`row-line-item-${index}`}>
                                 <td className="border border-gray-200 px-2 py-2 text-xs text-gray-900">
                                   <LinkifiedText text={item.description} />
                                 </td>
                                 <td className="border border-gray-200 px-2 py-2 text-xs text-center text-gray-900">{qty}</td>
-                                <td className="border border-gray-200 px-2 py-2 text-xs text-right text-gray-900">{formatCurrency(rate)}</td>
+                                <td className="border border-gray-200 px-2 py-2 text-xs text-right text-gray-900">
+                                  <StruckPrice original={unitOriginal} current={unitCurrent} format={formatCurrency} />
+                                </td>
                                 <td className="border border-gray-200 px-2 py-2 text-xs text-right font-medium text-gray-900">
-                                  {formatCurrency(typeof itemTotal === 'string' ? parseFloat(itemTotal) : itemTotal)}
+                                  <StruckPrice
+                                    original={pair.percent > 0 ? pair.original : pair.discounted}
+                                    current={pair.discounted}
+                                    format={formatCurrency}
+                                  />
                                 </td>
                               </tr>
                             );
@@ -377,6 +400,18 @@ export const InvoiceTemplate = forwardRef<HTMLDivElement, InvoiceTemplateProps>(
                           <span className="text-gray-600">Subtotal (excl GST):</span>
                           <span className="text-black" data-testid="text-subtotal">{formatCurrency(subtotal)}</span>
                         </div>
+                        {showInvoiceDiscount && (
+                          <>
+                            <div className="flex justify-between text-xs" data-testid="row-invoice-discount">
+                              <span className="text-gray-600">{money.discountLabel}:</span>
+                              <span className="text-black">{formatCurrency(-money.discountDollars)}</span>
+                            </div>
+                            <div className="flex justify-between text-xs">
+                              <span className="text-gray-600">Discounted subtotal:</span>
+                              <span className="text-black">{formatCurrency(payable)}</span>
+                            </div>
+                          </>
+                        )}
                         <div className="flex justify-between text-xs border-b border-gray-200 pb-1">
                           <span className="text-gray-600">GST (15%):</span>
                           <span className="text-black" data-testid="text-gst-amount">{formatCurrency(gstAmount)}</span>

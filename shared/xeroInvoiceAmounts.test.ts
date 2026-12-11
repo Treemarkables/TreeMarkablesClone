@@ -50,6 +50,15 @@ describe("mapXeroInvoiceAmounts", () => {
       invoiceAmount: null,
       jobAmounts: null,
     });
+    assert.deepEqual(mapXeroInvoiceAmounts({ subTotal: 0, total: 0, totalTax: 0 }), {
+      invoiceAmount: "0.00",
+      jobAmounts: {
+        subtotal: "0.00",
+        totalAmount: "0.00",
+        totalIncludingGst: "0.00",
+        gstAmount: "0.00",
+      },
+    });
     assert.deepEqual(mapXeroInvoiceAmounts(null), {
       invoiceAmount: null,
       jobAmounts: null,

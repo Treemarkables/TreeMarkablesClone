@@ -247,6 +247,12 @@ import { smsService } from "./services/smsService";
 import { emailService } from "./services/emailService";
 import { buildPhotoEmailParts, type DiaryFileAttachment } from "./emailPhotoAttachments";
 import { renderBrandedEmail, renderInvoiceEmail, invoiceBankTransferNote } from "./emailTemplates";
+import {
+  discountColumnsFromInput,
+  invoiceMoneyTotals,
+  invoiceSubtotalExGst as sharedInvoiceSubtotalExGst,
+  lineExGst,
+} from "@shared/invoiceDiscount";
 import { manHoursService } from "./manHoursService";
 import { PhotoStorageService, objectStorageClient, composeBeforeAfter, type BeforeAfterBranding } from "./photoStorage";
 import { bakeAnnotations, type AnnotationShape } from "./photoAnnotationRenderer";
@@ -1882,20 +1888,41 @@ async function generateInvoicePDFBuffer(
     // Support both DB (.items) and frontend (.lineItems) field names
     const lineItems: any[] = invoiceData.items || invoiceData.lineItems || [];
     const hasLineItems = lineItems.length > 0;
+    const discountInput = {
+      items: lineItems,
+      amount: invoiceData.amount,
+      discountType: invoiceData.discountType,
+      discountValue: invoiceData.discountValue,
+      discountAmount: invoiceData.discountAmount,
+    };
+    const money = invoiceMoneyTotals(discountInput);
+    const showInvoiceDiscount = money.discountDollars > 0.004;
+    const hasLineDiscount = lineItems.some((item: any) => lineExGst(item).percent > 0);
 
-    // Pre-calculate totals
+    // Pre-calculate totals. A discount (invoice or per-line) is ex GST, and
+    // GST is 15% of the after-discount amount. Invoices with no discount keep
+    // the previous line-sum (or amount, when there are no lines).
     let subtotal = 0;
-    if (hasLineItems) {
+    let payableExGst = 0;
+    if (showInvoiceDiscount || hasLineDiscount) {
+      payableExGst = sharedInvoiceSubtotalExGst(discountInput);
+      subtotal = showInvoiceDiscount ? money.subtotalExGst : payableExGst;
+    } else if (hasLineItems) {
       lineItems.forEach((item: any) => {
-        const raw = item.total ?? item.amount ?? 0;
-        subtotal += typeof raw === 'string' ? parseFloat(raw) : raw;
+        subtotal += lineExGst(item).discounted;
       });
+      payableExGst = subtotal;
     } else {
       const raw = invoiceData.amount ?? 0;
-      subtotal = typeof raw === 'string' ? parseFloat(raw) : raw;
+      subtotal = typeof raw === 'string' ? parseFloat(raw) : Number(raw) || 0;
+      payableExGst = subtotal;
     }
-    const gstAmount = subtotal * 0.15;
-    const totalAmount = subtotal + gstAmount;
+    const gstAmount = (showInvoiceDiscount || hasLineDiscount)
+      ? Math.round(payableExGst * 0.15 * 100) / 100
+      : payableExGst * 0.15;
+    const totalAmount = (showInvoiceDiscount || hasLineDiscount)
+      ? Math.round((payableExGst + gstAmount) * 100) / 100
+      : payableExGst + gstAmount;
 
     // Per-invoice billing-name override (saved on the invoice) takes priority over the
     // job-level billingNameOverride so "edit for this invoice only" actually sticks on render.
@@ -2048,8 +2075,7 @@ async function generateInvoicePDFBuffer(
             doc.moveTo(40, doc.y).lineTo(555, doc.y).lineWidth(0.3).stroke('#cccccc');
             doc.moveDown(0.2);
             lineItems.forEach((item: any) => {
-              const raw = item.total ?? item.amount ?? 0;
-              const itemTotal = typeof raw === 'string' ? parseFloat(raw) : raw;
+              const pair = lineExGst(item);
               const qty = item.quantity || 1;
               const rate = item.unitPrice || item.rate || 0;
               const rowY = doc.y;
@@ -2059,9 +2085,28 @@ async function generateInvoicePDFBuffer(
                 doc.text(String(qty), startX + descW, rowY, { width: qtyW, align: 'center' });
               }
               if (showRate) {
-                doc.text(formatCurrency(rate), startX + descW + qtyW, rowY, { width: rateW, align: 'right' });
+                doc.text(formatCurrency(Number(rate) || 0), startX + descW + qtyW, rowY, { width: rateW, align: 'right' });
               }
-              doc.text(formatCurrency(itemTotal), startX + descW + qtyW + rateW, rowY, { align: 'right', width: amtW });
+              const amountX = startX + descW + qtyW + rateW;
+              if (pair.percent > 0 && pair.original > pair.discounted + 0.004) {
+                const orig = formatCurrency(pair.original);
+                const disc = formatCurrency(pair.discounted);
+                doc.fontSize(8).font('Helvetica');
+                const origW = doc.widthOfString(orig);
+                const discW = doc.widthOfString(disc);
+                const gap = 4;
+                doc.fillColor('#6b7280').text(orig, amountX + amtW - discW - gap - origW, rowY, { width: origW, lineBreak: false });
+                const strikeY = rowY + 3;
+                doc.save();
+                doc.strokeColor('#6b7280').lineWidth(0.6)
+                  .moveTo(amountX + amtW - discW - gap - origW, strikeY)
+                  .lineTo(amountX + amtW - discW - gap, strikeY)
+                  .stroke();
+                doc.restore();
+                doc.fillColor('#000000').text(disc, amountX + amtW - discW, rowY, { width: discW, lineBreak: false });
+              } else {
+                doc.fillColor('#000000').text(formatCurrency(pair.discounted), amountX, rowY, { align: 'right', width: amtW });
+              }
               doc.moveDown(0.2);
             });
             doc.moveDown(0.3);
@@ -2083,6 +2128,16 @@ async function generateInvoicePDFBuffer(
             doc.fontSize(8).font('Helvetica').fillColor('#666666');
             doc.text(`${labelSubtotal}:`, totalsX, doc.y, { width: 135, align: 'left' });
             doc.fillColor('#000000').text(formatCurrency(subtotal), valuesX, doc.y - doc.currentLineHeight(), { align: 'right', width: 85 });
+            doc.moveDown(0.3);
+          }
+          if (showInvoiceDiscount) {
+            doc.fontSize(8).font('Helvetica').fillColor('#666666');
+            doc.text(`${money.discountLabel}:`, totalsX, doc.y, { width: 135, align: 'left' });
+            doc.fillColor('#000000').text(formatCurrency(-money.discountDollars), valuesX, doc.y - doc.currentLineHeight(), { align: 'right', width: 85 });
+            doc.moveDown(0.3);
+            doc.fontSize(8).font('Helvetica').fillColor('#666666');
+            doc.text('Discounted subtotal:', totalsX, doc.y, { width: 135, align: 'left' });
+            doc.fillColor('#000000').text(formatCurrency(payableExGst), valuesX, doc.y - doc.currentLineHeight(), { align: 'right', width: 85 });
             doc.moveDown(0.3);
           }
           if (showGST) {
@@ -11209,17 +11264,22 @@ Return only the rewritten description, nothing else.`,
         })) : [];
       }
 
-      // Calculate amount from line items (sum of all line item amounts)
-      let amount = 0;
-      if (transformedLineItems && transformedLineItems.length > 0) {
-        amount = transformedLineItems.reduce((sum: number, item: any) => {
-          const itemAmount = typeof item.amount === 'string' ? parseFloat(item.amount) : (item.amount || 0);
-          return sum + itemAmount;
-        }, 0);
-      } else {
-        // Fallback to job total amount if no line items
-        amount = job.totalAmount ? parseFloat(job.totalAmount) : 0;
-      }
+      // Line amounts are ex GST and already include per-line discounts.
+      // The invoice discount is applied next. amount is the ex-GST total
+      // after that discount — the figure the job card, checkout, and Xero use.
+      const lineSum = (transformedLineItems || []).reduce((sum: number, item: any) => {
+        const itemAmount = typeof item.amount === 'string' ? parseFloat(item.amount) : (item.amount || 0);
+        return sum + (Number.isFinite(itemAmount) ? itemAmount : 0);
+      }, 0);
+      const discountColumns = discountColumnsFromInput({
+        subtotalExGst: lineSum,
+        discountType: customData.discountType,
+        discountValue: customData.discountValue,
+        discountAmount: customData.discountAmount,
+      });
+      let amount = transformedLineItems && transformedLineItems.length > 0
+        ? Math.max(0, lineSum - discountColumns.dollars)
+        : (job.totalAmount ? parseFloat(job.totalAmount) : 0);
 
       // Apply partial percentage if specified
       if (invoiceType === 'partial' && customData.percentage) {
@@ -11243,6 +11303,9 @@ Return only the rewritten description, nothing else.`,
         issueDate,
         dueDate,
         amount: amount.toString(),
+        discountAmount: discountColumns.discountAmount,
+        discountType: discountColumns.discountType,
+        discountValue: discountColumns.discountValue,
         status: 'draft' as const,
         description: customData.description || job.description || `Invoice for ${job.title || 'service'}`,
         items: transformedLineItems,
@@ -11300,6 +11363,12 @@ Return only the rewritten description, nothing else.`,
           exGstTotal = amount;
           incGstTotal = amount * (1 + taxRate);
         }
+      }
+      // Invoice discount is ex GST. GST is 15% of what remains, not of the
+      // pre-discount line sum.
+      if (sourceItems.length > 0 && discountColumns.dollars > 0) {
+        exGstTotal = Math.max(0, exGstTotal - discountColumns.dollars);
+        incGstTotal = exGstTotal * (1 + taxRate);
       }
       if (invoiceType === 'partial' && customData.percentage) {
         const pct = parseFloat(customData.percentage) / 100;
@@ -12177,6 +12246,22 @@ Return only the rewritten description, nothing else.`,
           // ex-GST field, so the pay-online checkout added GST on top of a
           // GST-inclusive total — customers were overcharged by exactly 15%.
           const exGstAmount = (() => {
+            const fromDiscount = sharedInvoiceSubtotalExGst({
+              items: validatedInvoiceData.lineItems || validatedInvoiceData.items,
+              amount: validatedInvoiceData.amount,
+              discountType: validatedInvoiceData.discountType,
+              discountValue: validatedInvoiceData.discountValue,
+              discountAmount: validatedInvoiceData.discountAmount,
+            });
+            // A 100% discount is a real $0. The old `amount > 0` check treated
+            // that zero as missing and divided the pre-discount total by 1.15.
+            if (
+              validatedInvoiceData.discountAmount != null ||
+              validatedInvoiceData.discountValue != null ||
+              (Array.isArray(validatedInvoiceData.lineItems) && validatedInvoiceData.lineItems.length > 0)
+            ) {
+              return fromDiscount;
+            }
             const amt = parseFloat(validatedInvoiceData.amount?.toString() || '');
             if (Number.isFinite(amt) && amt > 0) return amt;
             const incGst = parseFloat(validatedInvoiceData.totalAmount?.toString() || '');
@@ -12187,6 +12272,9 @@ Return only the rewritten description, nothing else.`,
             customerId: validatedInvoiceData.customerId || customerId,
             invoiceNumber: validatedInvoiceData.invoiceNumber,
             amount: exGstAmount.toString(),
+            discountAmount: validatedInvoiceData.discountAmount != null ? String(validatedInvoiceData.discountAmount) : null,
+            discountType: validatedInvoiceData.discountType ?? null,
+            discountValue: validatedInvoiceData.discountValue != null ? String(validatedInvoiceData.discountValue) : null,
             dueDate: validatedInvoiceData.dueDate ? new Date(validatedInvoiceData.dueDate) : undefined,
             issueDate: validatedInvoiceData.issueDate ? new Date(validatedInvoiceData.issueDate) : undefined,
             status: 'sent', // Mark as sent since we're sending it now
@@ -12308,29 +12396,24 @@ Return only the rewritten description, nothing else.`,
         const invoiceDetails = invoice || validatedInvoiceData;
         const lineItems = invoiceDetails.items || validatedInvoiceData?.lineItems || [];
         
-        // Calculate totals
-        const gstRate = 0.15;
-        let subtotal = 0;
-        let gstAmount = 0;
-        let totalAmount = 0;
-        
-        if (lineItems && lineItems.length > 0) {
-          // Calculate from line items (ex-GST)
-          subtotal = lineItems.reduce((sum: number, item: any) => {
-            // Check both 'total' and 'amount' fields for backwards compatibility
-            const itemTotal = item.total || item.amount;
-            const total = typeof itemTotal === 'string' ? parseFloat(itemTotal) : (itemTotal || 0);
-            return sum + total;
-          }, 0);
-          gstAmount = subtotal * gstRate;
-          totalAmount = subtotal + gstAmount;
-        } else {
-          // Use invoice amount as ex-GST
-          const amount = typeof invoiceDetails.amount === 'string' ? parseFloat(invoiceDetails.amount) : (invoiceDetails.amount || 0);
-          subtotal = amount;
-          gstAmount = subtotal * gstRate;
-          totalAmount = subtotal + gstAmount;
-        }
+        // Ex-GST after the invoice discount. GST is 15% of that. A 100%
+        // discount stays $0 instead of falling back to a pre-discount amount.
+        const emailMoney = invoiceMoneyTotals({
+          items: lineItems,
+          amount: invoiceDetails.amount,
+          discountType: invoiceDetails.discountType,
+          discountValue: invoiceDetails.discountValue,
+          discountAmount: invoiceDetails.discountAmount,
+        });
+        const subtotal = sharedInvoiceSubtotalExGst({
+          items: lineItems,
+          amount: invoiceDetails.amount,
+          discountType: invoiceDetails.discountType,
+          discountValue: invoiceDetails.discountValue,
+          discountAmount: invoiceDetails.discountAmount,
+        });
+        const gstAmount = Math.round(subtotal * 0.15 * 100) / 100;
+        const totalAmount = Math.round((subtotal + gstAmount) * 100) / 100;
         
         // Build the branded invoice email (per-business identity + brand colours +
         // bank details). Replaces the old Treemarkables-only markup. The composed
@@ -12342,9 +12425,13 @@ Return only the rewritten description, nothing else.`,
 
         const templateLineItems = (lineItems && lineItems.length > 0)
           ? lineItems.map((item: any) => {
-              const itemTotal = item.total || item.amount;
-              const total = typeof itemTotal === 'string' ? parseFloat(itemTotal) : (itemTotal || 0);
-              return { description: item.description || '', quantity: item.quantity || 1, price: total };
+              const pair = lineExGst(item);
+              return {
+                description: item.description || '',
+                quantity: item.quantity || 1,
+                price: pair.discounted,
+                originalPrice: pair.percent > 0 ? pair.original : undefined,
+              };
             })
           : [{ description: invoiceDetails.notes || invoiceDetails.jobTitle || job?.title || 'Service', quantity: 1, price: subtotal }];
 
@@ -12414,6 +12501,13 @@ Return only the rewritten description, nothing else.`,
           subtotal,
           gst: gstAmount,
           total: totalAmount,
+          invoiceDiscount: emailMoney.discountDollars > 0.004
+            ? {
+                label: emailMoney.discountLabel,
+                amount: emailMoney.discountDollars,
+                originalSubtotal: emailMoney.subtotalExGst,
+              }
+            : undefined,
           paidAmount: 0,
           balanceDue: totalAmount,
           ctaUrl: onlineInvoiceUrl,
@@ -14862,6 +14956,29 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
         (updateData as any).paidAt = new Date();
       }
 
+      // Recompute the ex-GST amount when lines or the invoice discount change.
+      // A 100% discount stores "0.00" and is not treated as a missing total.
+      const touchesMoney =
+        Object.prototype.hasOwnProperty.call(processedBody, "items") ||
+        Object.prototype.hasOwnProperty.call(processedBody, "discountAmount") ||
+        Object.prototype.hasOwnProperty.call(processedBody, "discountType") ||
+        Object.prototype.hasOwnProperty.call(processedBody, "discountValue");
+      if (touchesMoney) {
+        const totals = invoiceMoneyTotals({
+          items: updateData.items ?? invoice.items,
+          discountType: Object.prototype.hasOwnProperty.call(processedBody, "discountType")
+            ? updateData.discountType
+            : invoice.discountType,
+          discountValue: Object.prototype.hasOwnProperty.call(processedBody, "discountValue")
+            ? updateData.discountValue
+            : invoice.discountValue,
+          discountAmount: Object.prototype.hasOwnProperty.call(processedBody, "discountAmount")
+            ? updateData.discountAmount
+            : invoice.discountAmount,
+        });
+        updateData.amount = totals.afterDiscountExGst.toFixed(2);
+      }
+
       // Update invoice using proper updateInvoice method
       const updatedInvoice = await storage.updateInvoice(id, updateData);
 
@@ -15152,17 +15269,9 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
   // charges or states a total MUST go through this so the amount charged can
   // never diverge from the amount displayed.
   function invoiceSubtotalExGst(invoice: any): number {
-    const items: any[] = Array.isArray(invoice?.items) ? invoice.items : [];
-    let subtotal = 0;
-    for (const item of items) {
-      const raw = item?.total ?? item?.amount ?? 0;
-      const n = typeof raw === 'string' ? parseFloat(raw) : raw;
-      if (Number.isFinite(n)) subtotal += n;
-    }
-    if (subtotal === 0) {
-      subtotal = parseFloat(invoice?.amount || '0') || 0;
-    }
-    return subtotal;
+    // Shared helper. A 100% discount stays $0 instead of falling back to a
+    // pre-discount invoice.amount. Unpriced lines still fall back to amount.
+    return sharedInvoiceSubtotalExGst(invoice);
   }
 
   // Public: create a Stripe Checkout session to pay an invoice online. Mirrors
