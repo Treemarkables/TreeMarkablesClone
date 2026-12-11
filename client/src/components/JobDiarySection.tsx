@@ -55,17 +55,36 @@ import {
   type DiaryEntry,
 } from "@/components/diaryTimeline";
 import {
+  collapseDiaryActivity,
+  deriveJobWhereAt,
+  diaryFilterCounts,
+  filterDiaryFeed,
+  formatDiaryClock,
+  photoStageFor,
+  presentDiaryEntry,
+  type DiaryFeedItem,
+  type DiaryFilter,
+} from "@/components/diaryActivity";
+import {
+  ActivityPreview,
+  ActivityTitleRow,
+  activityCardStyle,
+  DiaryFilterBar,
+  PhotoRoll,
+  SystemRoll,
+  WhereAtStrip,
+} from "@/components/DiaryActivityChrome";
+import { PhotoCaptureModal } from "@/components/PhotoCaptureModal";
+import { MicrophoneButton } from "@/components/MicrophoneButton";
+import {
   MessageSquare,
   Mail,
   FileText,
   StickyNote,
   Phone,
-  Paperclip,
   Send,
-  Plus,
   User,
   Clock,
-  Settings,
   CheckCircle,
   Presentation,
   ExternalLink,
@@ -671,6 +690,13 @@ interface JobDiarySectionProps {
   onQuoteClick?: (quoteNumber: string) => void;
   onInvoiceClick?: (invoiceNumber: string) => void;
   onProposalClick?: (proposalNumber: string) => void;
+  /** Desktop video chip, rendered in the diary header. */
+  headerSlot?: React.ReactNode;
+  widened?: boolean;
+  onToggleWiden?: () => void;
+  onSchedule?: () => void;
+  onCreateQuote?: () => void;
+  onCreateInvoice?: () => void;
 }
 
 /**
@@ -965,6 +991,12 @@ export function JobDiarySection({
   onQuoteClick,
   onInvoiceClick,
   onProposalClick,
+  headerSlot,
+  widened,
+  onToggleWiden,
+  onSchedule,
+  onCreateQuote,
+  onCreateInvoice,
 }: JobDiarySectionProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -1006,7 +1038,10 @@ export function JobDiarySection({
   >({});
   const [annotatorOpen, setAnnotatorOpen] = useState(false);
   const [diaryTab, setDiaryTab] = useState<"timeline" | "photos">("timeline");
-  const quickNoteInputRef = React.useRef<HTMLTextAreaElement>(null);
+  const [activityFilter, setActivityFilter] = useState<DiaryFilter>("all");
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [openRolls, setOpenRolls] = useState<Record<string, boolean>>({});
+  const [photoCaptureOpen, setPhotoCaptureOpen] = useState(false);
   // Root element of this diary instance — used to scope the deep-link entry
   // lookup so multiple mounted diaries (mobile + desktop) don't cross-match.
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -1278,6 +1313,32 @@ export function JobDiarySection({
     enabled: !!effectiveCustomerId,
     select: (response: any) => response.data || response,
   });
+
+  const { data: diaryInvoices } = useQuery({
+    queryKey: ["/api/invoices", jobId, "diary-where"],
+    queryFn: async () => {
+      const response = await fetch(`/api/invoices?jobId=${jobId}`, { credentials: "include" });
+      if (!response.ok) return { data: [] };
+      return response.json();
+    },
+    enabled: !!jobId,
+    staleTime: 30_000,
+  });
+
+  const { data: diaryProposals } = useQuery({
+    queryKey: ["/api/proposals", jobId, "diary-where"],
+    queryFn: async () => {
+      const response = await fetch(`/api/proposals?jobId=${jobId}`, { credentials: "include" });
+      if (!response.ok) return { data: [] };
+      return response.json();
+    },
+    enabled: !!jobId,
+    staleTime: 30_000,
+  });
+
+  const customerFirstNameSource =
+    (typeof customerRecord?.name === "string" && customerRecord.name) ||
+    [jobData?.jobContactFirstName, jobData?.jobContactLastName].filter(Boolean).join(" ");
 
   // Fetch email templates — only when composing an email (templates feed the
   // composer's template dropdown, nothing else needs them).
@@ -1559,37 +1620,41 @@ export function JobDiarySection({
   // sent emails together with the replies they received into a single
   // email_thread group.
   interface GroupedEntry {
-    type: "single" | "photo_group" | "email_thread" | "sms_thread";
+    type: "single" | "photo_group" | "email_thread" | "sms_thread" | "system_roll" | "photo_roll";
+    id?: string;
     entries: DiaryEntry[];
     timestamp: string;
     author: string;
     parent?: DiaryEntry;
     replies?: DiaryEntry[];
+    summary?: string;
+    thumbs?: DiaryFeedItem["thumbs"];
   }
 
-  // Flat reverse-chronological list — every entry is its own card, latest
-  // always at the top. Email/SMS thread grouping and consecutive-photo
-  // collapsing were removed because the user prefers seeing the most recent
-  // activity without scrolling through a thread.
-  const groupedEntries = React.useMemo(() => {
-    const groups: GroupedEntry[] = diaryEntries.map((entry) => ({
-      type: "single",
-      entries: [entry],
-      timestamp: entry.timestamp,
-      author: entry.author,
-    }));
+  // Newest first. Low-importance system rows inside a short window collapse,
+  // and nearby photo uploads share one grid. The list is already sorted.
+  const activityFeed = React.useMemo(
+    () => collapseDiaryActivity(diaryEntries),
+    [diaryEntries],
+  );
+  const filterCounts = React.useMemo(() => diaryFilterCounts(diaryEntries), [diaryEntries]);
+  const groupedEntries = React.useMemo((): GroupedEntry[] => {
+    return filterDiaryFeed(activityFeed, activityFilter);
+  }, [activityFeed, activityFilter]);
+  const whereAt = React.useMemo(
+    () =>
+      deriveJobWhereAt({
+        job: jobData,
+        customerName: customerFirstNameSource,
+        proposals: diaryProposals,
+        invoices: diaryInvoices,
+      }),
+    [jobData, customerFirstNameSource, diaryProposals, diaryInvoices],
+  );
 
-    groups.sort((a, b) => {
-      const ta = new Date(a.timestamp).getTime();
-      const tb = new Date(b.timestamp).getTime();
-      if (isNaN(tb) && isNaN(ta)) return 0;
-      if (isNaN(tb)) return 1;
-      if (isNaN(ta)) return -1;
-      return tb - ta;
-    });
-
-    return groups;
-  }, [diaryEntries]);
+  const toggleExpanded = (id: string) => {
+    setExpandedIds((current) => ({ ...current, [id]: !current[id] }));
+  };
 
   // Listen for deep-link highlight requests fired while this diary is already
   // mounted (e.g. a notification clicked while the job card is open).
@@ -1608,8 +1673,9 @@ export function JobDiarySection({
   useEffect(() => {
     if (!highlightEntryId || isLoading || diaryEntries.length === 0) return;
     // A deep-linked entry always lives in the timeline, never the photos grid.
-    if (diaryTab !== "timeline") {
-      setDiaryTab("timeline");
+    if (diaryTab !== "timeline" || activityFilter !== "all") {
+      if (diaryTab !== "timeline") setDiaryTab("timeline");
+      if (activityFilter !== "all") setActivityFilter("all");
       return;
     }
 
@@ -1649,7 +1715,7 @@ export function JobDiarySection({
       cancelAnimationFrame(frame);
       timers.forEach(clearTimeout);
     };
-  }, [highlightEntryId, isLoading, diaryEntries.length, diaryTab]);
+  }, [highlightEntryId, isLoading, diaryEntries.length, diaryTab, activityFilter]);
 
   // Function to handle opening invoices from diary entries
   const handleOpenInvoice = (invoiceNumber: string) => {
@@ -2178,19 +2244,70 @@ export function JobDiarySection({
     await refetch();
   };
 
+  const runNext = (next: ReturnType<typeof deriveJobWhereAt>["next"]) => {
+    if (next.action === "invoice") {
+      if (next.invoiceNumber && onInvoiceClick) onInvoiceClick(next.invoiceNumber);
+      else if (onCreateInvoice) onCreateInvoice();
+      else if (onInvoiceClick) onInvoiceClick(next.invoiceNumber || "latest");
+      return;
+    }
+    if (next.action === "quote") {
+      if (next.quoteNumber && onQuoteClick) onQuoteClick(next.quoteNumber);
+      else if (onCreateQuote) onCreateQuote();
+      else if (onQuoteClick) onQuoteClick(next.quoteNumber || "");
+      return;
+    }
+    if (next.action === "schedule") {
+      onSchedule?.();
+      return;
+    }
+    setActiveComposer("note");
+  };
+
+  const jobPhotoSets = {
+    beforePhotos: Array.isArray(jobData?.beforePhotos)
+      ? jobData.beforePhotos.filter((url: unknown): url is string => typeof url === "string")
+      : [],
+    afterPhotos: Array.isArray(jobData?.afterPhotos)
+      ? jobData.afterPhotos.filter((url: unknown): url is string => typeof url === "string")
+      : [],
+  };
+
   const diary = (
       <div
         ref={rootRef}
-        className={embedded ? (className ?? "") : `h-full flex flex-col ${className ?? ""}`}
+        className={embedded ? `bg-[#F7F6F2] ${className ?? ""}` : `h-full flex flex-col bg-[#F7F6F2] ${className ?? ""}`}
       >
         {/* Header */}
-        <div className="flex-shrink-0 p-2 border-b bg-muted">
-          <div className="flex items-center justify-between mb-1">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-white">
-              <span className="w-1 h-4 rounded-full bg-brand-lime" aria-hidden="true" />
+        <div className="flex-shrink-0 px-3 pt-3 pb-1">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[16px] font-semibold tracking-tight text-[#09090B]">
               Job Diary
             </h3>
-            <div className="flex gap-1">
+            <div className="flex items-center gap-1.5">
+              {headerSlot}
+              {onToggleWiden ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={onToggleWiden}
+                  data-testid="button-diary-widen"
+                  className="h-7 rounded-full px-2.5 text-xs font-semibold"
+                >
+                  {widened ? "Narrow" : "Widen"}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setIsBeforeAfterModalOpen(true)}
+                data-testid="button-before-after"
+                className="h-7 rounded-full px-2.5 text-xs"
+              >
+                Before/After
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -2202,7 +2319,7 @@ export function JobDiarySection({
                 title="Send booking reminder to customer now"
               >
                 <Bell className="w-3 h-3" />
-                {sendBookingReminderNow.isPending ? "Sending..." : "Send reminder"}
+                {sendBookingReminderNow.isPending ? "Sending..." : "Remind"}
               </Button>
               <Button
                 type="button"
@@ -2215,114 +2332,20 @@ export function JobDiarySection({
               >
                 <RefreshCw className="w-3 h-3" />
               </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                aria-label="Diary settings"
-              >
-                <Settings className="w-3 h-3" />
-              </Button>
             </div>
           </div>
-
-          {/* Quick Note Input */}
-          <div className="flex gap-1 items-start">
-            <div className="flex-1 relative">
-              <MdStickyNote2 className="absolute left-2.5 top-2.5 w-4 h-4 text-yellow-400" />
-              <Textarea
-                ref={quickNoteInputRef}
-                placeholder="Add note..."
-                rows={1}
-                className="pl-9 pr-9 py-2 text-sm min-h-9 resize-none"
-                data-testid="input-quick-note"
-              />
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="absolute right-1 top-1 h-7 w-7"
-                aria-label="Attach file"
-              >
-                <Paperclip className="w-4 h-4" />
-              </Button>
-            </div>
-            <Button
-              type="button"
-              size="icon"
-              className="h-9 w-20 bg-primary hover:bg-primary/90 text-primary-foreground"
-              onClick={() => {
-                const input = quickNoteInputRef.current;
-                if (input && input.value.trim()) {
-                  // Submit the quick note if there's content
-                  createNoteMutation.mutate({ content: input.value.trim() });
-                  input.value = "";
-                } else {
-                  // Open composer modal if no content
-                  setActiveComposer("note");
-                }
-              }}
-              data-testid="button-add-note"
-              aria-label="Add note"
-            >
-              <Plus className="w-6 h-6" />
-            </Button>
-          </div>
-
-          {/* Diary view tabs — Timeline shows the chronological feed; Photos
-              gives crew quick access to every uploaded image at a glance. */}
-          <div className="mt-2 flex items-center gap-1 border-b border-gray-200 dark:border-gray-700 -mx-2 px-2">
-            <button
-              type="button"
-              onClick={() => setDiaryTab("timeline")}
-              data-testid="tab-diary-timeline"
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${
-                diaryTab === "timeline"
-                  ? "border-brand-lime-border text-foreground"
-                  : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              Timeline
-            </button>
-            <button
-              type="button"
-              onClick={() => setDiaryTab("photos")}
-              data-testid="tab-diary-photos"
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${
-                diaryTab === "photos"
-                  ? "border-brand-lime-border text-foreground"
-                  : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-              }`}
-            >
-              <Camera className="w-3.5 h-3.5" />
-              Photos
-              {photoEntries.length > 0 && (
-                <span
-                  className={`inline-flex items-center justify-center min-w-[1.25rem] h-4 px-1 rounded-full text-[10px] ${
-                    diaryTab === "photos"
-                      ? "bg-primary/15 text-primary"
-                      : "bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
-                  }`}
-                >
-                  {photoEntries.length}
-                </span>
-              )}
-            </button>
-            {/* Before/After capture — kept inline with the tabs because crew
-                often want to fire it right after toggling between Timeline
-                and Photos. It opens a modal rather than switching the view. */}
-            <button
-              type="button"
-              onClick={() => setIsBeforeAfterModalOpen(true)}
-              data-testid="button-before-after"
-              className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
-            >
-              <Images className="w-3.5 h-3.5" />
-              Before/After
-            </button>
-          </div>
+          <WhereAtStrip where={whereAt} onNext={runNext} />
+          <DiaryFilterBar
+            filter={activityFilter}
+            counts={filterCounts}
+            onFilter={(next) => {
+              setActivityFilter(next);
+              if (diaryTab !== "timeline") setDiaryTab("timeline");
+            }}
+            onNote={() => setActiveComposer("note")}
+            onCamera={() => setPhotoCaptureOpen(true)}
+            onMic={() => setActiveComposer("note")}
+          />
         </div>
 
         {/* Confirmation-reply card: only shown when the confirmation came in
@@ -2492,6 +2515,54 @@ export function JobDiarySection({
                 >
                   <DiaryEntrySlot
                     render={() => {
+                if (group.type === "system_roll") {
+                  const rollId = group.id || `system-${groupIndex}`;
+                  const open = !!openRolls[rollId];
+                  return (
+                    <SystemRoll
+                      summary={group.summary || `${group.entries.length} system updates`}
+                      open={open}
+                      onToggle={() => setOpenRolls((current) => ({ ...current, [rollId]: !current[rollId] }))}
+                    >
+                      {group.entries.map((row) => {
+                        const view = presentDiaryEntry(row, diaryEntries, customerFirstNameSource);
+                        return (
+                          <p key={row.id} data-diary-entry-id={row.id} className="text-[12px] text-[#52525B]">
+                            {view.timeLabel ? `${view.timeLabel} · ` : ""}
+                            {view.title}
+                            {view.preview ? ` — ${view.preview}` : ""}
+                          </p>
+                        );
+                      })}
+                    </SystemRoll>
+                  );
+                }
+                if (group.type === "photo_roll") {
+                  const thumbs = (group.thumbs || []).map((thumb) => {
+                    const row = group.entries.find((item) => item.id === thumb.entryId) || group.entries[0];
+                    return {
+                      url: thumb.url,
+                      src: resolveDisplayUrl(thumb.url),
+                      stage: photoStageFor(thumb.url, row, jobPhotoSets),
+                    };
+                  });
+                  const view = presentDiaryEntry(group.entries[0], diaryEntries, customerFirstNameSource);
+                  return (
+                    <div data-diary-entry-id={group.entries[0]?.id}>
+                    <PhotoRoll
+                      title={group.summary || "Photos"}
+                      timeLabel={formatDiaryClock(group.timestamp)}
+                      author={group.author}
+                      initials={view.initials}
+                      thumbs={thumbs}
+                      onOpen={(url) => {
+                        const idx = allPhotos.indexOf(url);
+                        setViewingPhotoIndex(idx >= 0 ? idx : 0);
+                      }}
+                    />
+                    </div>
+                  );
+                }
                 // Email thread rendering — one consolidated card containing the
                 // parent (sent) email plus all received replies stacked below.
                 if (group.type === "email_thread") {
@@ -3014,8 +3085,30 @@ export function JobDiarySection({
                   }
                 };
 
-                // Special rendering for SMS and Email entries (chat-style bubbles)
-                if (entry.type === "sms" || entry.type === "email") {
+                const activity = presentDiaryEntry(
+                  entry,
+                  diaryEntries,
+                  customerFirstNameSource,
+                );
+                const expanded = !!expandedIds[entry.id];
+                if (activity.compact && !expanded) {
+                  return (
+                    <button
+                      type="button"
+                      data-diary-entry-id={entry.id}
+                      data-testid={`diary-entry-${entry.type}`}
+                      className="w-full px-2 py-1 text-left text-[12px] text-[#71717A]"
+                      onClick={() => toggleExpanded(entry.id)}
+                    >
+                      {activity.timeLabel ? `${activity.timeLabel} · ` : ""}
+                      {activity.title}
+                    </button>
+                  );
+                }
+
+                // Messages stay in the bubble. Invoice rows stored as emails
+                // are money, so they fall through to the card below.
+                if ((entry.type === "sms" || entry.type === "email") && activity.kind === "message") {
                   const {
                     text: messageText,
                     isSent,
@@ -3031,50 +3124,18 @@ export function JobDiarySection({
                     <div
                       key={entry.id}
                       data-diary-entry-id={entry.id}
-                      className="group rounded-2xl transition-shadow"
+                      data-testid={`diary-entry-${activity.kind}`}
+                      className="group"
                     >
-                      <div className="rounded-2xl overflow-hidden shadow-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
-                        {/* Header */}
-                        <div className="flex items-center justify-between px-3 py-1.5 border-b border-gray-200 dark:border-gray-700">
-                          <div className="flex items-center gap-1.5">
-                            {entry.type === "email" ? (
-                              <MdEmail
-                                className={`w-3.5 h-3.5 ${isSent ? "text-gray-500 dark:text-gray-400" : "text-purple-600 dark:text-purple-400"}`}
-                              />
-                            ) : (
-                              <MessageSquare
-                                className={`w-3.5 h-3.5 ${isSent ? "text-gray-500 dark:text-gray-400" : "text-purple-600 dark:text-purple-400"}`}
-                              />
-                            )}
-                            <span
-                              className={`text-[10px] font-medium ${isSent ? "text-gray-600 dark:text-gray-300" : "text-purple-600 dark:text-purple-400"}`}
-                            >
-                              {entry.type === "sms" ? "SMS" : "Email"}
-                            </span>
-                            <span
-                              className={`text-[10px] ${isSent ? "text-gray-500 dark:text-gray-400" : "text-purple-600 dark:text-purple-400"}`}
-                            >
-                              {isSent
-                                ? recipientShown
-                                  ? `to ${recipientShown}`
-                                  : ""
-                                : "received"}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <span
-                              className="text-[10px] whitespace-nowrap text-gray-400 dark:text-gray-500"
-                            >
-                              {formatDiaryTimestamp(entry.timestamp)}
-                            </span>
+                      <div className="overflow-hidden shadow-sm" style={activityCardStyle(activity)}>
+                        <ActivityTitleRow
+                          activity={activity}
+                          onToggle={() => toggleExpanded(entry.id)}
+                          menu={
                             <Button
                               size="icon"
                               variant="ghost"
-                              className={`h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity ${
-                                isSent
-                                  ? "text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
-                                  : "text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
-                              }`}
+                              className="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity text-red-500"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (confirm("Delete this message?")) {
@@ -3086,11 +3147,12 @@ export function JobDiarySection({
                             >
                               <Trash2 className="w-2.5 h-2.5" />
                             </Button>
-                          </div>
-                        </div>
+                          }
+                        />
+                        {!expanded ? <ActivityPreview activity={activity} onToggle={() => toggleExpanded(entry.id)} /> : null}
                         {/* Content */}
                         <div
-                          className={`px-3 py-2 min-w-0 overflow-hidden ${isClickable ? "cursor-pointer hover:opacity-80 transition-opacity" : ""}`}
+                          className={`px-3 py-2 min-w-0 overflow-hidden ${expanded ? "" : "hidden"} ${isClickable ? "cursor-pointer hover:opacity-80 transition-opacity" : ""}`}
                           onClick={isClickable ? handleEntryClick : undefined}
                         >
                           <p
@@ -3108,7 +3170,7 @@ export function JobDiarySection({
                           />
                         </div>
                         {/* Footer with tracking and reply */}
-                        <div className="px-3 py-1.5 flex items-center justify-between gap-2 border-t border-gray-200 dark:border-gray-700">
+                        <div className={`px-3 py-1.5 flex items-center justify-between gap-2 border-t border-gray-200 dark:border-gray-700 ${expanded ? "" : "hidden"}`}>
                           {/* Email tracking for sent emails */}
                           {isSent && entry.type === "email" ? (
                             entry.metadata?.sendgridMessageId ? (
@@ -3286,100 +3348,20 @@ export function JobDiarySection({
                   );
                 }
 
-                // Get entry-specific styling.
-                // Option A: every entry sits on a white card with a hairline
-                // neutral border — colour survives only in the small per-type
-                // icon chip below, so the diary scans by type without the
-                // full-card colour washes.
-                const getEntryStyle = (type: string) => {
-                  const surface = {
-                    bg: "bg-white dark:bg-gray-900",
-                    border: "border-gray-200 dark:border-gray-700",
-                  };
-                  switch (type) {
-                    case "note":
-                      return { ...surface, icon: "bg-yellow-100 dark:bg-yellow-900/50" };
-                    case "proposal":
-                      return { ...surface, icon: "bg-indigo-100 dark:bg-indigo-900/50" };
-                    case "quote":
-                      return { ...surface, icon: "bg-teal-100 dark:bg-teal-900/50" };
-                    case "job_event":
-                      return { ...surface, icon: "bg-green-100 dark:bg-green-900/50" };
-                    case "call":
-                      return { ...surface, icon: "bg-orange-100 dark:bg-orange-900/50" };
-                    default:
-                      return { ...surface, icon: "bg-gray-100 dark:bg-gray-900/50" };
-                  }
-                };
-                const entryStyle = getEntryStyle(entry.type);
+                const showBody = expanded || editingEntryId === entry.id;
 
                 return (
                   <div
                     key={entry.id}
                     data-diary-entry-id={entry.id}
-                    className="group rounded-2xl transition-shadow"
-                    data-testid={`diary-entry-${entry.type}`}
+                    className="group"
+                    data-testid={`diary-entry-${activity.kind}`}
                   >
-                    <div
-                      className={`rounded-2xl overflow-hidden shadow-sm border ${entryStyle.border} ${entryStyle.bg} ${isClickable ? "cursor-pointer hover-elevate active-elevate-2" : ""}`}
-                      onClick={isClickable ? handleEntryClick : undefined}
-                    >
-                      {/* Header */}
-                      <div
-                        className={`flex items-center justify-between px-3 py-2 border-b ${entryStyle.border}`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <div
-                            className={`w-6 h-6 rounded-full ${entryStyle.icon} flex items-center justify-center flex-shrink-0`}
-                          >
-                            {entry.type === "note" && (
-                              <MdStickyNote2 className="w-3.5 h-3.5 text-yellow-600 dark:text-yellow-400" />
-                            )}
-                            {entry.type === "proposal" && (
-                              <Presentation className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                            )}
-                            {entry.type === "quote" && (
-                              <Receipt className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                            )}
-                            {entry.type === "job_event" && (
-                              <CheckCircle className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
-                            )}
-                            {entry.type === "call" && (
-                              <Phone className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" />
-                            )}
-                            {![
-                              "note",
-                              "proposal",
-                              "quote",
-                              "job_event",
-                              "call",
-                            ].includes(entry.type) && (
-                              <FileText className="w-3.5 h-3.5 text-gray-600 dark:text-gray-400" />
-                            )}
-                          </div>
-                          <div>
-                            <span className="text-xs font-medium text-gray-900 dark:text-gray-100">
-                              {entry.type === "note"
-                                ? "Note"
-                                : entry.type === "proposal"
-                                  ? "Proposal"
-                                  : entry.type === "quote"
-                                    ? "Quote"
-                                    : entry.type === "job_event"
-                                      ? "Event"
-                                      : entry.type === "call"
-                                        ? "Call"
-                                        : "Entry"}
-                            </span>
-                            <div className="flex items-center gap-1.5 text-[10px] text-gray-500 dark:text-gray-400">
-                              <Clock className="w-2.5 h-2.5" />
-                              {formatDiaryTimestamp(entry.timestamp)}
-                              <span className="mx-0.5">·</span>
-                              <User className="w-2.5 h-2.5" />
-                              {entry.author}
-                            </div>
-                          </div>
-                        </div>
+                    <div className="overflow-hidden shadow-sm" style={activityCardStyle(activity)}>
+                      <ActivityTitleRow
+                        activity={activity}
+                        onToggle={() => toggleExpanded(entry.id)}
+                        menu={
                         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                           {entry.type === "note" &&
                             editingEntryId !== entry.id && (
@@ -3421,10 +3403,14 @@ export function JobDiarySection({
                               </Button>
                             )}
                         </div>
-                      </div>
+                        }
+                      />
+                      {!showBody ? (
+                        <ActivityPreview activity={activity} onToggle={() => toggleExpanded(entry.id)} />
+                      ) : null}
 
                       {/* Content */}
-                      <div className="px-3 py-2 min-w-0 overflow-hidden">
+                      <div className={`px-3 py-2 min-w-0 overflow-hidden ${showBody ? "" : "hidden"}`} onClick={isClickable ? handleEntryClick : undefined}>
                         {editingEntryId === entry.id ? (
                           <div
                             className="space-y-1"
@@ -3900,6 +3886,11 @@ export function JobDiarySection({
           onClose={() => setIsBeforeAfterModalOpen(false)}
           jobId={jobId}
         />
+        <PhotoCaptureModal
+          isOpen={photoCaptureOpen}
+          onClose={() => setPhotoCaptureOpen(false)}
+          jobId={jobId}
+        />
 
 
         {/* Composer Dialogs */}
@@ -3939,6 +3930,9 @@ export function JobDiarySection({
                           placeholder="Enter your note here..."
                           rows={4}
                           data-testid="textarea-note-content"
+                        />
+                        <MicrophoneButton
+                          onTranscript={(text) => field.onChange(field.value ? `${field.value} ${text}` : text)}
                         />
                       </FormControl>
                       <FormMessage />
