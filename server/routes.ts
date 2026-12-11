@@ -43,6 +43,7 @@ import {
   videoWalkthroughLine,
   watchUrlForVideo,
 } from "@shared/videoJobDescription";
+import { customerFacingInvoiceDescription } from "../client/src/lib/invoiceJobDescription";
 import { facebookGraphUrl, readFacebookPageAccessToken, redactFacebookSecrets } from "./config/facebookGraph";
 import { checkFacebookConnection, loadFacebookPageReviews } from "./services/reviewsService";
 import { proposalAcceptLink, invoiceViewLink } from "@shared/customerLinks";
@@ -2029,7 +2030,11 @@ async function generateInvoicePDFBuffer(
         }
         case 'jobDescription': {
 
-          const description = job?.description || invoiceData.notes;
+          const description = customerFacingInvoiceDescription({
+            invoiceDescription: invoiceData.description,
+            jobDescription: job?.description,
+            notes: invoiceData.notes,
+          });
           if (description) {
             const label = (cfg.label as string) || 'Description';
             doc.fontSize(9).font('Helvetica-Bold').fillColor('#000000').text(label, 40, doc.y);

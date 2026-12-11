@@ -20,6 +20,7 @@ import {
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { composeCustomerAddress } from "@shared/customerAddress";
+import { customerFacingInvoiceDescription } from "@/lib/invoiceJobDescription";
 import {
   AlertCircle,
   CalendarPlus,
@@ -242,6 +243,11 @@ export default function InvoiceView() {
 
   const customer = invoice.customer;
   const job = invoice.job;
+  const invoiceDescriptionText = customerFacingInvoiceDescription({
+    invoiceDescription: invoice.description,
+    jobDescription: job?.description,
+    notes: invoice.notes,
+  });
   // Per-tenant identity from the server payload (scoped to the invoice's business).
   // All fields are blank for a business that hasn't configured them — we never
   // fall back to another business's contact or bank details.
@@ -490,13 +496,13 @@ export default function InvoiceView() {
             </div>
 
             {/* Description */}
-            {(invoice.description || job?.description || invoice.notes) && (
+            {invoiceDescriptionText && (
               <div className="border-t border-gray-100 pt-5">
                 <p className="text-xs font-medium text-gray-500 mb-2">
                   Description
                 </p>
                 <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
-                  {invoice.description || job?.description || invoice.notes}
+                  {invoiceDescriptionText}
                 </p>
               </div>
             )}

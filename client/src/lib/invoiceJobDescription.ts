@@ -62,3 +62,83 @@ export function invoiceDescriptionFromSources(input: {
   }
   return input.jobDescription || "";
 }
+
+/**
+ * Text the PDF, the invoice email attachment, and the customer pages show.
+ * A saved invoice description wins. An empty one falls through to the live
+ * job description, then to notes kept on older invoices.
+ */
+export function customerFacingInvoiceDescription(input: {
+  invoiceDescription?: string | null;
+  jobDescription?: string | null;
+  notes?: string | null;
+}): string {
+  return input.invoiceDescription || input.jobDescription || input.notes || "";
+}
+
+/** Description stored on the invoice, including notes on older rows. */
+export function savedInvoiceDescriptionText(invoice: {
+  description?: string | null;
+  notes?: string | null;
+} | null | undefined): string {
+  if (!invoice) return "";
+  const saved = invoice.description ?? invoice.notes ?? "";
+  return saved.trim() ? saved : "";
+}
+
+/** Sent or paid invoices keep the description that was sent. */
+export function invoiceDescriptionIsLocked(input: {
+  sentDate?: string | Date | null;
+  status?: string | null;
+}): boolean {
+  if (input.sentDate) return true;
+  const status = (input.status ?? "").trim().toLowerCase();
+  return status === "sent" || status === "paid";
+}
+
+/**
+ * Job description to offer on an open invoice.
+ * Until the modal's refetch settles, the description passed in from the job
+ * card is all we have. After that, a saved edit that the card's 60s cache
+ * missed wins when the passed text is still the invoice's old copy, or when
+ * the passed text is empty. An unsaved card draft that already differs from
+ * the invoice is kept.
+ */
+export function resolveCurrentJobDescription(input: {
+  passedDescription?: string | null;
+  fetchedDescription?: string | null;
+  fetchSettled: boolean;
+  invoiceDescription?: string | null;
+}): string {
+  const passed = input.passedDescription ?? "";
+  if (!input.fetchSettled) return passed;
+  const fetched = input.fetchedDescription ?? "";
+  if (passed === fetched) return passed;
+  if (!passed.trim() && fetched.trim()) return fetched;
+  const invoice = (input.invoiceDescription ?? "").trim();
+  if (passed.trim() === invoice && fetched.trim() !== invoice) return fetched;
+  return passed;
+}
+
+/**
+ * Banner on an unsent, unpaid invoice whose job description changed after
+ * the invoice was made. Hidden once the editor already shows that job text,
+ * or after Keep invoice text.
+ */
+export function shouldPromptJobDescriptionChange(input: {
+  hasExistingInvoice: boolean;
+  sentDate?: string | Date | null;
+  status?: string | null;
+  savedDescription?: string | null;
+  jobDescription?: string | null;
+  editorDescription?: string | null;
+  dismissed?: boolean;
+}): boolean {
+  if (!input.hasExistingInvoice || input.dismissed) return false;
+  if (invoiceDescriptionIsLocked(input)) return false;
+  const job = (input.jobDescription ?? "").trim();
+  if (!job) return false;
+  if (job === (input.savedDescription ?? "").trim()) return false;
+  if (job === (input.editorDescription ?? "").trim()) return false;
+  return true;
+}
