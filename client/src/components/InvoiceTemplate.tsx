@@ -44,7 +44,7 @@ interface Invoice {
   issueDate: string;
   paymentTerms?: string;
   notes?: string;
-  createdAt: string;
+  createdAt?: string;
   updatedAt?: string;
   paidDate?: string;
   paidAmount?: number;
