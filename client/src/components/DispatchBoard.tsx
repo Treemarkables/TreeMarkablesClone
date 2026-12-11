@@ -10,6 +10,18 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  DispatchBoardJobCard,
+  DispatchColumnHeading,
+  type DispatchCrewChip,
+} from "@/components/DispatchBoardJobCard";
+import {
+  dispatchCardIsPaid,
+  dispatchGlanceJobTitle,
+  dispatchGlancePlace,
+  dispatchGlanceTitle,
+  dispatchGlanceWhen,
+} from "@/lib/dispatchCardGlance";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -43,8 +55,6 @@ import {
 import {
   Calendar,
   Clock,
-  MapPin,
-  Phone,
   User,
   Users,
   Plus,
@@ -57,31 +67,21 @@ import {
   List,
   Settings,
   Edit,
-  Check,
   RotateCcw,
   MessageSquare,
   X,
   ExternalLink,
   AlertTriangle,
   Target,
-  Zap,
-  GripVertical,
   Move,
   SearchX,
   Clipboard,
-  TreePine,
-  Scissors,
-  Axe,
-  Sprout,
   Loader2,
   Inbox,
   ChevronDown,
   UserPlus,
-  Bell,
-  CalendarX,
-  Reply,
 } from "lucide-react";
-import { useState, useMemo, useEffect, useRef, startTransition } from "react";
+import { useState, useMemo, useEffect, useRef, startTransition, type DragEvent } from "react";
 import {
   format,
   addDays,
@@ -129,7 +129,6 @@ import type { JobTemplate } from "@shared/schema";
 import { GlobalJobCard } from "@/components/GlobalJobCard";
 import { requestDiaryHighlight } from "@/components/JobDiarySection";
 import { JobCardErrorBoundary } from "@/components/JobCardErrorBoundary";
-import { CustomerAvatar } from "@/components/CustomerAvatar";
 import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import { CreateLeadFromMessageDialog } from "@/components/CreateLeadFromMessageDialog";
 import {
@@ -241,6 +240,26 @@ interface JobAssignment {
   confirmationReplySentAt?: string | null; // Timestamp of our acknowledgement reply to the customer's confirmation
   customerReplyReceivedAt?: string | null; // Timestamp of most-recent inbound customer reply (any email/SMS reply tagged customer-reply)
   etaNotificationRequested?: boolean; // Whether staff need to notify this customer of arrival time
+  title?: string;
+  // Payment fields already on the jobs list payload. Used only to paint PAID.
+  // `totalAmount` above is the ex-GST display figure, so it is not reused here.
+  paidAmount?: string | number | null;
+  xeroStatus?: string | null;
+  totalIncludingGst?: string | number | null;
+}
+
+function paymentFieldsFromApi(apiJob: {
+  title?: string | null;
+  paidAmount?: string | number | null;
+  xeroStatus?: string | null;
+  totalIncludingGst?: string | number | null;
+}) {
+  return {
+    title: typeof apiJob.title === "string" ? apiJob.title : "",
+    paidAmount: apiJob.paidAmount ?? null,
+    xeroStatus: typeof apiJob.xeroStatus === "string" ? apiJob.xeroStatus : null,
+    totalIncludingGst: apiJob.totalIncludingGst ?? null,
+  };
 }
 
 type AssignmentMode = "teams" | "individual";
@@ -794,16 +813,8 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
   const [onlyUnconfirmed, setOnlyUnconfirmed] = useOnlyUnconfirmed();
   const [councilOnly] = useCouncilOnly();
 
-  // Lanes — custom buckets a job can sit in (orthogonal to status). Used for the optional lane
-  // filter and the coloured chip on each card. Keyed map for quick lookup by id.
-  const { data: lanesResp } = useQuery<{ data: { id: string; name: string; color: string }[] }>({
-    queryKey: ["/api/lanes"],
-  });
-  const laneMap = useMemo(() => {
-    const m = new Map<string, { id: string; name: string; color: string }>();
-    (lanesResp?.data || []).forEach((l) => m.set(l.id, l));
-    return m;
-  }, [lanesResp]);
+  // Lane filter state lives in the header store. The board no longer paints a
+  // lane chip on each card, so it does not load /api/lanes itself.
 
   const countUnconfirmed = (jobs: { status: string; customerConfirmed?: boolean }[]) =>
     jobs.filter(
@@ -1460,6 +1471,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
           etaNotificationRequested: apiJob.etaNotificationRequested || false,
           subtotal: apiJob.subtotal || "0",
           totalAmount: dispatchJobTotalExGst(apiJob),
+          ...paymentFieldsFromApi(apiJob),
         });
       });
     }
@@ -1551,6 +1563,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
           etaNotificationRequested: apiJob.etaNotificationRequested || false,
           subtotal: apiJob.subtotal || "0",
           totalAmount: dispatchJobTotalExGst(apiJob),
+          ...paymentFieldsFromApi(apiJob),
         });
       });
     }
@@ -1809,6 +1822,11 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
         customerId: job.customerId,
         teamId: undefined,
         staffId: undefined,
+        scheduledDate: job.scheduledDate || undefined,
+        scheduledEndDate: job.scheduledEndDate || undefined,
+        subtotal: job.subtotal || "0",
+        totalAmount: job.totalAmount,
+        ...paymentFieldsFromApi(job),
       }));
 
       setIsDeepSearchActive(true);
@@ -2810,6 +2828,87 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
     );
   };
 
+  const crewForJob = (job: JobAssignment): DispatchCrewChip[] => {
+    const chips: DispatchCrewChip[] = [];
+    for (const empId of (job.assignedTeam ?? []).slice(0, 5)) {
+      const pal = crewPaletteMap.get(empId);
+      if (!pal) continue;
+      const emp = employeeMap.get(empId);
+      const name = emp ? `${emp.firstName ?? ""} ${emp.lastName ?? ""}`.trim() : empId;
+      chips.push({
+        id: empId,
+        initials: emp ? crewInitials(emp.firstName, emp.lastName) : "?",
+        color: pal.dot,
+        name: name || empId,
+      });
+    }
+    return chips;
+  };
+
+  const renderBoardCard = (job: JobAssignment, surface: "desktop" | "mobile") => {
+    const total = dailyTotalByJobId.get(job.id) ?? calculateDailyTotal(job);
+    const paid = dispatchCardIsPaid({
+      xeroStatus: job.xeroStatus,
+      paidAmount: job.paidAmount,
+      totalIncludingGst: job.totalIncludingGst,
+      exGstValue: calculateJobTotal(job),
+    });
+    const onDragStart = (event: DragEvent<HTMLDivElement>) => {
+      event.dataTransfer.setData("jobId", job.id);
+      event.dataTransfer.effectAllowed = "move";
+      // Compact custom drag ghost so the cursor isn't dragging the whole job card around.
+      const ghost = document.createElement("div");
+      ghost.style.cssText =
+        "position:absolute;top:-1000px;left:-1000px;padding:4px 10px;background:#1d4ed8;color:white;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.2);pointer-events:none;";
+      const label = job.jobNumber
+        ? `#${job.jobNumber} ${job.customerName ?? ""}`
+        : job.customerName ?? "Job";
+      ghost.textContent = label.trim();
+      document.body.appendChild(ghost);
+      event.dataTransfer.setDragImage(ghost, 12, 12);
+      setTimeout(() => {
+        if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+      }, 0);
+      setDraggingJob({
+        id: job.id,
+        // Assignment rows don't carry estimatedDuration; the previous card
+        // fell through to 2 hours. Keep that so the drop preview is unchanged.
+        durationHours: (job as { estimatedDuration?: number }).estimatedDuration || 2,
+        customerName: job.customerName ?? "",
+      });
+      event.currentTarget.dataset.dragging = "true";
+    };
+
+    return (
+      <DispatchBoardJobCard
+        key={job.id}
+        customerName={dispatchGlanceTitle(job.customerName, job.title)}
+        jobTitle={dispatchGlanceJobTitle(job.customerName, job.title)}
+        place={dispatchGlancePlace(job.address)}
+        whenLabel={dispatchGlanceWhen(job)}
+        priceLabel={!paid && total > 0 ? formatCurrency(total) : null}
+        status={job.status}
+        paid={paid}
+        crew={crewForJob(job)}
+        testId={surface === "desktop" ? `desktop-job-card-${job.id}` : `job-card-${job.id}`}
+        customerTestId={
+          surface === "desktop" ? `desktop-job-customer-${job.id}` : `job-customer-${job.id}`
+        }
+        draggable={surface === "desktop"}
+        onOpen={() => handleEditJob(job)}
+        onDragStart={surface === "desktop" ? onDragStart : undefined}
+        onDragEnd={
+          surface === "desktop"
+            ? (event) => {
+                delete event.currentTarget.dataset.dragging;
+                setDraggingJob(null);
+              }
+            : undefined
+        }
+      />
+    );
+  };
+
   if (compact) {
     // Show loading state while fetching jobs
     if (jobsLoading) {
@@ -3066,14 +3165,15 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                     data-testid="job-cards-container"
                   >
                     <Card
-                      className="overflow-x-hidden flex flex-col flex-1 min-h-0 inflow-chrome rounded-3xl"
+                      className="overflow-x-hidden flex flex-col flex-1 min-h-0 inflow-chrome rounded-3xl bg-muted/40 shadow-none border-0"
                       style={{ pointerEvents: "auto" }}
                     >
-                      <CardHeader className="flex-shrink-0 border-b pb-3 px-4 pt-4">
+                      <CardHeader className="flex-shrink-0 border-b border-border/80 pb-4 px-5 pt-5 bg-card rounded-t-3xl">
                         <div className="flex items-center justify-between gap-2">
-                          <CardTitle className="text-base">
-                            {panelTitle}
-                          </CardTitle>
+                          <DispatchColumnHeading
+                            title={panelTitle}
+                            count={getTodaysJobs().length}
+                          />
                           {showUnconfirmedBadge &&
                             unconfirmedCount > 0 && (
                               <button
@@ -3153,307 +3253,9 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                         )}
                       </CardHeader>
 
-                      <CardContent className="flex-1 overflow-y-auto p-0">
-                        {/* Job Cards - Updated to match mobile design */}
-                        <div className="flex flex-col gap-2 p-2">
-                          {getTodaysJobs().map((job) => {
-                            const customerName =
-                              job.customerName || "Unknown Customer";
-                            const total = dailyTotalByJobId.get(job.id) ?? calculateDailyTotal(job);
-                            const fullAddress = job.address?.trim() || "";
-
-                            // Get status badge styling - same as mobile
-                            const getDesktopStatusBadge = () => {
-                              switch (job.status) {
-                                case "lead":
-                                  return {
-                                    label: "Lead",
-                                    bg: "bg-emerald-50",
-                                    text: "text-emerald-700",
-                                    dot: true,
-                                  };
-                                case "quote":
-                                  return {
-                                    label: "Quote",
-                                    bg: "bg-amber-50",
-                                    text: "text-amber-700",
-                                    icon: "≡",
-                                  };
-                                case "work_order":
-                                  return {
-                                    label: "Work Order",
-                                    bg: "bg-blue-50",
-                                    text: "text-blue-700",
-                                    icon: "≡",
-                                  };
-                                case "scheduled":
-                                  return {
-                                    label: "Scheduled",
-                                    bg: "bg-emerald-50",
-                                    text: "text-emerald-700",
-                                  };
-                                case "completed":
-                                  return {
-                                    label: "Completed",
-                                    bg: "bg-slate-100",
-                                    text: "text-slate-700",
-                                  };
-                                case "unsuccessful":
-                                  return {
-                                    label: "Unsuccessful",
-                                    bg: "bg-red-50",
-                                    text: "text-red-700",
-                                  };
-                                default:
-                                  return {
-                                    label: job.status || "Job",
-                                    bg: "bg-gray-100",
-                                    text: "text-gray-700",
-                                  };
-                              }
-                            };
-
-                            const statusBadge = getDesktopStatusBadge();
-                            const hasPhone =
-                              job.jobContactPhone ||
-                              job.jobContactMobile ||
-                              job.customerPhone ||
-                              job.phone;
-
-                            return (
-                              <div
-                                key={job.id}
-                                className="bg-card border border-border rounded-2xl hover:bg-muted/40 cursor-pointer transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_120px]"
-                                draggable
-                                onDragStart={(e) => {
-                                  e.dataTransfer.setData("jobId", job.id);
-                                  e.dataTransfer.effectAllowed = "move";
-                                  // Compact custom drag ghost so the cursor isn't dragging the whole job card around.
-                                  const ghost = document.createElement("div");
-                                  ghost.style.cssText =
-                                    "position:absolute;top:-1000px;left:-1000px;padding:4px 10px;background:#1d4ed8;color:white;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.2);pointer-events:none;";
-                                  const label = job.jobNumber
-                                    ? `#${job.jobNumber} ${job.customerName ?? ""}`
-                                    : job.customerName ?? "Job";
-                                  ghost.textContent = label.trim();
-                                  document.body.appendChild(ghost);
-                                  e.dataTransfer.setDragImage(ghost, 12, 12);
-                                  setTimeout(() => {
-                                    if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
-                                  }, 0);
-                                  setDraggingJob({
-                                    id: job.id,
-                                    durationHours: job.estimatedDuration || 2,
-                                    customerName: job.customerName ?? "",
-                                  });
-                                  // Prevent click from firing after drag
-                                  e.currentTarget.dataset.dragging = "true";
-                                }}
-                                onDragEnd={(e) => {
-                                  delete e.currentTarget.dataset.dragging;
-                                  setDraggingJob(null);
-                                }}
-                                onClick={(e) => {
-                                  // Don't open job card if user just dragged
-                                  if (
-                                    (e.currentTarget as HTMLElement).dataset
-                                      .dragging
-                                  )
-                                    return;
-                                  handleEditJob(job);
-                                }}
-                                role="button"
-                                tabIndex={0}
-                                onKeyDown={(e) => {
-                                  if (e.target !== e.currentTarget) return;
-                                  if (e.key === "Enter" || e.key === " ") {
-                                    e.preventDefault();
-                                    handleEditJob(job);
-                                  }
-                                }}
-                                data-testid={`desktop-job-card-${job.id}`}
-                              >
-                                <div className="relative flex items-start gap-2.5 py-4 pr-4 pl-6">
-                                  {/* Drag handle indicator — sits in the left gutter so it doesn't push content right */}
-                                  <div className="absolute left-0.5 top-1/2 -translate-y-1/2 opacity-30 hover:opacity-60 cursor-grab active:cursor-grabbing">
-                                    <GripVertical className="h-4 w-4" />
-                                  </div>
-                                  {/* Customer Avatar - Large Circle */}
-                                  <div className="relative flex-shrink-0">
-                                    <CustomerAvatar
-                                      customerName={customerName}
-                                      status={job.status}
-                                      size="lg"
-                                    />
-                                    {hasRecentActivity(job) && (
-                                      <div
-                                        className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"
-                                        data-testid={`activity-indicator-${job.id}`}
-                                      />
-                                    )}
-                                  </div>
-
-                                  {/* Job Content */}
-                                  <div className="flex-1 min-w-0">
-                                    {/* Row 1: Customer Name + Job Number + Price */}
-                                    <div className="flex items-start justify-between gap-2 mb-1">
-                                      <h3
-                                        className="text-[15px] font-semibold text-slate-900 truncate flex-1"
-                                        data-testid={`desktop-job-customer-${job.id}`}
-                                      >
-                                        {customerName}
-                                      </h3>
-                                      <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
-                                        <span className="text-sm text-slate-400">
-                                          #{job.jobNumber || "0000"}
-                                        </span>
-                                        {total > 0 && (
-                                          <span className="text-sm font-medium text-slate-900">
-                                            {formatCurrency(total)}
-                                          </span>
-                                        )}
-                                      </div>
-                                    </div>
-
-                                    {/* Row 2: Location + Status Badge */}
-                                    <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 mb-1">
-                                      <div className="flex items-start gap-1.5 text-sm text-gray-500 min-w-0 grow shrink basis-36">
-                                        <MapPin className="h-3.5 w-3.5 text-gray-400 flex-shrink-0 mt-0.5" />
-                                        <span className="whitespace-normal break-words min-w-0">
-                                          {fullAddress || "No location"}
-                                        </span>
-                                      </div>
-                                      <div className="flex items-center gap-1 flex-shrink-0">
-                                        <Badge
-                                          className={`${statusBadge.bg} ${statusBadge.text} text-xs font-medium border-0 rounded-lg`}
-                                        >
-                                          {statusBadge.dot && (
-                                            <span className="w-2 h-2 rounded-full mr-1.5 bg-current" />
-                                          )}
-                                          {statusBadge.icon && (
-                                            <span className="mr-1">
-                                              {statusBadge.icon}
-                                            </span>
-                                          )}
-                                          {statusBadge.label}
-                                        </Badge>
-                                      </div>
-                                    </div>
-
-                                    {/* Row 2b: Queue reason badge (only when in queue) */}
-                                    {job.inQueue && (
-                                      <div className="mb-1">
-                                        <Badge className="bg-amber-50 text-amber-700 border-0 text-xs rounded-lg">
-                                          {job.queueReason || "Queued"}
-                                        </Badge>
-                                      </div>
-                                    )}
-
-                                    {/* Missed booking — the date passed without completion, so
-                                        the job is back under Unscheduled; explain why it reappeared */}
-                                    {job.status === "work_order" &&
-                                      job.scheduledDate &&
-                                      !hasUpcomingBookingNZ(job) && (
-                                        <div className="mb-1">
-                                          <Badge className="bg-amber-50 text-amber-700 border-0 text-xs rounded-lg">
-                                            <CalendarX className="h-3 w-3 mr-1" />
-                                            Was booked{" "}
-                                            {format(new Date(job.scheduledDate), "MMM d")} — needs
-                                            rebooking
-                                          </Badge>
-                                        </div>
-                                      )}
-
-                                    {/* Row 2d: Lane chip (when the job sits in a custom lane) */}
-                                    {job.laneId && laneMap.get(job.laneId) && (
-                                      <div className="mb-1">
-                                        <Badge className="bg-slate-50 text-slate-700 border-0 text-xs rounded-lg">
-                                          <span
-                                            className="w-2 h-2 rounded-full mr-1.5"
-                                            style={{ backgroundColor: laneMap.get(job.laneId)!.color }}
-                                          />
-                                          {laneMap.get(job.laneId)!.name}
-                                        </Badge>
-                                      </div>
-                                    )}
-
-                                    {/* Row 2c: Customer confirmed badge */}
-                                    {(job.customerConfirmed || job.confirmationReplySentAt) && (
-                                      <div className="mb-1 flex items-center gap-1 flex-wrap">
-                                        {job.customerConfirmed && (
-                                          <Badge className="bg-emerald-50 text-emerald-700 border-0 text-xs rounded-lg">
-                                            <Check className="h-3 w-3 mr-1" />
-                                            Confirmed
-                                          </Badge>
-                                        )}
-                                        {job.confirmationReplySentAt && (
-                                          <Badge className="bg-blue-50 text-blue-700 border-0 text-xs rounded-lg">
-                                            <Reply className="h-3 w-3 mr-1" />
-                                            Reply sent
-                                          </Badge>
-                                        )}
-                                      </div>
-                                    )}
-
-                                    {/* Row 2d: ETA notification requested badge */}
-                                    {job.etaNotificationRequested && (
-                                      <div className="mb-1">
-                                        <Badge className="bg-amber-50 text-amber-700 border-0 text-xs rounded-lg">
-                                          <Bell className="h-3 w-3 mr-1" />
-                                          Notify ETA
-                                        </Badge>
-                                      </div>
-                                    )}
-
-                                    {/* Row 3: Multi-day badge or description */}
-                                    {job.scheduledEndDate && (
-                                      <div className="flex items-center gap-1 mb-1">
-                                        <Badge className="bg-amber-50 text-amber-700 border-0 text-xs rounded-lg">
-                                          {format(
-                                            new Date(job.startTime),
-                                            "MMM d",
-                                          )}{" "}
-                                          –{" "}
-                                          {format(
-                                            new Date(job.scheduledEndDate),
-                                            "MMM d",
-                                          )}
-                                        </Badge>
-                                      </div>
-                                    )}
-                                    {/* Description — always reserved so every card keeps the same height
-                                        regardless of whether a description is set. Clamps to 3 lines max. */}
-                                    <p className="text-sm text-gray-500 line-clamp-3 mb-2 min-h-[3.75rem]">
-                                      {job.description || ''}
-                                    </p>
-
-                                    {/* Crew colour indicators */}
-                                    {job.assignedTeam && job.assignedTeam.length > 0 && (
-                                      <div className="flex items-center gap-1 mt-1">
-                                        {job.assignedTeam.slice(0, 5).map((empId: string) => {
-                                          const emp = employeeMap.get(empId);
-                                          const pal = crewPaletteMap.get(empId);
-                                          if (!pal) return null;
-                                          const label = emp ? `${emp.firstName ?? ''} ${emp.lastName ?? ''}`.trim() : empId;
-                                          return (
-                                            <div
-                                              key={empId}
-                                              title={label}
-                                              className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[9px] font-bold shrink-0 ring-2 ring-white"
-                                              style={{ backgroundColor: pal.dot }}
-                                            >
-                                              {emp ? crewInitials(emp.firstName, emp.lastName) : '?'}
-                                            </div>
-                                          );
-                                        })}
-                                      </div>
-                                    )}
-                                  </div>
-
-                                </div>
-                              </div>
-                            );
-                          })}
+                      <CardContent className="flex-1 overflow-y-auto p-0 bg-transparent">
+                        <div className="flex flex-col gap-3 p-3">
+                          {getTodaysJobs().map((job) => renderBoardCard(job, "desktop"))}
 
                           {/* Empty State */}
                           {getTodaysJobs().length === 0 && (
@@ -3494,7 +3296,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
 
         {/* Mobile Layout: ServiceM8-style job cards */}
         <div
-          className="lg:hidden flex flex-col flex-1 min-h-0 overflow-hidden bg-gray-50"
+          className="lg:hidden flex flex-col flex-1 min-h-0 overflow-hidden bg-muted/40"
           onTouchStart={handleSwipeTouchStart}
           onTouchEnd={handleSwipeTouchEnd}
         >
@@ -3592,6 +3394,9 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
           </div>{/* end header group */}
 
           {/* Jobs List - scrollable area with pull-to-refresh */}
+          <div className="flex-shrink-0 px-4 pt-4 pb-1 bg-card border-b border-border">
+            <DispatchColumnHeading title={panelTitle} count={getTodaysJobs().length} />
+          </div>
           <div className="flex-1 min-h-0">
           <PullToRefresh
             onRefresh={async () => {
@@ -3603,272 +3408,12 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
               ]);
             }}
           >
-          <div className="flex flex-col gap-2 p-2 w-full">
-              {getTodaysJobs().map((job: any) => {
-                const customerName = job.customerName || "Unknown Customer";
-                const total = dailyTotalByJobId.get(job.id) ?? calculateDailyTotal(job);
-                const suburb = job.address?.split(",")[0]?.trim() || "";
-
-                // Get status badge styling
-                const getStatusBadge = () => {
-                  switch (job.status) {
-                    case "lead":
-                      return {
-                        label: "Lead",
-                        bg: "bg-emerald-50",
-                        text: "text-emerald-700",
-                        dot: "bg-emerald-500",
-                      };
-                    case "quote":
-                      return {
-                        label: "Quote",
-                        bg: "bg-amber-50",
-                        text: "text-amber-700",
-                        icon: "≡",
-                      };
-                    case "work_order":
-                      return {
-                        label: "Work Order",
-                        bg: "bg-blue-50",
-                        text: "text-blue-700",
-                        icon: "≡",
-                      };
-                    case "scheduled":
-                      return {
-                        label: "Scheduled",
-                        bg: "bg-emerald-50",
-                        text: "text-emerald-700",
-                      };
-                    case "completed":
-                      return {
-                        label: "Completed",
-                        bg: "bg-slate-100",
-                        text: "text-slate-700",
-                      };
-                    case "unsuccessful":
-                      return {
-                        label: "Unsuccessful",
-                        bg: "bg-red-50",
-                        text: "text-red-700",
-                      };
-                    default:
-                      return {
-                        label: job.status || "Job",
-                        bg: "bg-gray-100",
-                        text: "text-gray-700",
-                      };
-                  }
-                };
-
-                const statusBadge = getStatusBadge();
-                const hasPhone =
-                  job.jobContactPhone ||
-                  job.jobContactMobile ||
-                  job.customerPhone ||
-                  job.phone;
-
-                // Get job type icon based on service type
-                const getServiceTypeIcon = () => {
-                  const serviceType = (job.serviceType || "").toLowerCase();
-                  if (
-                    serviceType.includes("removal") ||
-                    serviceType.includes("tree")
-                  ) {
-                    return (
-                      <TreePine className="h-3.5 w-3.5 text-green-600 flex-shrink-0" />
-                    );
-                  }
-                  if (
-                    serviceType.includes("hedge") ||
-                    serviceType.includes("prune") ||
-                    serviceType.includes("trim")
-                  ) {
-                    return (
-                      <Scissors className="h-3.5 w-3.5 text-green-600 flex-shrink-0" />
-                    );
-                  }
-                  if (
-                    serviceType.includes("stump") ||
-                    serviceType.includes("grind")
-                  ) {
-                    return (
-                      <Axe className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
-                    );
-                  }
-                  if (
-                    serviceType.includes("plant") ||
-                    serviceType.includes("garden")
-                  ) {
-                    return (
-                      <Sprout className="h-3.5 w-3.5 text-green-600 flex-shrink-0" />
-                    );
-                  }
-                  return null;
-                };
-
-                return (
-                  <div
-                    key={job.id}
-                    className="bg-card border border-border rounded-2xl hover:bg-muted/40 cursor-pointer transition-colors w-full overflow-hidden [content-visibility:auto] [contain-intrinsic-size:auto_130px]"
-                    onClick={() => handleEditJob(job)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.target !== e.currentTarget) return;
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        handleEditJob(job);
-                      }
-                    }}
-                    data-testid={`job-card-${job.id}`}
-                  >
-                    <div className="flex items-start gap-3 p-4 min-w-0 overflow-hidden">
-                      {/* Customer Avatar - Large Circle */}
-                      <div className="relative flex-shrink-0">
-                        <CustomerAvatar
-                          customerName={customerName}
-                          status={job.status}
-                          size="lg"
-                        />
-                        {hasRecentActivity(job) && (
-                          <div
-                            className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"
-                            data-testid={`activity-indicator-${job.id}`}
-                          />
-                        )}
-                      </div>
-
-                      {/* Job Content */}
-                      <div className="flex-1 min-w-0">
-                        {/* Row 1: Customer Name + Job Number + Price */}
-                        <div className="flex items-start justify-between gap-2 mb-1">
-                          <h3 className="text-[15px] font-semibold text-slate-900 truncate flex-1">
-                            {customerName}
-                          </h3>
-                          <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
-                            <span className="text-sm text-slate-400">
-                              #{job.jobNumber || "0000"}
-                            </span>
-                            {total > 0 && (
-                              <span className="text-sm font-medium text-slate-900">
-                                {formatCurrency(total)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Row 2: Location + Service Type with Icon + Status Badge */}
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <div className="flex items-center gap-1.5 text-sm min-w-0">
-                            <MapPin className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                            <span className="font-semibold text-gray-800 line-clamp-1">
-                              {job.address || "No location"}
-                            </span>
-                            {job.serviceType && (
-                              <>
-                                <span className="text-gray-300 flex-shrink-0">|</span>
-                                {getServiceTypeIcon()}
-                                <span className="truncate text-gray-500">
-                                  {job.serviceType}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1 flex-shrink-0 flex-wrap">
-                            {job.customerConfirmed && (
-                              <Badge className="bg-emerald-50 text-emerald-700 border-0 text-xs rounded-lg">
-                                <Check className="h-3 w-3 mr-1" />
-                                Confirmed
-                              </Badge>
-                            )}
-                            {job.confirmationReplySentAt && (
-                              <Badge className="bg-blue-50 text-blue-700 border-0 text-xs rounded-lg">
-                                <Reply className="h-3 w-3 mr-1" />
-                                Reply sent
-                              </Badge>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Queue reason row — own line so it never blocks the address */}
-                        {job.inQueue && job.queueReason && (
-                          <div className="mb-1.5">
-                            <Badge className="bg-amber-50 text-amber-700 border-0 text-xs rounded-lg">
-                              {job.queueReason}
-                            </Badge>
-                          </div>
-                        )}
-
-                        {/* Missed booking — the date passed without completion, so the
-                            job is back under Unscheduled; explain why it reappeared */}
-                        {job.status === "work_order" &&
-                          job.scheduledDate &&
-                          !hasUpcomingBookingNZ(job) && (
-                            <div className="mb-1.5">
-                              <Badge className="bg-amber-50 text-amber-700 border-0 text-xs rounded-lg">
-                                <CalendarX className="h-3 w-3 mr-1" />
-                                Was booked{" "}
-                                {format(new Date(job.scheduledDate), "MMM d")} — needs
-                                rebooking
-                              </Badge>
-                            </div>
-                          )}
-
-                        {/* Row 3: Description snippet — always 1 line for consistent card height */}
-                        <p className="text-sm text-gray-500 line-clamp-1 mb-2 min-h-5">
-                          {job.description || ""}
-                        </p>
-
-                        {/* Row 4: Action indicators */}
-                        <div className="flex items-center gap-2">
-                          {job.priority === "urgent" && (
-                            <Badge className="bg-orange-500 text-white text-xs border-0">
-                              <Zap className="h-3 w-3 mr-1" />
-                              Urgent
-                            </Badge>
-                          )}
-                          {job.scheduledEndDate ? (
-                            <Badge className="bg-amber-50 text-amber-700 border-0 text-xs rounded-lg">
-                              {format(new Date(job.startTime), "MMM d")} –{" "}
-                              {format(new Date(job.scheduledEndDate), "MMM d")}
-                            </Badge>
-                          ) : job.startTime ? (
-                            <span className="flex items-center gap-1 text-xs text-gray-500">
-                              <Calendar className="h-3 w-3" />
-                              {format(new Date(job.startTime), "MMM d")}
-                            </span>
-                          ) : null}
-                        </div>
-
-                        {/* Crew colour indicators */}
-                        {job.assignedTeam && job.assignedTeam.length > 0 && (
-                          <div className="flex items-center gap-1 mt-1.5">
-                            {job.assignedTeam.slice(0, 5).map((empId: string) => {
-                              const emp = employeeMap.get(empId);
-                              const pal = crewPaletteMap.get(empId);
-                              if (!pal) return null;
-                              return (
-                                <div
-                                  key={empId}
-                                  title={emp ? `${emp.firstName ?? ''} ${emp.lastName ?? ''}`.trim() : empId}
-                                  className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[9px] font-bold shrink-0 ring-2 ring-white"
-                                  style={{ backgroundColor: pal.dot }}
-                                >
-                                  {emp ? crewInitials(emp.firstName, emp.lastName) : '?'}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+          <div className="flex flex-col gap-3 p-3 w-full">
+              {getTodaysJobs().map((job) => renderBoardCard(job, "mobile"))}
 
               {/* Empty State */}
               {getTodaysJobs().length === 0 && (
-                <div className="p-8 text-center text-gray-500 bg-white">
+                <div className="p-8 text-center text-muted-foreground bg-card rounded-3xl shadow-md">
                   <Calendar className="h-10 w-10 mx-auto mb-3 text-gray-300" />
                   <p className="text-base mb-1">
                     {councilOnly

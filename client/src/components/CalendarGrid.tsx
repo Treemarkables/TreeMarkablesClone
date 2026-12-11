@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ChevronLeft, ChevronRight, Check, AlignJustify, MessageSquare } from "lucide-react";
+import { ChevronLeft, ChevronRight, AlignJustify } from "lucide-react";
+import { getDispatchStatusPaint } from "@/lib/jobStatusColors";
 import { useState, useMemo, useRef } from "react";
 import {
   format,
@@ -58,6 +59,11 @@ import { DailyRevenueTargetControl } from "@/components/DailyRevenueTargetContro
 import { DispatchGanttJobCardContent } from "@/components/calendar/DispatchGanttJobCardContent";
 
 type ViewMode = "day" | "week" | "2weeks" | "4weeks" | "month";
+
+function dispatchBlockColor(status: string) {
+  const paint = getDispatchStatusPaint(status);
+  return { bg: paint.tint, border: paint.bar, text: paint.tintFg };
+}
 
 interface CalendarGridProps {
   selectedDate?: Date;
@@ -132,7 +138,6 @@ export function CalendarGrid({
   const {
     employees,
     jobMap,
-    getJobColor,
     getCustomerName,
     getItemsForDate,
     getDayGanttItems,
@@ -376,7 +381,7 @@ export function CalendarGrid({
           >
             <ChevronLeft className="h-5 w-5" />
           </Button>
-          <div className="text-base font-semibold min-w-[200px] text-center">
+          <div className="text-lg font-extrabold tracking-tight min-w-[200px] text-center text-foreground">
             {dateRangeDisplay}
           </div>
           <Button
@@ -512,16 +517,19 @@ export function CalendarGrid({
             {viewMode === "day" ? (
               <>
                 <div
-                  className="flex-shrink-0 border-r bg-card font-semibold p-2 text-sm sticky left-0 z-20 flex items-end"
+                  className="flex-shrink-0 border-r bg-card sticky left-0 z-20 flex flex-col justify-end px-3 pb-2"
                   style={{ width: GANTT_COL_W }}
                 >
-                  CREW
+                  <p className="text-sm font-extrabold tracking-tight text-foreground leading-tight">Crew</p>
+                  <p className="text-xs font-bold text-muted-foreground tabular-nums leading-tight">
+                    {getUniqueJobsForDate(currentDate).length} jobs
+                  </p>
                 </div>
                 <div className="flex flex-1">
                   {ganttHourLabels.map((label, i) => (
                     <div
                       key={i}
-                      className="flex-1 border-r border-gray-100 last:border-r-0 text-[10px] text-gray-400 font-medium pb-1 pl-0.5 flex items-end"
+                      className="flex-1 border-r border-border/60 last:border-r-0 text-[11px] text-muted-foreground font-bold pb-1 pl-0.5 flex items-end"
                     >
                       {label}
                     </div>
@@ -530,8 +538,8 @@ export function CalendarGrid({
               </>
             ) : (
               <>
-            <div className="w-28 flex-shrink-0 border-r bg-gray-50 font-semibold p-2 text-sm sticky left-0 z-20">
-              Staff
+            <div className="w-28 flex-shrink-0 border-r bg-card font-extrabold p-2 text-sm sticky left-0 z-20 text-foreground">
+              Crew
             </div>
             {dateRange.map((date) => {
                   const dateKey = format(date, "yyyy-MM-dd");
@@ -539,7 +547,7 @@ export function CalendarGrid({
                   return (
                     <div
                       key={date.toISOString()}
-                      className="w-36 flex-shrink-0 border-r p-2 text-xs text-center font-medium"
+                      className="w-36 flex-shrink-0 border-r p-2 text-xs text-center font-extrabold text-foreground"
                       data-testid={`date-header-${dateKey}`}
                     >
                       <div>{format(date, "EEE")}</div>
@@ -589,8 +597,8 @@ export function CalendarGrid({
                       ?
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-gray-500 truncate leading-tight">Unassigned</p>
-                      <p className="text-[10px] text-gray-400 leading-tight">
+                      <p className="text-sm font-extrabold text-foreground truncate leading-tight">Unassigned</p>
+                      <p className="text-xs font-bold text-muted-foreground leading-tight">
                         {unassignedJobsForDay.length} job{unassignedJobsForDay.length !== 1 ? "s" : ""}
                       </p>
                     </div>
@@ -612,7 +620,7 @@ export function CalendarGrid({
                       const blockW = Math.max(4, ganttMinsToPercent(eff.endMins) - startPct);
                       const { lane, totalLanes } = unassignedLanes.get(job.id) ?? { lane: 0, totalLanes: 1 };
                       const ls = ganttLaneStyle(lane, totalLanes);
-                      const c = getJobColor(job.id);
+                      const c = dispatchBlockColor(job.status);
                       const custName = getCustomerName(job);
                       const jobName = ganttJobName(job, custName);
                       const timeLabel = job.scheduledStartTime
@@ -646,9 +654,8 @@ export function CalendarGrid({
                             top: ls.top,
                             height: ls.height,
                             backgroundColor: c.bg,
-                            borderLeft: `3px solid ${c.border}`,
                             borderStyle: 'dashed',
-                            borderWidth: '1px 1px 1px 3px',
+                            borderWidth: '1px 1px 1px 6px',
                             borderColor: c.border,
                             minWidth: 40,
                           }}
@@ -659,8 +666,6 @@ export function CalendarGrid({
                             jobName={jobName}
                             priceLabel={price > 0 ? formatNZD(price) : null}
                             color={c}
-                            customerConfirmed={job.customerConfirmed}
-                            customerReplyReceived={Boolean(job.customerReplyReceivedAt)}
                             showDetails={blockW > 8}
                             footer={
                               <span className="text-[9px] leading-tight block truncate text-gray-400">
@@ -707,23 +712,23 @@ export function CalendarGrid({
                       {ganttInitials(employee)}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-gray-800 truncate leading-tight">
+                      <p className="text-sm font-extrabold text-foreground truncate leading-tight">
                         {employee.firstName} {employee.lastName}
                       </p>
-                      <p className="text-[10px] text-gray-400 leading-tight">
+                      <p className="text-xs font-bold text-muted-foreground leading-tight">
                         {empDayItems.length} job{empDayItems.length !== 1 ? "s" : ""}
                       </p>
                     </div>
                   </div>
                 ) : (
-                  <div className="w-28 flex-shrink-0 border-r p-2 flex items-center gap-2 sticky left-0 bg-white z-10">
+                  <div className="w-28 flex-shrink-0 border-r p-2 flex items-center gap-2 sticky left-0 bg-card z-10">
                     <Avatar className="h-6 w-6 flex-shrink-0">
                       <AvatarFallback className="text-xs">
                         {employee.firstName[0]}
                         {employee.lastName[0]}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="text-sm truncate">{employee.firstName}</span>
+                    <span className="text-sm font-extrabold truncate text-foreground">{employee.firstName}</span>
                   </div>
                 )}
 
@@ -828,7 +833,7 @@ export function CalendarGrid({
                       const blockW   = Math.max(4, ganttMinsToPercent(eff.endMins) - startPct);
                       const { lane, totalLanes } = empGanttLanes.get(job.id) ?? { lane: 0, totalLanes: 1 };
                       const ls = ganttLaneStyle(lane, totalLanes);
-                      const c = getJobColor(job.id);
+                      const c = dispatchBlockColor(job.status);
                       const custName = getCustomerName(job);
                       const jobName = ganttJobName(job, custName);
                       const timeLabel = eff.fromAssignment
@@ -853,7 +858,8 @@ export function CalendarGrid({
                             top: ls.top,
                             height: ls.height,
                             backgroundColor: c.bg,
-                            border: `1px solid ${c.border}33`,
+                            borderLeft: `6px solid ${c.border}`,
+                            boxShadow: "0 1px 3px rgba(0,0,0,0.12)",
                             minWidth: 32,
                           }}
                         >
@@ -863,8 +869,6 @@ export function CalendarGrid({
                             jobName={jobName}
                             priceLabel={price > 0 ? formatNZD(price) : null}
                             color={c}
-                            customerConfirmed={job.customerConfirmed}
-                            customerReplyReceived={Boolean(job.customerReplyReceivedAt)}
                             showDetails={blockW > 8}
                           />
                         </button>
@@ -916,45 +920,33 @@ export function CalendarGrid({
                             </div>
                           )}
                           {items.map((job) => {
-                            const c = getJobColor(job.id);
+                            const c = dispatchBlockColor(job.status);
                             return (
                               <div
                                 key={job.id}
-                                className="text-xs p-1.5 rounded-xl border cursor-pointer mb-1"
-                                style={{ backgroundColor: c.bg, borderColor: c.border, color: c.text }}
+                                className="text-xs p-2 rounded-2xl cursor-pointer mb-1.5 shadow-sm"
+                                style={{
+                                  backgroundColor: c.bg,
+                                  color: c.text,
+                                  borderLeft: `5px solid ${c.border}`,
+                                }}
                                 onClick={() => {
                                   setSelectedJobId(job.id);
                                   setShowJobCard(true);
                                 }}
                                 data-testid={`job-block-${job.id}`}
                               >
-                                <div className="flex items-center justify-between gap-1">
-                                  <div className="font-semibold line-clamp-2 leading-tight flex-1">
-                                    {getCustomerName(job)}
-                                  </div>
-                                  {job.customerConfirmed && (
-                                    <Check className="h-4 w-4 flex-shrink-0" strokeWidth={3} style={{ color: c.border }} />
-                                  )}
-                                  {!job.customerConfirmed && job.customerReplyReceivedAt && (
-                                    <MessageSquare className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2.5} style={{ color: c.border }} />
-                                  )}
+                                <div className="font-extrabold line-clamp-2 leading-tight">
+                                  {getCustomerName(job)}
                                 </div>
-                                <div className="opacity-70 truncate mt-0.5">
+                                <div className="font-medium opacity-80 truncate mt-0.5">
                                   {job.address?.split(",")[0]}
                                 </div>
-                                <div className="flex items-center justify-between gap-1 mt-0.5">
-                                  <span className="opacity-80 font-mono">
-                                    #{job.jobNumber}
-                                  </span>
-                                  {(() => {
-                                    const price = getJobPrice(job);
-                                    return price > 0 ? (
-                                      <span className="font-bold" style={{ color: c.border }}>
-                                        {formatNZD(price)}
-                                      </span>
-                                    ) : null;
-                                  })()}
-                                </div>
+                                {getJobPrice(job) > 0 && (
+                                  <div className="font-extrabold mt-0.5" style={{ color: c.border }}>
+                                    {formatNZD(getJobPrice(job))}
+                                  </div>
+                                )}
                               </div>
                             );
                           })}

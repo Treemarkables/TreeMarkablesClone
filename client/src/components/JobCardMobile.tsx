@@ -16,12 +16,11 @@ import { useLocation } from "wouter";
 import { useOverlayHistory } from "@/hooks/useOverlayHistory";
 import { useJobActions } from "@/hooks/useJobActions";
 import { useToast } from "@/hooks/use-toast";
-import { getJobStatusBadge } from "@/lib/jobStatusColors";
 import { invoicedJobValueExGst } from "@/lib/invoicedJobValue";
 import { invoicePrintTarget } from "@/lib/printInvoice";
 import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { jobAlreadySentToXero, jobShowsPaidBadge } from "@shared/jobPaymentDisplay";
-import { PaidStatusBadge } from "@/components/PaidStatusBadge";
+import { JobCardIdentity, JobCardStatusBand } from "@/components/JobCardIdentity";
 import { EmailJobReceivedLine, emailJobClockFromRecord } from "@/components/EmailJobReceivedLine";
 import {
   X as XIcon,
@@ -248,7 +247,6 @@ export function JobCardMobile({
 
   const jobNumber = (job?.jobNumber as number | undefined) ?? undefined;
   const status = (job?.status as string | undefined) ?? "lead";
-  const badge = getJobStatusBadge(status);
   // Header price — mirrors the desktop GlobalJobCard header (lines 4582-4613)
   // so the same number appears in both UIs. Previously read three made-up
   // field names (jobPrice / totalValue / estimatedValue) that don't exist
@@ -406,42 +404,40 @@ export function JobCardMobile({
 
   return (
     <div className="fixed inset-0 z-50 bg-background flex flex-col" data-testid="job-card-mobile">
-      {/* ── Header (compact — price sits inline with the badge to save vertical space) ── */}
-      <div className="flex items-center justify-between gap-2 px-4 py-3 flex-shrink-0" style={{ paddingTop: "max(12px, env(safe-area-inset-top))" }}>
-        <div className="flex items-center gap-2 min-w-0">
-          <h1 className="text-[22px] font-extrabold tracking-tight text-foreground truncate">
-            Job {jobNumber ?? ""}
-          </h1>
-          <span
-            className="text-[11px] font-bold px-2.5 py-0.5 rounded-full text-white flex-shrink-0"
-            style={{ background: badge.bg }}
-          >
-            {badge.label}
-          </span>
-          <span className="text-[13px] font-bold bg-primary text-brand-lime px-2.5 py-1 rounded-full truncate" data-testid="job-card-mobile-price">
-            {formatNzd(jobValue)}
-          </span>
-          {showPaidBadge && <PaidStatusBadge />}
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close"
-            className="w-7 h-7 rounded-full bg-secondary text-muted-foreground grid place-items-center hover:bg-border"
-          >
-            <XIcon className="w-4 h-4" />
-          </button>
-          <Button
-            size="sm"
-            onClick={onSave}
-            disabled={isSaving || !onSave}
-            className="bg-primary text-brand-lime font-bold px-4 h-9 rounded-full"
-            data-testid="btn-save-job"
-          >
-            {isSaving ? "Saving..." : "Save"}
-          </Button>
-        </div>
+      {/* Status colour fills the notch so the card reads at a glance on a phone. */}
+      <JobCardStatusBand status={status} bleedTop />
+      <div className="px-4 py-3 flex-shrink-0">
+        <JobCardIdentity
+          customerName={(customer?.name as string | undefined) ?? (job?.customerName as string | undefined)}
+          jobNumber={jobNumber}
+          jobTitle={job?.title as string | undefined}
+          address={job?.address as string | undefined}
+          status={status}
+          priceLabel={formatNzd(jobValue)}
+          showPaid={showPaidBadge}
+          priceTestId="job-card-mobile-price"
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Close"
+                className="w-11 h-11 rounded-full bg-secondary text-muted-foreground grid place-items-center"
+              >
+                <XIcon className="w-5 h-5" />
+              </button>
+              <Button
+                size="sm"
+                onClick={onSave}
+                disabled={isSaving || !onSave}
+                className="bg-primary text-brand-lime font-bold px-4 h-11 rounded-full"
+                data-testid="btn-save-job"
+              >
+                {isSaving ? "Saving..." : "Save"}
+              </Button>
+            </>
+          }
+        />
       </div>
       <EmailJobReceivedLine
         job={emailJobClockFromRecord(job)}
