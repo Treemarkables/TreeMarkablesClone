@@ -6,6 +6,7 @@ import { ArrowLeft, Download, Loader2, Mail, Printer, Receipt, AlertCircle } fro
 import { Link } from "wouter";
 import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { composeCustomerAddress } from "@shared/customerAddress";
+import { customerFacingInvoiceDescription } from "@/lib/invoiceJobDescription";
 import { jobShowsPaidBadge } from "@shared/jobPaymentDisplay";
 import { PaidStatusBadge } from "@/components/PaidStatusBadge";
 
@@ -63,6 +64,11 @@ export default function InvoiceViewer({}: InvoiceViewerProps) {
   const invoice = invoiceResponse.data;
   const customer = invoice.customer;
   const job = invoice.job;
+  const invoiceDescriptionText = customerFacingInvoiceDescription({
+    invoiceDescription: invoice.description,
+    jobDescription: job?.description,
+    notes: invoice.notes,
+  });
   // Per-tenant identity from the server payload (scoped to the invoice's business).
   // Blank for an unconfigured business — never another business's contact/bank.
   const company = (invoice as any).company ?? {};
@@ -296,12 +302,12 @@ export default function InvoiceViewer({}: InvoiceViewerProps) {
               </div>
             </div>
 
-            {/* Description - show job/invoice description if available */}
-            {(job?.description || invoice.notes) && (
+            {/* Description — same order as the customer page and the PDF */}
+            {invoiceDescriptionText && (
               <div className="mb-3">
                 <h3 className="text-base font-semibold text-gray-900 mb-2">Description</h3>
                 <div className="bg-gray-50 rounded-lg p-2">
-                  <p className="text-sm text-gray-700 whitespace-pre-wrap">{job?.description || invoice.notes || ''}</p>
+                  <p className="text-sm text-gray-700 whitespace-pre-wrap">{invoiceDescriptionText}</p>
                 </div>
               </div>
             )}
@@ -331,8 +337,7 @@ export default function InvoiceViewer({}: InvoiceViewerProps) {
                         const total = item.total || item.amount || 0;
                         const totalNum = typeof total === 'string' ? parseFloat(total) : total;
                         
-                        // Description fallback to job description or "Tree Service"
-                        const description = item.description || job?.description || invoice.notes || 'Tree Service';
+                        const description = item.description || invoiceDescriptionText || 'Tree Service';
                         
                         return (
                           <tr key={index}>
