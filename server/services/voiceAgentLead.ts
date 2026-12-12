@@ -12,6 +12,7 @@
 // transcript → new-lead notification.
 // ============================================================================
 import OpenAI from "openai";
+import { aiFailure, createChatCompletion } from "../openaiModels";
 import { storage } from "../storage";
 import { runWithBusiness } from "../tenancy/tenantStore";
 import * as notificationHelper from "./notificationHelper";
@@ -54,8 +55,7 @@ function formatTranscript(turns: TranscriptTurn[]): string {
 // early): extract the same fields from the raw transcript.
 async function extractLeadFromTranscript(transcript: string, callerPhone: string): Promise<CapturedLead> {
   const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  const extraction = await openai.chat.completions.create({
-    model: "gpt-5",
+  const extraction = await createChatCompletion(openai, {
     messages: [
       {
         role: "system",
@@ -76,7 +76,7 @@ Return ONLY valid JSON. If a field isn't mentioned, use null.`,
       },
       { role: "user", content: transcript },
     ],
-    response_format: { type: "json_object" },
+    json: true,
   });
   return JSON.parse(extraction.choices[0].message.content || "{}");
 }
@@ -104,7 +104,10 @@ async function processInContext(result: VoiceAgentCallResult): Promise<void> {
       lead = { ...(await extractLeadFromTranscript(transcript, callerPhone)), ...lead };
       console.log(`🎙️ Voice agent pipeline: fields extracted from transcript fallback`);
     } catch (extractErr) {
-      console.error("🎙️ Voice agent pipeline: transcript extraction failed (continuing):", extractErr);
+      console.error(
+        "🎙️ Voice agent pipeline: transcript extraction failed (continuing):",
+        aiFailure(extractErr, "Could not extract a lead from the call").message,
+      );
     }
   }
 

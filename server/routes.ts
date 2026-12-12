@@ -167,6 +167,13 @@ import {
 } from "./stripe";
 import * as billing from "./billing";
 import * as usageMeter from "./services/usageMeter";
+import {
+  completeLeadScreenshot,
+  extractLeadFromScreenshot,
+  leadScreenshotModel,
+  mapLeadScreenshotFailure,
+} from "./leadScreenshotExtract";
+import { aiFailure, createChatCompletion } from "./openaiModels";
 import * as supplierIngest from "./services/supplierInvoiceIngest";
 import { computeJobRiskFlags } from "./services/scheduleRiskFlags";
 import { createTenant } from "./onboarding";
@@ -685,7 +692,7 @@ const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY
 });
 
-// Shared supplier-invoice extraction: runs GPT-5 over an invoice image/PDF and
+// Shared supplier-invoice extraction: runs the default vision model over an invoice image/PDF and
 // (best-effort) stores the document in GCS. Used by both the manual upload route
 // (/api/jobs/:jobId/supplier-invoices/extract) and the forward-to-inbox webhook
 // (bills-<jobId>@…). A storage outage must never lose the AI read, so storage
@@ -718,9 +725,7 @@ Return ONLY JSON with these keys:
 
 Rules: use numbers (not strings) for amounts, null when a value is genuinely absent, amounts in NZD. unitCost is the per-unit ex-GST price when determinable, otherwise the line total. totalCost is the line total. Do NOT invent values you cannot see.`;
 
-  // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-  const visionResponse = await openai.chat.completions.create({
-    model: 'gpt-5',
+  const visionResponse = await createChatCompletion(openai, {
     messages: [
       {
         role: 'user',
@@ -732,8 +737,8 @@ Rules: use numbers (not strings) for amounts, null when a value is genuinely abs
         ],
       },
     ],
-    response_format: { type: 'json_object' },
-    max_completion_tokens: 3000,
+    json: true,
+    maxCompletionTokens: 6000,
   });
 
   const raw = visionResponse.choices[0]?.message?.content || '{}';
@@ -4318,9 +4323,7 @@ Sitemap: https://www.treemarkables.co.nz/sitemap.xml`);
         if (!ok) return res.status(429).json({ success: false, message: 'Monthly AI limit reached — upgrade your plan or wait for the next billing cycle.' });
       }
 
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-      const extractionResponse = await openai.chat.completions.create({
-        model: "gpt-5",
+      const extractionResponse = await createChatCompletion(openai, {
         messages: [
           {
             role: "system",
@@ -4358,8 +4361,8 @@ Use empty string if a field cannot be determined.`
             content: message
           }
         ],
-        response_format: { type: "json_object" },
-        max_completion_tokens: 1024,
+        json: true,
+        maxCompletionTokens: 1024,
       });
 
       const extracted = JSON.parse(extractionResponse.choices[0].message.content || '{}');
@@ -4384,99 +4387,38 @@ Use empty string if a field cannot be determined.`
       });
     } catch (error) {
       console.error('Error extracting from message:', error);
-      res.status(500).json({
+      const failure = aiFailure(error, 'Could not extract details from the message');
+      res.status(failure.status).json({
         success: false,
-        message: 'Failed to extract details from message'
+        message: failure.message
       });
     }
   });
 
-  // POST /api/leads/extract-from-screenshot - Extract lead details from SMS screenshot using AI vision
+  // POST /api/leads/extract-from-screenshot - Extract lead details from a messaging screenshot.
+  // The global JSON parser already allows 50mb (server/index.ts), which covers a
+  // base64 iPhone screenshot. The client compresses before upload; this handler
+  // still rejects an oversized or unreadable image with a specific message.
   app.post('/api/leads/extract-from-screenshot', async (req: Request, res: Response) => {
     try {
-      const { image } = req.body;
-      
-      if (!image) {
-        return res.status(400).json({
-          success: false,
-          message: 'Screenshot image is required'
-        });
-      }
-
       const businessId = req.session.businessId;
       if (businessId) {
         const ok = await usageMeter.guard('ai', businessId, 'lead_extract_screenshot');
         if (!ok) return res.status(429).json({ success: false, message: 'Monthly AI limit reached — upgrade your plan or wait for the next billing cycle.' });
       }
 
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-      const visionResponse = await openai.chat.completions.create({
-        model: "gpt-5",
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: `Analyze this screenshot of an SMS/text message conversation from an iPhone or Android phone. This is for a field-service business in New Zealand.
-
-Extract the following information:
-1. Phone number - Look at the TOP of the screen where the contact info is shown (usually shows the phone number like "+64 21 231 8338")
-2. Customer name - Look for names in the messages, especially after "Thank you," or in greetings. If no explicit name is given anywhere, try to derive one from the email address local part (the bit before @): split it on dots, underscores, hyphens or digits, drop digits, and Title Case the remaining words. e.g. "debmasters18@gmail.com" → "Deb Masters", "john.smith@…" → "John Smith", "jane_doe2@…" → "Jane Doe". Only do this fallback when no real name is found, and never invent a name from a generic local part like "info", "admin", "contact", "hello", "sales", "office", "enquiries".
-3. Email address - Look for any email addresses mentioned anywhere in the messages (e.g. someone@example.com, someone@gmail.com)
-4. Address - Look for street addresses, often marked with a 📍 pin emoji or containing road/street names
-5. Job description - Any details about the work or service requested.
-
-Return your response as JSON in this exact format:
-{
-  "name": "customer name or empty string",
-  "phone": "phone number from top of screen or empty string",
-  "email": "email address found in messages or empty string",
-  "address": "full street address or empty string", 
-  "description": "any job details mentioned or empty string"
-}
-
-Important: The phone number is typically shown at the very TOP of the iPhone Messages screen as the contact identifier. Look carefully through ALL messages in the conversation for email addresses - they are often shared by the customer as contact information.`
-              },
-              {
-                type: "image_url",
-                image_url: {
-                  url: `data:image/jpeg;base64,${image}`
-                }
-              }
-            ],
-          },
-        ],
-        response_format: { type: "json_object" },
-        max_completion_tokens: 1024,
+      const data = await extractLeadFromScreenshot({
+        image: req.body?.image,
+        apiKey: process.env.OPENAI_API_KEY,
+        model: leadScreenshotModel(),
+        complete: (request) => completeLeadScreenshot(openai, request),
       });
-
-      const rawContent = visionResponse.choices[0].message.content || '{}';
-      console.log('📸 AI Vision raw response:', rawContent);
-      const extracted = JSON.parse(rawContent);
-      console.log('📸 AI Vision extracted data:', JSON.stringify(extracted));
-
-      const responseData = {
-        name: extracted.name || '',
-        phone: extracted.phone || '',
-        email: extracted.email || '',
-        address: extracted.address || '',
-        description: extracted.description || ''
-      };
-      console.log('📸 Sending response:', JSON.stringify(responseData));
-
       if (businessId) await usageMeter.recordUsage('ai', businessId, { feature: 'lead_extract_screenshot' });
-
-      res.json({
-        success: true,
-        data: responseData
-      });
+      res.json({ success: true, data });
     } catch (error) {
-      console.error('Error extracting from screenshot:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Failed to extract details from screenshot'
-      });
+      const mapped = mapLeadScreenshotFailure(error);
+      console.error('Error extracting from screenshot:', mapped.message);
+      res.status(mapped.status).json({ success: false, message: mapped.message });
     }
   });
 
@@ -8271,9 +8213,7 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
       const completions = await storage.getJobChecklistCompletions(jobId);
       const alreadyDone = new Set(completions.map((c: any) => c.itemId));
 
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-5',
+      const completion = await createChatCompletion(openai, {
         messages: [
           {
             role: 'system',
@@ -8284,7 +8224,7 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
             content: `Checklist items:\n${tasks.map(t => `- ${t.itemId}: ${t.label}`).join('\n')}\n\nSpoken update: "${transcript}"`,
           },
         ],
-        response_format: { type: 'json_object' },
+        json: true,
       });
 
       let done: string[] = [];
@@ -8320,7 +8260,8 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
       });
     } catch (error) {
       console.error('Error in checklist voice check:', error);
-      res.status(500).json({ success: false, message: 'Error processing voice check-off' });
+      const failure = aiFailure(error, 'Could not check off the spoken tasks');
+      res.status(failure.status).json({ success: false, message: failure.message });
     }
   });
 
@@ -8730,13 +8671,11 @@ Important: The phone number is typically shown at the very TOP of the iPhone Mes
         }
         const jobBusinessId = baJob.businessId ?? req.session.businessId;
 
-        // Ask GPT-5 vision which photo is "before" and which is "after".
+        // Ask the vision model which photo is "before" and which is "after".
         let beforeIndex = 0;
         let afterIndex = 1;
         try {
-          // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-          const visionResponse = await openai.chat.completions.create({
-            model: 'gpt-5',
+          const visionResponse = await createChatCompletion(openai, {
             messages: [
               {
                 role: 'user',
@@ -8752,8 +8691,8 @@ Reply ONLY as JSON: {"before": 0|1, "after": 0|1} where the value is the image i
                 ],
               },
             ],
-            response_format: { type: 'json_object' },
-            max_completion_tokens: 200,
+            json: true,
+            maxCompletionTokens: 200,
           });
 
           const raw = visionResponse.choices[0]?.message?.content || '{}';
@@ -8770,7 +8709,8 @@ Reply ONLY as JSON: {"before": 0|1, "after": 0|1} where the value is the image i
             console.warn('🤖 Vision returned unexpected JSON, using upload order as fallback:', raw);
           }
         } catch (visionError) {
-          console.error('🤖 Vision call failed, using upload order as fallback:', visionError);
+          const failure = aiFailure(visionError, 'Could not tell the before photo from the after photo');
+          console.error('🤖 Vision call failed, using upload order as fallback:', failure.message);
         }
 
         const photos = [photo1, photo2];
@@ -9747,7 +9687,7 @@ Reply ONLY as JSON: {"before": 0|1, "after": 0|1} where the value is the image i
   }
 
   // AI quote-from-video: transcribe the on-site walkthrough with Whisper, clean
-  // it into a customer-ready job description with GPT-5, and persist both on
+  // it into a customer-ready job description, and persist both on
   // the video row. Returns the generated description so the client can preview
   // before applying it to jobs.description. Synchronous on purpose — quote
   // videos are short, the arborist is actively waiting, and there's no queue
@@ -9849,7 +9789,7 @@ Reply ONLY as JSON: {"before": 0|1, "after": 0|1} where the value is the image i
       }
 
       // Step 4: clean the transcript into a quote-ready job description.
-      // GPT-5 doesn't accept temperature; rely on the model's defaults.
+      // GPT-6 rejects temperature; the shared chat helper omits it.
       const __qSettings = await storage.getBusinessSettings();
       const __idQuote = getBusinessIdentity(__qSettings);
       const __qVocab = (__qSettings?.tradeVocabulary || '').trim();
@@ -9878,8 +9818,7 @@ ${rawTranscript.trim()}
 
 Return only the cleaned job description.`;
 
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-5',
+      const completion = await createChatCompletion(openai, {
         messages: [
           {
             role: 'system',
@@ -9922,7 +9861,8 @@ Return only the cleaned job description.`;
         },
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Transcription failed';
+      const failure = aiFailure(error, 'Could not transcribe the video');
+      const message = failure.message;
       console.error(`❌ Transcribe video ${videoId} failed:`, error);
       try {
         await storage.updateVideo(videoId, {
@@ -10231,8 +10171,7 @@ Confirmation method: ${job.customerConfirmationMethod || 'manual'}
 
 Draft the reply now.`;
 
-      const aiResponse = await openai.chat.completions.create({
-        model: 'gpt-5',
+      const aiResponse = await createChatCompletion(openai, {
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
@@ -10247,10 +10186,8 @@ Draft the reply now.`;
       return res.json({ success: true, data: { subject, body } });
     } catch (error) {
       console.error('Error drafting confirmation reply:', error);
-      const cause = error instanceof Error ? error.message : String(error);
-      return res
-        .status(500)
-        .json({ success: false, message: `Failed to draft reply: ${cause}` });
+      const failure = aiFailure(error, 'Could not draft the confirmation reply');
+      return res.status(failure.status).json({ success: false, message: failure.message });
     }
   });
 
@@ -10333,8 +10270,7 @@ ${customerMessage}
 
 Draft the reply now.`;
 
-      const aiResponse = await openai.chat.completions.create({
-        model: 'gpt-5',
+      const aiResponse = await createChatCompletion(openai, {
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
@@ -10349,10 +10285,8 @@ Draft the reply now.`;
       return res.json({ success: true, data: { subject, body } });
     } catch (error) {
       console.error('Error drafting reply to diary entry:', error);
-      const cause = error instanceof Error ? error.message : String(error);
-      return res
-        .status(500)
-        .json({ success: false, message: `Failed to draft reply: ${cause}` });
+      const failure = aiFailure(error, 'Could not draft a reply');
+      return res.status(failure.status).json({ success: false, message: failure.message });
     }
   });
 
@@ -10377,9 +10311,7 @@ Draft the reply now.`;
 
       const __idPolish = getBusinessIdentity(await storage.getBusinessSettings());
 
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-      const aiResponse = await openai.chat.completions.create({
-        model: 'gpt-5',
+      const aiResponse = await createChatCompletion(openai, {
         messages: [
           {
             role: 'system',
@@ -10409,8 +10341,8 @@ Return only the rewritten description, nothing else.`,
       return res.json({ success: true, data: { polished } });
     } catch (error) {
       console.error('Error polishing description:', error);
-      const cause = error instanceof Error ? error.message : String(error);
-      return res.status(500).json({ success: false, message: `Failed to tidy up description: ${cause}` });
+      const failure = aiFailure(error, 'Could not tidy up the description');
+      return res.status(failure.status).json({ success: false, message: failure.message });
     }
   });
 
@@ -10513,7 +10445,7 @@ Return only the rewritten description, nothing else.`,
   // ──────────────────────────────────────────────────────────────────────────
   // Supplier invoices — bills FROM suppliers/subcontractors attached to a job.
   // Flow: snap a photo or attach a PDF → /extract uploads it to GCS and runs
-  // GPT-5 over it to pre-fill the fields → tradie confirms → POST persists the
+  // the vision model over it to pre-fill the fields → tradie confirms → POST persists the
   // record. Costs surface in the gross-margin breakdown; rebillable lines get
   // pushed onto the job's lineItems (which flow to the customer invoice).
   // ──────────────────────────────────────────────────────────────────────────
@@ -10751,7 +10683,7 @@ Return only the rewritten description, nothing else.`,
     }
   });
 
-  // Upload a supplier invoice (image or PDF), store it in GCS, and run GPT-5
+  // Upload a supplier invoice (image or PDF), store it in GCS, and run the vision model
   // over it to extract the fields. Returns the extracted data + stored document
   // reference — nothing is persisted to supplier_invoices until the user
   // confirms via POST below.
@@ -10785,7 +10717,8 @@ Return only the rewritten description, nothing else.`,
       });
     } catch (error) {
       console.error('Error extracting supplier invoice:', error);
-      res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Error extracting supplier invoice' });
+      const failure = aiFailure(error, 'Could not read the supplier invoice');
+      res.status(failure.status).json({ success: false, message: failure.message });
     }
   });
 
@@ -18480,9 +18413,7 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
       const identity = getBusinessIdentity(settings);
       const customer = job.customerId ? await storage.getCustomer(job.customerId) : null;
 
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-5',
+      const completion = await createChatCompletion(openai, {
         messages: [
           {
             role: 'system',
@@ -18504,7 +18435,8 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
       res.json({ success: true, data: { recap } });
     } catch (error) {
       console.error('Error generating progress recap:', error);
-      res.status(500).json({ success: false, message: 'Error generating progress recap' });
+      const failure = aiFailure(error, 'Could not write the progress update');
+      res.status(failure.status).json({ success: false, message: failure.message });
     }
   });
 
@@ -24615,7 +24547,7 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`,
       
       console.log('📝 Mobile Transcription:', transcriptText);
 
-      // Step 2: Extract quote details using GPT-5
+      // Step 2: Extract quote details
       let __mobileQuoteKnowledge = '';
       try {
         // Scoped lookup — this is a multer route (ALS tenant context lost), so the
@@ -24640,8 +24572,7 @@ Extract the following information from this conversation transcription and retur
 ${__mobileQuoteKnowledge}
 Transcription: ${transcriptText}`;
 
-      const extractionResponse = await openai.chat.completions.create({
-        model: "gpt-5",
+      const extractionResponse = await createChatCompletion(openai, {
         messages: [
           {
             role: "system",
@@ -24652,7 +24583,7 @@ Transcription: ${transcriptText}`;
             content: extractionPrompt
           }
         ],
-        response_format: { type: "json_object" },
+        json: true,
       });
 
       const quoteData = JSON.parse(extractionResponse.choices[0].message.content || '{}');
@@ -24670,9 +24601,10 @@ Transcription: ${transcriptText}`;
 
     } catch (error) {
       console.error('Error processing mobile speech to quote:', error);
-      res.status(500).json({ 
+      const failure = aiFailure(error, 'Could not turn the recording into a quote');
+      res.status(failure.status).json({ 
         success: false, 
-        message: error instanceof Error ? error.message : 'Failed to process audio' 
+        message: failure.message 
       });
     } finally {
       // Always clean up audio file
@@ -27017,10 +26949,9 @@ Provide a brief, actionable summary (3-4 sentences) covering:
 Keep the tone professional but conversational. Use NZD for currency.`;
 
       // Call OpenAI
-      const completion = await openai.chat.completions.create({
-        model: "gpt-5",
+      const completion = await createChatCompletion(openai, {
         messages: [{ role: "user", content: prompt }],
-        max_completion_tokens: 500
+        maxCompletionTokens: 500
       });
       
       const aiInsight = completion.choices[0]?.message?.content || 'Unable to generate insights.';
@@ -27046,7 +26977,8 @@ Keep the tone professional but conversational. Use NZD for currency.`;
       });
     } catch (error) {
       console.error('Error generating dispatch AI insights:', error);
-      res.status(500).json({ success: false, message: 'Error generating dispatch insights' });
+      const failure = aiFailure(error, 'Could not summarise the dispatch board');
+      res.status(failure.status).json({ success: false, message: failure.message });
     }
   });
 
@@ -32364,8 +32296,7 @@ Formatted task list:`;
         });
       }
 
-      // Step 2: Extract quote details using GPT-5 (full quote mode only)
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+      // Step 2: Extract quote details (full quote mode only)
       let __webQuoteKnowledge = '';
       try {
         // Scoped lookup — this is a multer route (ALS tenant context lost), so the
@@ -32390,8 +32321,7 @@ Extract the following information from this conversation transcription and retur
 ${__webQuoteKnowledge}
 Transcription: ${transcriptText}`;
 
-      const extractionResponse = await openai.chat.completions.create({
-        model: "gpt-5",
+      const extractionResponse = await createChatCompletion(openai, {
         messages: [
           {
             role: "system",
@@ -32402,7 +32332,7 @@ Transcription: ${transcriptText}`;
             content: extractionPrompt
           }
         ],
-        response_format: { type: "json_object" },
+        json: true,
       });
 
       const quoteData = JSON.parse(extractionResponse.choices[0].message.content || '{}');
@@ -32420,9 +32350,10 @@ Transcription: ${transcriptText}`;
 
     } catch (error) {
       console.error('Error processing speech to quote:', error);
-      res.status(500).json({ 
+      const failure = aiFailure(error, 'Could not turn the recording into a quote');
+      res.status(failure.status).json({ 
         success: false, 
-        message: error instanceof Error ? error.message : 'Failed to process audio' 
+        message: failure.message 
       });
     } finally {
       // Always clean up audio file (security: prevent sensitive recordings from accumulating)
@@ -34934,8 +34865,7 @@ Transcription: ${transcriptText}`;
           // Use AI to extract job details from the message
           let extracted: { firstName?: string; lastName?: string; phone?: string; email?: string; address?: string; description?: string } = {};
           try {
-            const aiResponse = await openai.chat.completions.create({
-              model: 'gpt-5',
+            const aiResponse = await createChatCompletion(openai, {
               messages: [
                 {
                   role: 'system',
@@ -34946,11 +34876,12 @@ Transcription: ${transcriptText}`;
                   content: `Extract lead details from this Facebook message. Return JSON with keys: firstName, lastName, phone, email, address, description (nature of the work), isJobInquiry (boolean).\n\nMessage:\n${messageText}\n\nSender name from profile: "${senderName}"`
                 }
               ],
-              response_format: { type: 'json_object' }
+              json: true,
             });
             extracted = JSON.parse(aiResponse.choices[0].message.content || '{}');
           } catch (err) {
-            console.warn('AI extraction failed for Messenger message:', err);
+            const failure = aiFailure(err, 'Could not read the Messenger message');
+            console.warn('AI extraction failed for Messenger message:', failure.message);
           }
 
           // Only create a lead if it looks like a genuine job inquiry
@@ -35014,8 +34945,7 @@ Transcription: ${transcriptText}`;
         if (!ok) return res.status(429).json({ success: false, message: 'Monthly AI limit reached — upgrade your plan or wait for the next billing cycle.' });
       }
 
-      const aiResponse = await openai.chat.completions.create({
-        model: 'gpt-5',
+      const aiResponse = await createChatCompletion(openai, {
         messages: [
           {
             role: 'system',
@@ -35036,7 +34966,7 @@ Message conversation:
 ${messageText}`
           }
         ],
-        response_format: { type: 'json_object' }
+        json: true,
       });
 
       const extracted = JSON.parse(aiResponse.choices[0].message.content || '{}');
@@ -35044,7 +34974,8 @@ ${messageText}`
       return res.json({ success: true, data: extracted });
     } catch (error) {
       console.error('Error extracting Facebook message details:', error);
-      return res.status(500).json({ success: false, message: 'Failed to extract details from message' });
+      const failure = aiFailure(error, 'Could not extract details from the Facebook message');
+      return res.status(failure.status).json({ success: false, message: failure.message });
     }
   });
 
@@ -35100,7 +35031,8 @@ If you cannot find a value, use null. Do not guess.`
       return res.json({ success: true, data: extracted });
     } catch (error) {
       console.error('Error extracting screenshot details:', error);
-      return res.status(500).json({ success: false, message: 'Failed to extract details from screenshot' });
+      const failure = aiFailure(error, 'Could not extract details from the screenshot');
+      return res.status(failure.status).json({ success: false, message: failure.message });
     }
   });
 

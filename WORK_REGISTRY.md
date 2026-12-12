@@ -18,6 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
+- Screenshot lead extract — branch `cursor/screenshot-extract-fix-4359` — 2026-12-11 — Retired gpt-5/o3 calls move to gpt-6.2-sol (OPENAI_MODEL_DEFAULT), including screenshot and paste-text extraction. No schema. Do not merge — main autodeploys. [PR #677]
 - Desktop job diary redesign — branch `cursor/job-diary-redesign-80ae` — 2026-12-11 — Diary at the top of the desktop job card's right column (video chip + Widen), status stepper, filters, and restyled activity rows. Invoice-created rows are money, not inbound email. No schema. Do not merge — main autodeploys. [PR #676]
 - Invoice discount — branch `cursor/invoice-discount-6cb1` — 2026-12-11 — Whole-invoice discount (fixed or percent) and optional per-line Disc % on the invoice builder, PDF, email, and customer invoice. Nullable invoices.discount_amount/type/value via boot migration. A discounted proposal fills those fields instead of a negative line. Do not merge — main autodeploys. [PR #673]
 - Council work-order turnaround — branch `cursor/council-turnaround-a1a0` — 2026-12-10 — Record when a Gisborne District Council email work order was received, and a tenant-scoped report of received / completed / invoiced durations with CSV export. Adds nullable jobs.received_at (boot migration + manual SQL). Do not merge — main autodeploys. [PR #671]
