@@ -697,6 +697,11 @@ interface JobDiarySectionProps {
   onSchedule?: () => void;
   onCreateQuote?: () => void;
   onCreateInvoice?: () => void;
+  /**
+   * Chat layout: the feed scrolls inside this section and a note field stays
+   * pinned to the bottom. Same note mutation as the Add Note dialog.
+   */
+  chatComposer?: boolean;
 }
 
 /**
@@ -715,7 +720,7 @@ function TabScrollContainer({
   if (embedded) {
     return <div>{children}</div>;
   }
-  return <ScrollArea className="flex-1">{children}</ScrollArea>;
+  return <ScrollArea className="flex-1 min-h-0">{children}</ScrollArea>;
 }
 
 const TAP_SLOP_PX = 12;
@@ -997,6 +1002,7 @@ export function JobDiarySection({
   onSchedule,
   onCreateQuote,
   onCreateInvoice,
+  chatComposer,
 }: JobDiarySectionProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -2273,15 +2279,24 @@ export function JobDiarySection({
       : [],
   };
 
+  const noteDraft = noteForm.watch("content");
+  const submitNote = noteForm.handleSubmit((data) => createNoteMutation.mutate(data));
+
   const diary = (
       <div
         ref={rootRef}
-        className={embedded ? `bg-[#F7F6F2] ${className ?? ""}` : `h-full flex flex-col bg-[#F7F6F2] ${className ?? ""}`}
+        className={
+          embedded
+            ? `bg-[#F7F6F2] dark:bg-background ${className ?? ""}`
+            : chatComposer
+              ? `h-full min-h-0 overflow-hidden flex flex-col bg-[#F7F6F2] dark:bg-background ${className ?? ""}`
+              : `h-full flex flex-col bg-[#F7F6F2] dark:bg-background ${className ?? ""}`
+        }
       >
         {/* Header */}
         <div className="flex-shrink-0 px-3 pt-3 pb-1">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[16px] font-semibold tracking-tight text-[#09090B]">
+            <h3 className="text-[16px] font-semibold tracking-tight text-foreground">
               Job Diary
             </h3>
             <div className="flex items-center gap-1.5">
@@ -3876,6 +3891,39 @@ export function JobDiarySection({
             </div>
           )}
         </TabScrollContainer>
+        )}
+
+        {chatComposer && (
+          <form
+            className="flex shrink-0 items-center gap-2 border-t border-border/70 bg-background px-3 py-2"
+            data-testid="diary-chat-composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              void submitNote(e);
+            }}
+          >
+            <Input
+              value={noteDraft}
+              onChange={(e) =>
+                noteForm.setValue("content", e.target.value, { shouldDirty: true })
+              }
+              placeholder="Write a note"
+              aria-label="Write a note"
+              className="h-11 flex-1 rounded-full border-0 bg-muted/70 shadow-none focus-visible:ring-1"
+              data-testid="diary-chat-input"
+            />
+            <Button
+              type="submit"
+              size="icon"
+              variant="ghost"
+              disabled={createNoteMutation.isPending || !noteDraft.trim()}
+              aria-label="Send note"
+              data-testid="diary-chat-send"
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          </form>
         )}
 
         {/* Quick Actions row removed — SMS, Email, Call already live up top
