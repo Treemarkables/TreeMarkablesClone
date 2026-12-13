@@ -1,16 +1,12 @@
 /**
- * Mobile-first job card modal — Phase A scaffold.
+ * Phone job card — design C, split view.
  *
- * Owns the redesigned chrome (header + tab strip + fixed bottom action bar)
- * and slots in the existing tab panels (JobChecklistPanel / JobQuotingPanel /
- * JobDiarySection) untouched. Details + Billing tabs show a "coming next"
- * placeholder for now — they'll be ported tab-by-tab in Phase B/C.
- *
- * Phase A keeps GlobalJobCard.tsx untouched. This file is reachable via the
- * preview route /job-card-preview/:jobId for visual + interaction QA before
- * we wire it into the real flow.
+ * The summary collapses to a slim sticky header. The diary fills the screen
+ * under it and scrolls in the card body (one scrollport, so Android can pan).
+ * Note / Photo / Voice stay pinned, and every other section opens from a
+ * single Job info sheet.
  */
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useOverlayHistory } from "@/hooks/useOverlayHistory";
@@ -21,36 +17,8 @@ import { invoicedJobValueExGst } from "@/lib/invoicedJobValue";
 import { invoicePrintTarget } from "@/lib/printInvoice";
 import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { jobAlreadySentToXero, jobShowsPaidBadge } from "@shared/jobPaymentDisplay";
-import { PaidStatusBadge } from "@/components/PaidStatusBadge";
-import { EmailJobReceivedLine, emailJobClockFromRecord } from "@/components/EmailJobReceivedLine";
-import {
-  X as XIcon,
-  Camera,
-  Phone,
-  MessageSquare,
-  Mail,
-  MoreHorizontal,
-  CheckCircle,
-  Copy,
-  Trash2,
-  Mic,
-  Calendar,
-  FileText,
-  CreditCard,
-  FilePen,
-  TrendingUp,
-  ListOrdered,
-  Send,
-  Loader2,
-  Navigation,
-  ScrollText,
-  Link2,
-  FileImage,
-  Printer,
-  RotateCcw,
-} from "lucide-react";
+import { ListOrdered, X as XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { JobRiskAssessmentBar, riskStatusFromUnknown } from "@/components/JobRiskStatusChip";
 import {
   Sheet,
   SheetTrigger,
@@ -74,14 +42,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { JobChecklistPanel } from "@/components/JobChecklistPanel";
 import { useRoleChecklistFeature } from "@/hooks/useRoleChecklistFeature";
-import { JobQuotingPanel } from "@/components/JobQuotingPanel";
-import { BackCostingPanel } from "@/components/BackCostingPanel";
 import { JobDiarySection } from "@/components/JobDiarySection";
-import { JobVideos } from "@/components/JobVideos";
-import { JobDetailsPanel } from "@/components/JobDetailsPanel";
-import { JobBillingPanel } from "@/components/JobBillingPanel";
 import { PhotoCaptureModal } from "@/components/PhotoCaptureModal";
 import { SMSComposerModal } from "@/components/SMSComposerModal";
 import { OnMyWayDialog } from "@/components/OnMyWayDialog";
@@ -89,6 +51,15 @@ import { ProgressRecapDialog } from "@/components/ProgressRecapDialog";
 import { ShareTimelineDialog } from "@/components/ShareTimelineDialog";
 import { openPhotoReport } from "@/lib/openPhotoReport";
 import { EmailComposerModal } from "@/components/EmailComposerModal";
+import {
+  DiaryComposerBar,
+  JobSectionNav,
+  JobSectionPane,
+  JobSplitSummary,
+  sectionFromCardTab,
+  type JobCardSection,
+} from "@/components/jobCardSplitView";
+import type { DiaryComposerActions } from "@/components/JobDiarySection";
 
 export type JobCardMobileTab =
   | "details"
@@ -101,7 +72,7 @@ export type JobCardMobileTab =
 export interface JobCardMobileProps {
   /** Job ID — required for all data fetching + panel routing. */
   jobId: string;
-  /** Initial tab when the modal opens. Defaults to "details". */
+  /** Deep-link tab. Defaults to the diary, which fills the screen. */
   initialTab?: JobCardMobileTab;
   /** Called when the user taps the close (✕) button. */
   onClose: () => void;
@@ -155,16 +126,6 @@ export interface JobCardMobileProps {
   };
 }
 
-const TABS: { id: JobCardMobileTab; label: string }[] = [
-  { id: "details", label: "Details" },
-  { id: "billing", label: "Billing" },
-  // Back Costing — see comment in JobCardDesktop.tsx for the rationale.
-  { id: "backcosting", label: "Back Costing" },
-  { id: "checklist", label: "Checklist" },
-  { id: "quoting", label: "Quoting" },
-  { id: "diary", label: "Diary" },
-];
-
 // Mirrors DispatchBoard's QUEUE_REASONS so the two surfaces stay aligned.
 // If you add/rename a reason, update both lists (a future refactor could
 // hoist this into shared/ — for now duplication is the smaller change).
@@ -187,7 +148,7 @@ function formatNzd(amount?: number | string | null): string {
 
 export function JobCardMobile({
   jobId,
-  initialTab = "details",
+  initialTab = "diary",
   onClose,
   onSave,
   isSaving,
@@ -202,26 +163,31 @@ export function JobCardMobile({
   onDuplicated,
   actions,
 }: JobCardMobileProps) {
-  const [activeTab, setActiveTab] = useState<JobCardMobileTab>(initialTab);
+  const [section, setSection] = useState<JobCardSection | null>(() => sectionFromCardTab(initialTab));
+  const [infoOpen, setInfoOpen] = useState(() => sectionFromCardTab(initialTab) != null);
+  const composerRef = useRef<DiaryComposerActions | null>(null);
 
   // initialTab is only read by useState on the first mount. A later
   // notification updates the prop (and DispatchBoard fires
   // job-card-switch-tab) but this card stays mounted, so without this the
-  // phone stays on Details and the email never appears. A manual tab press
-  // does not change the prop.
+  // phone stays on the summary and the requested section never appears.
   useEffect(() => {
-    setActiveTab(initialTab);
+    const next = sectionFromCardTab(initialTab);
+    setSection(next);
+    if (initialTab === "diary") setInfoOpen(false);
+    else if (next) setInfoOpen(true);
   }, [initialTab]);
 
   // When a notification arrives for the job that's already open, DispatchBoard
-  // fires `job-card-switch-tab` so the card jumps to the right tab (e.g. diary)
-  // without remounting. GlobalJobCard handles this for desktop; the mobile card
-  // owns its own tab state, so it has to listen too — otherwise tapping a
-  // diary notification while the card is open does nothing.
+  // fires `job-card-switch-tab`. Diary stays on screen; any other tab opens
+  // that section in the Job info sheet.
   useEffect(() => {
     const handler = (event: Event) => {
-      const requested = (event as CustomEvent<JobCardMobileTab>).detail;
-      if (requested) setActiveTab(requested);
+      const requested = (event as CustomEvent<string>).detail;
+      if (!requested) return;
+      const next = sectionFromCardTab(requested);
+      setSection(next);
+      setInfoOpen(requested !== "diary" && next != null);
     };
     window.addEventListener("job-card-switch-tab", handler);
     return () => window.removeEventListener("job-card-switch-tab", handler);
@@ -404,307 +370,169 @@ export function JobCardMobile({
     });
   };
 
+  const headerName =
+    (typeof customer?.name === "string" && customer.name.trim()) ||
+    `Job ${jobNumber ?? ""}`;
+  const headerMeta = `${badge.label} · ${showPaidBadge ? "PAID" : formatNzd(jobValue)}`;
+
   return (
-    <div className="fixed inset-0 z-50 bg-background flex flex-col" data-testid="job-card-mobile">
-      {/* ── Header (compact — price sits inline with the badge to save vertical space) ── */}
-      <div className="flex items-center justify-between gap-2 px-4 py-3 flex-shrink-0" style={{ paddingTop: "max(12px, env(safe-area-inset-top))" }}>
-        <div className="flex items-center gap-2 min-w-0">
-          <h1 className="text-[22px] font-extrabold tracking-tight text-foreground truncate">
-            Job {jobNumber ?? ""}
-          </h1>
-          <span
-            className="text-[11px] font-bold px-2.5 py-0.5 rounded-full text-white flex-shrink-0"
-            style={{ background: badge.bg }}
-          >
-            {badge.label}
-          </span>
-          <span className="text-[13px] font-bold bg-primary text-brand-lime px-2.5 py-1 rounded-full truncate" data-testid="job-card-mobile-price">
-            {formatNzd(jobValue)}
-          </span>
-          {showPaidBadge && <PaidStatusBadge />}
+    <div className="fixed inset-0 z-50 flex flex-col bg-background" data-testid="job-card-mobile">
+      <div
+        className="flex items-center justify-between gap-3 bg-background px-4 py-3"
+        style={{ paddingTop: "max(12px, env(safe-area-inset-top))" }}
+      >
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">{headerName}</h1>
+          <p className="truncate text-base text-muted-foreground">
+            <span data-testid="job-card-mobile-price">{headerMeta}</span>
+          </p>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close"
-            className="w-7 h-7 rounded-full bg-secondary text-muted-foreground grid place-items-center hover:bg-border"
-          >
-            <XIcon className="w-4 h-4" />
-          </button>
+        <div className="flex shrink-0 items-center gap-1">
           <Button
-            size="sm"
+            variant="ghost"
             onClick={onSave}
             disabled={isSaving || !onSave}
-            className="bg-primary text-brand-lime font-bold px-4 h-9 rounded-full"
+            className="text-base"
             data-testid="btn-save-job"
           >
             {isSaving ? "Saving..." : "Save"}
           </Button>
+          <Button type="button" variant="ghost" size="icon" onClick={handleClose} aria-label="Close">
+            <XIcon className="h-4 w-4" />
+          </Button>
         </div>
       </div>
-      <EmailJobReceivedLine
-        job={emailJobClockFromRecord(job)}
-        className="px-4 pb-2 text-sm text-muted-foreground"
-      />
 
-      {job && (
-        <div className="px-4 pb-2" data-testid="job-card-mobile-risk">
-          <JobRiskAssessmentBar
-            jobId={jobId}
-            status={riskStatusFromUnknown(job.riskAssessmentStatus)}
-            assessmentId={typeof job.riskAssessmentId === "string" ? job.riskAssessmentId : null}
-            onOpenChecklist={roleChecklistEnabled ? () => setActiveTab("checklist") : undefined}
-          />
-        </div>
-      )}
-
-      {/* ── Tab strip ── */}
-      <div className="flex items-center border-b border-border px-3 gap-1.5 flex-shrink-0 overflow-x-auto overflow-y-hidden" data-testid="job-card-mobile-tabs">
-        {TABS.filter((t) => {
-          // Back Costing is only meaningful once work has happened — hide
-          // it on lead/quote so the tab strip stays focused on the job's
-          // current stage.
-          if (t.id === "backcosting" && (status === "lead" || status === "quote")) {
-            return false;
-          }
-          // Role checklist tab is Treemarkables-only.
-          if (t.id === "checklist" && !roleChecklistEnabled) {
-            return false;
-          }
-          return true;
-        }).map((t) => {
-          const on = t.id === activeTab;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`my-2 px-3.5 py-1.5 rounded-full text-[14px] font-semibold whitespace-nowrap flex-shrink-0 ${
-                on
-                  ? "bg-brand-lime text-brand-lime-foreground border border-brand-lime-border"
-                  : "text-muted-foreground"
-              }`}
-              data-testid={`job-card-mobile-tab-${t.id}`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ── Body (scrollable, action bar overlays bottom) ──
-          min-h-0 lets this flex child shrink below the diary feed so the
-          overflow scroller is real. Without it, some Android WebViews keep
-          min-height:auto and the feed is clipped with nowhere to pan. */}
       <div className="flex-1 min-h-0 overflow-y-auto bg-muted" data-testid="job-card-mobile-body">
-        <div className="pb-[110px]">
-          {activeTab === "details" && <JobDetailsPanel jobId={jobId} />}
-          {activeTab === "billing" && (
-            <JobBillingPanel jobId={jobId} onOpenInvoice={actions?.invoice} />
-          )}
-          {activeTab === "backcosting" && (
-            <div className="bg-white">
-              <BackCostingPanel jobId={jobId} />
-            </div>
-          )}
-          {activeTab === "checklist" && roleChecklistEnabled && (
-            <div className="bg-white">
-              <JobChecklistPanel jobId={jobId} />
-            </div>
-          )}
-          {activeTab === "quoting" && (
-            <div className="bg-white">
-              <JobQuotingPanel jobId={jobId} />
-            </div>
-          )}
-          {activeTab === "diary" && (
-            <div className="bg-white">
-              {/* Job Videos sits above the diary feed — same vertical order
-                  as the legacy GlobalJobCard layout. Collapsed by default;
-                  expand to upload a walkthrough and (post-upload) opt into
-                  the AI quote-description flow. */}
-              <div className="p-3">
-                <JobVideos jobId={jobId} />
-              </div>
-              <JobDiarySection
-                jobId={jobId}
-                customerId={customerId}
-                customerEmail={customer?.email as string | undefined}
-                customerPhone={customer?.phone as string | undefined}
-                embedded
-                onQuoteClick={onQuoteClick}
-                onInvoiceClick={onInvoiceClick}
-                onProposalClick={onProposalClick}
-              />
-            </div>
-          )}
-        </div>
+        <JobDiarySection
+          jobId={jobId}
+          customerId={customerId}
+          customerEmail={customer?.email as string | undefined}
+          customerPhone={customer?.phone as string | undefined}
+          embedded
+          pinComposer
+          composerActionsRef={composerRef}
+          className="min-h-full"
+          onQuoteClick={onQuoteClick}
+          onInvoiceClick={onInvoiceClick}
+          onProposalClick={onProposalClick}
+        />
       </div>
 
-      {/* ── Fixed bottom action bar ── */}
       <div
-        className="absolute left-0 right-0 bottom-0 bg-white border-t border-border flex justify-around items-start gap-1 px-3 z-10"
-        style={{
-          paddingTop: 10,
-          paddingBottom: "max(22px, env(safe-area-inset-bottom))",
-        }}
+        className="flex items-center justify-between gap-2 bg-background px-2"
+        style={{ paddingBottom: "max(8px, env(safe-area-inset-bottom))" }}
       >
-        <ActionBtn label="Photo" color="bg-primary" onClick={handlePhoto} icon={Camera} />
-        <ActionBtn label="Call" color="bg-primary" onClick={handleCall} icon={Phone} />
-        <ActionBtn label="SMS" color="bg-primary" onClick={handleSms} icon={MessageSquare} />
-        <ActionBtn label="Email" color="bg-primary" onClick={handleEmail} icon={Mail} />
-
-        {/* More — opens an iOS-style Actions sheet from the bottom. */}
-        <Sheet>
+        <DiaryComposerBar
+          onNote={() => composerRef.current?.note()}
+          onCamera={() => composerRef.current?.camera()}
+          onMic={() => composerRef.current?.mic()}
+        />
+        <Sheet open={infoOpen} onOpenChange={setInfoOpen}>
           <SheetTrigger asChild>
-            <button
-              type="button"
-              className="flex flex-col items-center gap-1 py-1 px-2 min-w-[52px]"
-              data-testid="job-card-mobile-action-more"
-              onClick={() => onMore?.()}
-            >
-              <div className="w-12 h-12 rounded-full bg-primary grid place-items-center text-white shadow-md">
-                <MoreHorizontal className="w-5 h-5" />
-              </div>
-              <div className="text-[12px] font-semibold text-foreground">More</div>
-            </button>
+            <Button type="button" variant="ghost" className="text-lg" data-testid="job-card-job-info">
+              Job info
+            </Button>
           </SheetTrigger>
-          <SheetContent
-            side="bottom"
-            className="rounded-t-3xl border-t border-border p-0 max-h-[90vh] flex flex-col"
-          >
-            <SheetHeader className="px-6 pt-3 pb-4 border-b border-border/60 flex-shrink-0">
-              <div className="mx-auto w-10 h-1 rounded-full bg-border mb-3" />
-              <SheetTitle className="text-center text-lg font-extrabold tracking-tight text-foreground">
-                Actions
-              </SheetTitle>
+          <SheetContent side="bottom" className="flex h-[88dvh] max-h-[88dvh] flex-col gap-0 overflow-hidden p-0">
+            <SheetHeader className="px-5 pb-2 pt-4">
+              <SheetTitle className="text-left text-lg font-semibold">Job {jobNumber ?? ""}</SheetTitle>
             </SheetHeader>
-
-            <div className="overflow-y-auto px-5 py-5">
-              <div className="grid grid-cols-4 gap-x-3 gap-y-4">
-                <ActionTile label="Speech to Quote" icon={Mic} colour="purple" onClick={actions?.speechToQuote ?? actionStub("Speech to Quote")} />
-                <ActionTile label="Schedule" icon={Calendar} colour="blue" onClick={actions?.schedule ?? actionStub("Schedule")} />
-                <ActionTile label="Quote" icon={FileText} colour="amber" onClick={actions?.quote ?? actionStub("Quote")} />
-                <ActionTile label="Invoice" icon={CreditCard} colour="green" onClick={actions?.invoice ?? actionStub("Invoice")} />
-                {actions?.completeAndInvoice && (
-                  <ActionTile
-                    label="Complete & Invoice"
-                    icon={CheckCircle}
-                    colour="green"
-                    onClick={actions.completeAndInvoice}
-                    testId="action-tile-complete-and-invoice"
-                  />
-                )}
-                <ActionTile label="Proposal" icon={FilePen} colour="red" onClick={actions?.proposal ?? actionStub("Proposal")} />
-                <ActionTile label="Profit Tracker" icon={TrendingUp} colour="cyan" onClick={actions?.profitTracker ?? actionStub("Profit Tracker")} />
-                <ActionTile label="On My Way" icon={Navigation} colour="orange" onClick={() => setShowOnMyWay(true)} />
-                <ActionTile label="Progress Recap" icon={ScrollText} colour="purple" onClick={() => setShowProgressRecap(true)} />
-                <ActionTile label="Share Timeline" icon={Link2} colour="blue" onClick={() => setShowShareTimeline(true)} />
-                <ActionTile label="Photo Report" icon={FileImage} colour="slate" onClick={() => openPhotoReport(jobId)} />
-                {printableInvoice && (
-                  <ActionTile
-                    label={printingId === printableInvoice.id ? "Preparing..." : "Print invoice"}
-                    icon={printingId === printableInvoice.id ? Loader2 : Printer}
-                    colour="slate"
-                    iconSpin={printingId === printableInvoice.id}
-                    onClick={() => {
-                      if (!printableInvoice) return;
-                      void printInvoiceById(printableInvoice.id, printableInvoice.invoiceNumber);
-                    }}
-                    testId="action-tile-print-invoice"
-                  />
-                )}
-                <ActionTile
-                  label={jobInQueue ? "In Queue" : "Queue Job"}
-                  icon={ListOrdered}
-                  colour="indigo"
-                  onClick={actions?.queueJob ?? onQueueTile}
+            {section == null ? (
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-10">
+                <JobSplitSummary
+                  job={job}
+                  customer={customer}
+                  priceText={formatNzd(jobValue)}
+                  paid={showPaidBadge}
+                  onSchedule={actions?.schedule}
+                  priceTestId="job-card-mobile-summary-price"
                 />
-                {/* Live state comes from this card's own fresh job query.
-                    Paid, sent, and any other already-sent status all read as
-                    "Sent to Xero" so a paid invoice is not offered for a
-                    second send. Stays tappable when already sent so the
-                    handler's "use Reset Xero Sync" toast can explain it. */}
-                <ActionTile
-                  label={
-                    actions?.sendToXeroPending
-                      ? "Sending..."
-                      : xeroAlreadySent
-                        ? "Sent to Xero"
-                        : "Send to Xero"
-                  }
-                  icon={
-                    actions?.sendToXeroPending
-                      ? Loader2
-                      : xeroAlreadySent
-                        ? CheckCircle
-                        : Send
-                  }
-                  iconSpin={actions?.sendToXeroPending}
-                  colour={xeroAlreadySent ? "green" : "slate"}
-                  disabled={!actions?.sendToXero || actions?.sendToXeroPending}
-                  onClick={actions?.sendToXero ?? actionStub("Send to Xero")}
-                  testId="action-tile-send-to-xero"
+                <JobSectionNav
+                  roleChecklistEnabled={roleChecklistEnabled}
+                  onOpen={(next) => setSection(next)}
                 />
-                {/* The AlertDialog opens ON TOP of this Sheet deliberately —
-                    closing the Sheet first races Radix's pointer-events
-                    cleanup and freezes <body> (see the legacy sheet's note). */}
-                {actions?.resetXeroSync && xeroAlreadySent && (
-                  <ActionTile
-                    label="Reset Xero Sync"
-                    icon={RotateCcw}
-                    colour="amber"
-                    disabled={actions?.resetXeroSyncPending}
-                    onClick={actions.resetXeroSync}
-                    testId="action-tile-reset-xero-sync"
-                  />
-                )}
-              </div>
-
-              {/* Secondary admin actions — kept around because they're already wired
-                  and live data deletion shouldn't be buried any further. */}
-              <div className="mt-6 pt-5 border-t border-border/60 space-y-2">
-                <button
-                  type="button"
-                  onClick={onMarkComplete}
-                  disabled={markComplete.isPending || job?.status === "completed"}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left bg-muted hover:bg-secondary disabled:opacity-50"
-                >
-                  <span className="w-9 h-9 rounded-[10px] bg-gradient-to-b from-emerald-400 to-emerald-600 grid place-items-center flex-shrink-0 shadow-sm">
-                    <CheckCircle className="w-[18px] h-[18px] text-white" strokeWidth={2.25} />
-                  </span>
-                  <span className="text-[15px] font-semibold text-foreground">
+                <div className="mt-8 flex flex-col">
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={handleCall} data-testid="job-card-mobile-action-call">Call</Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={handleSms} data-testid="job-card-mobile-action-sms">SMS</Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={handleEmail} data-testid="job-card-mobile-action-email">Email</Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={handlePhoto} data-testid="job-card-mobile-action-photo">Photo</Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={() => setShowOnMyWay(true)} data-testid="action-tile-on-my-way">On my way</Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={actions?.speechToQuote ?? actionStub("Speech to Quote")} data-testid="action-tile-speech-to-quote">Speech to quote</Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={actions?.schedule ?? actionStub("Schedule")} data-testid="action-tile-schedule">Schedule</Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={actions?.quote ?? actionStub("Quote")} data-testid="action-tile-quote">Quote</Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={actions?.invoice ?? actionStub("Invoice")} data-testid="action-tile-invoice">Invoice</Button>
+                  {actions?.completeAndInvoice && (
+                    <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={actions.completeAndInvoice} data-testid="action-tile-complete-and-invoice">Complete and invoice</Button>
+                  )}
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={actions?.proposal ?? actionStub("Proposal")} data-testid="action-tile-proposal">Proposal</Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={actions?.profitTracker ?? actionStub("Profit Tracker")} data-testid="action-tile-profit-tracker">Profit tracker</Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={() => setShowProgressRecap(true)} data-testid="action-tile-progress-recap">Progress recap</Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={() => setShowShareTimeline(true)} data-testid="action-tile-share-timeline">Share timeline</Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={() => openPhotoReport(jobId)} data-testid="action-tile-photo-report">Photo report</Button>
+                  {printableInvoice && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-auto justify-start px-0 py-3 text-lg"
+                      disabled={printingId === printableInvoice.id}
+                      onClick={() => { void printInvoiceById(printableInvoice.id, printableInvoice.invoiceNumber); }}
+                      data-testid="action-tile-print-invoice"
+                    >
+                      {printingId === printableInvoice.id ? "Preparing..." : "Print invoice"}
+                    </Button>
+                  )}
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={actions?.queueJob ?? onQueueTile} disabled={queueJob.isPending} data-testid="action-tile-queue-job">
+                    {jobInQueue ? "Remove from queue" : "Queue job"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-auto justify-start px-0 py-3 text-lg"
+                    disabled={!actions?.sendToXero || actions?.sendToXeroPending}
+                    onClick={actions?.sendToXero ?? actionStub("Send to Xero")}
+                    data-testid="action-tile-send-to-xero"
+                  >
+                    {actions?.sendToXeroPending ? "Sending..." : xeroAlreadySent ? "Sent to Xero" : "Send to Xero"}
+                  </Button>
+                  {actions?.resetXeroSync && xeroAlreadySent && (
+                    <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" disabled={actions.resetXeroSyncPending} onClick={actions.resetXeroSync} data-testid="action-tile-reset-xero-sync">
+                      Reset Xero sync
+                    </Button>
+                  )}
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={onMarkComplete} disabled={markComplete.isPending || job?.status === "completed"}>
                     {job?.status === "completed" ? "Already complete" : "Mark job as complete"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onDuplicate}
-                  disabled={duplicateJob.isPending}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left bg-muted hover:bg-secondary disabled:opacity-50"
-                  data-testid="btn-duplicate-job"
-                >
-                  <span className="w-9 h-9 rounded-[10px] bg-gradient-to-b from-blue-400 to-blue-600 grid place-items-center flex-shrink-0 shadow-sm">
-                    <Copy className="w-[18px] h-[18px] text-white" strokeWidth={2.25} />
-                  </span>
-                  <span className="text-[15px] font-semibold text-foreground">
+                  </Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={onDuplicate} disabled={duplicateJob.isPending} data-testid="btn-duplicate-job">
                     {duplicateJob.isPending ? "Duplicating..." : "Duplicate job"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onDelete}
-                  disabled={deleteJob.isPending}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left bg-red-50 hover:bg-red-100 disabled:opacity-50"
-                >
-                  <span className="w-9 h-9 rounded-[10px] bg-gradient-to-b from-red-400 to-red-600 grid place-items-center flex-shrink-0 shadow-sm">
-                    <Trash2 className="w-[18px] h-[18px] text-white" strokeWidth={2.25} />
-                  </span>
-                  <span className="text-[15px] font-semibold text-red-700">Delete job</span>
-                </button>
+                  </Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg text-destructive" onClick={onDelete} disabled={deleteJob.isPending}>
+                    Delete job
+                  </Button>
+                  <Button type="button" variant="ghost" className="h-auto justify-start px-0 py-3 text-lg" onClick={onOpenFull}>
+                    Open dispatch
+                  </Button>
+                </div>
               </div>
-            </div>
+            ) : (
+              <JobSectionPane
+                section={section}
+                onBack={() => setSection(null)}
+                jobId={jobId}
+                roleChecklistEnabled={roleChecklistEnabled}
+                job={job}
+                onOpenChecklist={() => setSection("checklists")}
+                onQuote={actions?.quote}
+                onInvoice={actions?.invoice}
+                onProposal={actions?.proposal}
+                onCompleteAndInvoice={actions?.completeAndInvoice}
+                onPhoto={handlePhoto}
+                onPhotoReport={() => openPhotoReport(jobId)}
+                showBackCosting={status !== "lead" && status !== "quote"}
+                onOpenInvoice={actions?.invoice}
+                riskTestId="job-card-mobile-risk"
+              />
+            )}
           </SheetContent>
         </Sheet>
       </div>
@@ -829,90 +657,3 @@ export function JobCardMobile({
     </div>
   );
 }
-
-// Coloured action tile shown in the Actions sheet. iOS app-icon style:
-// gradient squircle, white lucide glyph, glossy top highlight, soft
-// colour-matched shadow. Label below.
-type TileColour = "purple" | "blue" | "amber" | "green" | "red" | "orange" | "cyan" | "indigo" | "slate";
-const TILE_COLOURS: Record<TileColour, { grad: string; shadow: string }> = {
-  purple: { grad: "from-purple-400 to-purple-600",   shadow: "shadow-purple-500/30" },
-  blue:   { grad: "from-blue-400 to-blue-600",       shadow: "shadow-blue-500/30" },
-  amber:  { grad: "from-amber-400 to-orange-500",    shadow: "shadow-amber-500/30" },
-  green:  { grad: "from-emerald-400 to-emerald-600", shadow: "shadow-emerald-500/30" },
-  red:    { grad: "from-red-400 to-red-600",         shadow: "shadow-red-500/30" },
-  orange: { grad: "from-orange-400 to-orange-600",   shadow: "shadow-orange-500/30" },
-  cyan:   { grad: "from-cyan-400 to-cyan-600",       shadow: "shadow-cyan-500/30" },
-  indigo: { grad: "from-indigo-400 to-indigo-600",   shadow: "shadow-indigo-500/30" },
-  slate:  { grad: "from-slate-400 to-slate-600",     shadow: "shadow-slate-500/30" },
-};
-
-function ActionTile({
-  label,
-  icon: Icon,
-  colour,
-  onClick,
-  disabled,
-  iconSpin,
-  testId,
-}: {
-  label: string;
-  icon: React.ElementType;
-  colour: TileColour;
-  onClick: () => void;
-  disabled?: boolean;
-  iconSpin?: boolean;
-  /** Override for tiles whose label changes with state (e.g. "Sending...")
-   *  so the testid stays stable. */
-  testId?: string;
-}) {
-  const c = TILE_COLOURS[colour];
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="flex flex-col items-center gap-1.5 group disabled:opacity-50"
-      data-testid={testId ?? `action-tile-${label.toLowerCase().replace(/\s+/g, "-")}`}
-    >
-      <div
-        className={`relative w-16 h-16 rounded-[1.25rem] bg-gradient-to-b ${c.grad} grid place-items-center overflow-hidden shadow-lg ${c.shadow} group-active:scale-95 transition-transform`}
-      >
-        {/* glossy top highlight — light falls from above, like a native app icon */}
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-white/30 via-white/5 to-transparent" />
-        <Icon className={`relative w-7 h-7 text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)] ${iconSpin ? "animate-spin" : ""}`} strokeWidth={2} />
-      </div>
-      <div className="text-[11.5px] font-semibold text-foreground leading-tight text-center max-w-[72px]">
-        {label}
-      </div>
-    </button>
-  );
-}
-
-function ActionBtn({
-  label,
-  color,
-  onClick,
-  icon: Icon,
-}: {
-  label: string;
-  color: string;
-  onClick: () => void;
-  icon: React.ElementType;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex flex-col items-center gap-1 py-1 px-2 min-w-[52px]"
-      data-testid={`job-card-mobile-action-${label.toLowerCase()}`}
-    >
-      <div
-        className={`w-12 h-12 rounded-full ${color} grid place-items-center text-white shadow-md`}
-      >
-        <Icon className="w-5 h-5" />
-      </div>
-      <div className="text-[12px] font-semibold text-foreground">{label}</div>
-    </button>
-  );
-}
-
