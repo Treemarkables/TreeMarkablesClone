@@ -112,6 +112,7 @@ import WelcomeVideoModal from "@/components/WelcomeVideoModal";
 import { BeforeAfterCaptureModal } from "@/components/BeforeAfterCaptureModal";
 import { PendingMessagesCard } from "@/components/PendingMessagesCard";
 import PhotoAnnotator, { type AnnotationShape } from "@/components/PhotoAnnotator";
+import { DiaryComposerBar } from "@/components/jobCardSplitView";
 import {
   savePhotoAnnotation,
   fetchPhotoAnnotationsBatch,
@@ -697,7 +698,20 @@ interface JobDiarySectionProps {
   onSchedule?: () => void;
   onCreateQuote?: () => void;
   onCreateInvoice?: () => void;
+  /**
+   * Pin Note / Photo / Voice to the bottom of a height-bounded diary.
+   * Embedded (phone) diaries leave the bar to the parent, via composerActionsRef,
+   * so the card body stays the only scrollport.
+   */
+  pinComposer?: boolean;
+  composerActionsRef?: { current: DiaryComposerActions | null };
 }
+
+export type DiaryComposerActions = {
+  note: () => void;
+  camera: () => void;
+  mic: () => void;
+};
 
 /**
  * Wraps the diary tab content. Default surfaces (desktop cards that give the
@@ -715,7 +729,7 @@ function TabScrollContainer({
   if (embedded) {
     return <div>{children}</div>;
   }
-  return <ScrollArea className="flex-1">{children}</ScrollArea>;
+  return <ScrollArea className="min-h-0 flex-1">{children}</ScrollArea>;
 }
 
 const TAP_SLOP_PX = 12;
@@ -997,6 +1011,8 @@ export function JobDiarySection({
   onSchedule,
   onCreateQuote,
   onCreateInvoice,
+  pinComposer = false,
+  composerActionsRef,
 }: JobDiarySectionProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -1042,6 +1058,17 @@ export function JobDiarySection({
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [openRolls, setOpenRolls] = useState<Record<string, boolean>>({});
   const [photoCaptureOpen, setPhotoCaptureOpen] = useState(false);
+  useEffect(() => {
+    if (!composerActionsRef) return;
+    composerActionsRef.current = {
+      note: () => setActiveComposer("note"),
+      camera: () => setPhotoCaptureOpen(true),
+      mic: () => setActiveComposer("note"),
+    };
+    return () => {
+      composerActionsRef.current = null;
+    };
+  });
   // Root element of this diary instance — used to scope the deep-link entry
   // lookup so multiple mounted diaries (mobile + desktop) don't cross-match.
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -2276,12 +2303,12 @@ export function JobDiarySection({
   const diary = (
       <div
         ref={rootRef}
-        className={embedded ? `bg-[#F7F6F2] ${className ?? ""}` : `h-full flex flex-col bg-[#F7F6F2] ${className ?? ""}`}
+        className={embedded ? `bg-[#F7F6F2] dark:bg-background ${className ?? ""}` : `h-full flex flex-col bg-[#F7F6F2] dark:bg-background ${className ?? ""}`}
       >
         {/* Header */}
         <div className="flex-shrink-0 px-3 pt-3 pb-1">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[16px] font-semibold tracking-tight text-[#09090B]">
+            <h3 className="text-2xl font-semibold tracking-tight text-[#09090B] dark:text-foreground">
               Job Diary
             </h3>
             <div className="flex items-center gap-1.5">
@@ -2345,6 +2372,7 @@ export function JobDiarySection({
             onNote={() => setActiveComposer("note")}
             onCamera={() => setPhotoCaptureOpen(true)}
             onMic={() => setActiveComposer("note")}
+            hideActions={pinComposer}
           />
         </div>
 
@@ -3878,8 +3906,17 @@ export function JobDiarySection({
         </TabScrollContainer>
         )}
 
-        {/* Quick Actions row removed — SMS, Email, Call already live up top
-            on the job card; Before/After moved into the diary tab row above. */}
+        {/* Composer stays put while the feed scrolls. Phone renders this bar
+            outside the card body so Android keeps a single scrollport. */}
+        {pinComposer && !embedded && (
+          <div className="flex-shrink-0 bg-background/80 px-3 py-2">
+            <DiaryComposerBar
+              onNote={() => setActiveComposer("note")}
+              onCamera={() => setPhotoCaptureOpen(true)}
+              onMic={() => setActiveComposer("note")}
+            />
+          </div>
+        )}
 
         <BeforeAfterCaptureModal
           isOpen={isBeforeAfterModalOpen}

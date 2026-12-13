@@ -158,13 +158,13 @@ export function WhereAtStrip({
           </p>
         ) : null}
       </div>
-      <ol className="mt-3 flex gap-0">
+      <ol className="mt-3 flex gap-0 overflow-x-auto">
         {where.steps.map((step, index) => {
           const next = where.steps[index + 1];
           const lineInk =
             step.state === "done" && next && (next.state === "done" || next.state === "current");
           return (
-            <li key={step.id} className="min-w-0 flex-1" data-testid={`diary-step-${step.id}`}>
+            <li key={step.id} className="min-w-[4.25rem] flex-1" data-testid={`diary-step-${step.id}`}>
               <div className="flex items-center">
                 <StepDot state={step.state} />
                 {next ? (
@@ -223,6 +223,7 @@ export function DiaryFilterBar({
   onNote,
   onCamera,
   onMic,
+  hideActions = false,
 }: {
   filter: DiaryFilter;
   counts: Record<DiaryFilter, number>;
@@ -230,6 +231,8 @@ export function DiaryFilterBar({
   onNote: () => void;
   onCamera: () => void;
   onMic: () => void;
+  /** Split job card pins Note / Photo / Voice under the feed instead. */
+  hideActions?: boolean;
 }) {
   return (
     <div className="mt-2 flex items-end gap-1 px-1">
@@ -242,7 +245,9 @@ export function DiaryFilterBar({
               type="button"
               onClick={() => onFilter(tab.id)}
               className={`shrink-0 border-b-2 px-2 py-1.5 text-[13px] ${
-                on ? "border-[#09090B] font-semibold text-[#09090B]" : "border-transparent text-[#71717A]"
+                on
+                  ? "border-[#09090B] font-semibold text-[#09090B] dark:border-foreground dark:text-foreground"
+                  : "border-transparent text-[#71717A] dark:text-muted-foreground"
               }`}
               data-testid={`diary-filter-${tab.id}`}
             >
@@ -252,6 +257,7 @@ export function DiaryFilterBar({
           );
         })}
       </div>
+      {!hideActions && (
       <div className="flex shrink-0 items-center gap-1 pb-1">
         <Button
           type="button"
@@ -285,6 +291,7 @@ export function DiaryFilterBar({
           <Mic className="h-3.5 w-3.5" />
         </Button>
       </div>
+      )}
     </div>
   );
 }

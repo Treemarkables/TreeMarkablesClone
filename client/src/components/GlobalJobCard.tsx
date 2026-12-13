@@ -10819,6 +10819,7 @@ The Treemarkables Team`;
       ) : showDesktopCard ? (
         <JobCardDesktop
           jobId={editingJob!.id}
+          initialTab={initialSidebarTab}
           onClose={() => handleDialogClose(false)}
           onDuplicated={(newJobId) => setCreatedJobId(newJobId)}
           actions={sharedActions}
