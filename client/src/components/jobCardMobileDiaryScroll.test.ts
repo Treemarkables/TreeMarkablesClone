@@ -5,9 +5,11 @@
  * `h-full overflow-y-auto overscroll-y-none` port. The port grew with the
  * feed, so the pan died there and older entries stayed off screen.
  *
- * Embedded mode now returns the feed as plain flow so JobCardMobile's body
- * is the only scrollport. Desktop still uses the inner port, inside a pane
- * that has a real height.
+ * Embedded mode returns the feed as plain flow so a parent that already
+ * scrolls is the only scrollport. The diary-first card instead gives the
+ * diary a bounded pane: the feed scrolls inside it and the composer sits
+ * underneath, outside that scroller. Desktop side-column diaries still use
+ * the inner port inside a pane that has a real height.
  *
  * Run: node --experimental-strip-types --test client/src/components/jobCardMobileDiaryScroll.test.ts
  */
@@ -26,6 +28,10 @@ const jobCardMobileSrc = readFileSync(
   new URL("./JobCardMobile.tsx", import.meta.url),
   "utf8",
 );
+const jobCardPanelsSrc = readFileSync(
+  new URL("./JobCardPanels.tsx", import.meta.url),
+  "utf8",
+);
 
 describe("mobile job diary scroll owner", () => {
   it("embedded diary returns before the pull-to-refresh scrollport", () => {
@@ -37,11 +43,14 @@ describe("mobile job diary scroll owner", () => {
     assert.ok(pullWrap > embeddedReturn, "desktop diary must keep PullToRefresh");
   });
 
-  it("mobile card body is a shrinkable vertical scrollport", () => {
-    assert.match(
-      jobCardMobileSrc,
-      /data-testid="job-card-mobile-body"[^>]*className="flex-1 min-h-0 overflow-y-auto bg-muted"|className="flex-1 min-h-0 overflow-y-auto bg-muted"[^>]*data-testid="job-card-mobile-body"/,
-    );
+  it("mobile diary fills the card with the composer outside the feed", () => {
+    assert.match(jobCardMobileSrc, /JobCardPanels/);
+    assert.match(jobCardPanelsSrc, /pinComposer/);
+    assert.match(jobCardPanelsSrc, /data-testid="job-card-diary-pane"/);
+    assert.doesNotMatch(jobCardMobileSrc, /pb-\[110px\]/);
+    assert.match(diarySectionSrc, /data-testid="diary-composer"/);
+    assert.match(diarySectionSrc, /data-testid="diary-feed-scroll"/);
+    assert.match(diarySectionSrc, /if \(embedded\) return diary;/);
   });
 });
 

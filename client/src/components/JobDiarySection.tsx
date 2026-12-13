@@ -697,6 +697,11 @@ interface JobDiarySectionProps {
   onSchedule?: () => void;
   onCreateQuote?: () => void;
   onCreateInvoice?: () => void;
+  /** "photos" renders the grid for the job card Photos tab. */
+  view?: "feed" | "photos";
+  /** The feed scrolls in the pane above a composer that stays at the bottom. */
+  pinComposer?: boolean;
+  onCall?: () => void;
 }
 
 /**
@@ -707,15 +712,32 @@ interface JobDiarySectionProps {
  */
 function TabScrollContainer({
   embedded,
+  fill,
+  grow,
   children,
 }: {
   embedded?: boolean;
+  /** This element is the scrollport and must be allowed to shrink. */
+  fill?: boolean;
+  /** Take the spare height so a following composer sits on the bottom edge. */
+  grow?: boolean;
   children: React.ReactNode;
 }) {
-  if (embedded) {
-    return <div>{children}</div>;
+  if (fill) {
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto" data-testid="diary-feed-scroll">
+        {children}
+      </div>
+    );
   }
-  return <ScrollArea className="flex-1">{children}</ScrollArea>;
+  if (embedded) {
+    return (
+      <div className={grow ? "flex-1" : undefined} data-testid={grow ? "diary-feed-scroll" : undefined}>
+        {children}
+      </div>
+    );
+  }
+  return <ScrollArea className="min-h-0 flex-1">{children}</ScrollArea>;
 }
 
 const TAP_SLOP_PX = 12;
@@ -997,6 +1019,9 @@ export function JobDiarySection({
   onSchedule,
   onCreateQuote,
   onCreateInvoice,
+  view = "feed",
+  pinComposer = false,
+  onCall,
 }: JobDiarySectionProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -1045,6 +1070,7 @@ export function JobDiarySection({
   // Root element of this diary instance — used to scope the deep-link entry
   // lookup so multiple mounted diaries (mobile + desktop) don't cross-match.
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
   // The diary entry a notification deep-linked to. Seeded from the module bus
   // on mount (covers the case where DispatchBoard requested the highlight just
   // before this diary mounted) and updated live via the highlight event.
@@ -1667,6 +1693,12 @@ export function JobDiarySection({
     return () => window.removeEventListener(DIARY_HIGHLIGHT_EVENT, handler);
   }, []);
 
+  useEffect(() => {
+    if (pinComposer && activeComposer === "note") {
+      composerRef.current?.focus();
+    }
+  }, [pinComposer, activeComposer]);
+
   // Scroll the deep-linked entry into view and pulse a highlight once its row
   // has rendered. Email replies render inside a thread, so the row can mount a
   // beat after the entries load — retry briefly before giving up.
@@ -2273,18 +2305,15 @@ export function JobDiarySection({
       : [],
   };
 
-  const diary = (
-      <div
-        ref={rootRef}
-        className={embedded ? `bg-[#F7F6F2] ${className ?? ""}` : `h-full flex flex-col bg-[#F7F6F2] ${className ?? ""}`}
-      >
-        {/* Header */}
-        <div className="flex-shrink-0 px-3 pt-3 pb-1">
+  const diaryChrome = (
+<div className={pinComposer ? "px-3 pt-1 pb-1" : "flex-shrink-0 px-3 pt-3 pb-1"}>
           <div className="flex items-center justify-between gap-2">
+            {!pinComposer && (
             <h3 className="text-[16px] font-semibold tracking-tight text-[#09090B]">
               Job Diary
             </h3>
-            <div className="flex items-center gap-1.5">
+            )}
+            <div className="ml-auto flex items-center gap-1.5">
               {headerSlot}
               {onToggleWiden ? (
                 <Button
@@ -2298,6 +2327,7 @@ export function JobDiarySection({
                   {widened ? "Narrow" : "Widen"}
                 </Button>
               ) : null}
+              {!pinComposer && (
               <Button
                 type="button"
                 size="sm"
@@ -2308,6 +2338,7 @@ export function JobDiarySection({
               >
                 Before/After
               </Button>
+              )}
               <Button
                 type="button"
                 size="sm"
@@ -2345,8 +2376,25 @@ export function JobDiarySection({
             onNote={() => setActiveComposer("note")}
             onCamera={() => setPhotoCaptureOpen(true)}
             onMic={() => setActiveComposer("note")}
+            showCompose={!pinComposer}
           />
         </div>
+  );
+
+  const diary = (
+      <div
+        ref={rootRef}
+        className={
+          view === "photos"
+            ? `flex h-full min-h-0 flex-col overflow-hidden bg-[#F7F6F2] ${className ?? ""}`
+            : pinComposer
+              ? `flex h-full min-h-0 flex-col overflow-hidden bg-[#F7F6F2] ${className ?? ""}`
+              : embedded
+                ? `bg-[#F7F6F2] ${className ?? ""}`
+                : `h-full flex flex-col bg-[#F7F6F2] ${className ?? ""}`
+        }
+      >
+        {view !== "photos" && !pinComposer ? diaryChrome : null}
 
         {/* Confirmation-reply card: only shown when the confirmation came in
             via SMS/email (i.e. there's an actual customer message to
@@ -2387,8 +2435,28 @@ export function JobDiarySection({
 
         {/* Photos tab: grid of every uploaded photo on this job, click any
             tile to open the existing fullscreen viewer (with swipe navigation). */}
-        {diaryTab === "photos" && (
-          <TabScrollContainer embedded={embedded}>
+        {(view === "photos" || diaryTab === "photos") && (
+          <TabScrollContainer embedded={embedded} fill={view === "photos"}>
+            {view === "photos" && (
+              <div className="flex flex-wrap gap-2 p-3">
+                <Button
+                  type="button"
+                  className="min-h-12 flex-1 text-base font-bold"
+                  onClick={() => setPhotoCaptureOpen(true)}
+                >
+                  Add photos
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="min-h-12 flex-1 text-base font-bold"
+                  onClick={() => setIsBeforeAfterModalOpen(true)}
+                  data-testid="button-before-after"
+                >
+                  Before / After
+                </Button>
+              </div>
+            )}
             {isError && diaryEntries.length === 0 ? (
               <DiaryLoadError onRetry={() => refetch()} error={diaryError} jobId={jobId} />
             ) : isLoading ? (
@@ -2475,8 +2543,9 @@ export function JobDiarySection({
         />
 
         {/* Timeline */}
-        {diaryTab === "timeline" && (
-        <TabScrollContainer embedded={embedded}>
+        {view !== "photos" && diaryTab === "timeline" && (
+        <TabScrollContainer embedded={embedded && !pinComposer} fill={pinComposer}>
+          {pinComposer ? diaryChrome : null}
           <PendingMessagesCard jobId={jobId} />
           {isError && diaryEntries.length === 0 ? (
             <DiaryLoadError onRetry={() => refetch()} error={diaryError} jobId={jobId} />
@@ -3881,6 +3950,81 @@ export function JobDiarySection({
         {/* Quick Actions row removed — SMS, Email, Call already live up top
             on the job card; Before/After moved into the diary tab row above. */}
 
+        {pinComposer && view !== "photos" && (
+          <form
+            className="flex-shrink-0 border-t border-black/10 bg-white px-3 pt-2 text-[#09090B]"
+            style={{ paddingBottom: "max(8px, env(safe-area-inset-bottom))" }}
+            data-testid="diary-composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              void noteForm.handleSubmit((data) => createNoteMutation.mutate(data))(e);
+            }}
+          >
+            <Form {...noteForm}>
+              <FormField
+                control={noteForm.control}
+                name="content"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Textarea
+                        {...field}
+                        ref={(node) => {
+                          field.ref(node);
+                          composerRef.current = node;
+                        }}
+                        rows={2}
+                        placeholder="Write a note..."
+                        className="min-h-12 resize-none text-base"
+                        data-testid="textarea-note-content"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </Form>
+            <div className="mt-2 flex items-center gap-1.5 pb-1">
+              <Button
+                type="submit"
+                className="min-h-11 flex-1 text-base font-bold"
+                disabled={createNoteMutation.isPending}
+                data-testid="button-save-note"
+              >
+                {createNoteMutation.isPending ? "Adding..." : "Add note"}
+              </Button>
+              <Button type="button" variant="secondary" className="min-h-11 px-3 font-semibold" onClick={() => setActiveComposer("sms")}>
+                SMS
+              </Button>
+              <Button type="button" variant="secondary" className="min-h-11 px-3 font-semibold" onClick={() => setActiveComposer("email")}>
+                Email
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className="min-h-11 px-3 font-semibold"
+                onClick={() => setPhotoCaptureOpen(true)}
+                aria-label="Add photos"
+              >
+                <Camera className="h-4 w-4" />
+              </Button>
+              {onCall ? (
+                <Button type="button" variant="secondary" className="min-h-11 px-3 font-semibold" onClick={onCall}>
+                  Call
+                </Button>
+              ) : null}
+              <MicrophoneButton
+                onTranscript={(text) => {
+                  const current = noteForm.getValues("content") || "";
+                  noteForm.setValue("content", current ? `${current} ${text}` : text, { shouldValidate: true });
+                  setActiveComposer("note");
+                }}
+              />
+            </div>
+          </form>
+        )}
+
         <BeforeAfterCaptureModal
           isOpen={isBeforeAfterModalOpen}
           onClose={() => setIsBeforeAfterModalOpen(false)}
@@ -3893,7 +4037,8 @@ export function JobDiarySection({
         />
 
 
-        {/* Composer Dialogs */}
+        {/* The pinned bar owns the note field. The dialog remains for the side-column diary. */}
+        {!pinComposer && (
         <Dialog
           open={activeComposer === "note"}
           onOpenChange={(open) => {
@@ -3959,6 +4104,7 @@ export function JobDiarySection({
             </Form>
           </DialogContent>
         </Dialog>
+        )}
 
         <Dialog
           open={activeComposer === "sms"}
@@ -4452,7 +4598,11 @@ export function JobDiarySection({
   // overflow scroller with overscroll-behavior none eats the Android touch
   // and the older entries never move into view. iOS WKWebView and desktop
   // mouse wheels were chaining past it; Chrome on Android does not.
+  // A pinned composer gives the feed its own bounded scrollport (fill) and
+  // keeps the composer outside that scroller, so PullToRefresh is not wrapped
+  // around it.
   if (embedded) return diary;
+  if (pinComposer || view === "photos") return diary;
 
   return (
     <PullToRefresh onRefresh={handleRefresh} enabled={false}>

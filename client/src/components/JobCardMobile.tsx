@@ -89,6 +89,8 @@ import { ProgressRecapDialog } from "@/components/ProgressRecapDialog";
 import { ShareTimelineDialog } from "@/components/ShareTimelineDialog";
 import { openPhotoReport } from "@/lib/openPhotoReport";
 import { EmailComposerModal } from "@/components/EmailComposerModal";
+import { JobCardFrame, jobCardHeading, resolveJobCardTab, type JobCardTab } from "@/components/JobCardFrame";
+import { JobCardPanels } from "@/components/JobCardPanels";
 
 export type JobCardMobileTab =
   | "details"
@@ -101,8 +103,8 @@ export type JobCardMobileTab =
 export interface JobCardMobileProps {
   /** Job ID — required for all data fetching + panel routing. */
   jobId: string;
-  /** Initial tab when the modal opens. Defaults to "details". */
-  initialTab?: JobCardMobileTab;
+  /** Initial tab when the modal opens. Diary unless a deep link names another. */
+  initialTab?: string;
   /** Called when the user taps the close (✕) button. */
   onClose: () => void;
   /** Called when the user taps Save. */
@@ -187,7 +189,7 @@ function formatNzd(amount?: number | string | null): string {
 
 export function JobCardMobile({
   jobId,
-  initialTab = "details",
+  initialTab,
   onClose,
   onSave,
   isSaving,
@@ -202,15 +204,15 @@ export function JobCardMobile({
   onDuplicated,
   actions,
 }: JobCardMobileProps) {
-  const [activeTab, setActiveTab] = useState<JobCardMobileTab>(initialTab);
+  const [activeTab, setActiveTab] = useState<JobCardTab>(() => resolveJobCardTab(initialTab));
 
   // initialTab is only read by useState on the first mount. A later
   // notification updates the prop (and DispatchBoard fires
   // job-card-switch-tab) but this card stays mounted, so without this the
-  // phone stays on Details and the email never appears. A manual tab press
-  // does not change the prop.
+  // phone stays on the previous tab and the email never appears. A manual
+  // tab press does not change the prop.
   useEffect(() => {
-    setActiveTab(initialTab);
+    if (initialTab) setActiveTab(resolveJobCardTab(initialTab));
   }, [initialTab]);
 
   // When a notification arrives for the job that's already open, DispatchBoard
@@ -220,8 +222,8 @@ export function JobCardMobile({
   // diary notification while the card is open does nothing.
   useEffect(() => {
     const handler = (event: Event) => {
-      const requested = (event as CustomEvent<JobCardMobileTab>).detail;
-      if (requested) setActiveTab(requested);
+      const requested = (event as CustomEvent<string>).detail;
+      if (requested) setActiveTab(resolveJobCardTab(requested));
     };
     window.addEventListener("job-card-switch-tab", handler);
     return () => window.removeEventListener("job-card-switch-tab", handler);
@@ -404,171 +406,37 @@ export function JobCardMobile({
     });
   };
 
+  const heading = jobCardHeading(job, customer);
+
   return (
-    <div className="fixed inset-0 z-50 bg-background flex flex-col" data-testid="job-card-mobile">
-      {/* ── Header (compact — price sits inline with the badge to save vertical space) ── */}
-      <div className="flex items-center justify-between gap-2 px-4 py-3 flex-shrink-0" style={{ paddingTop: "max(12px, env(safe-area-inset-top))" }}>
-        <div className="flex items-center gap-2 min-w-0">
-          <h1 className="text-[22px] font-extrabold tracking-tight text-foreground truncate">
-            Job {jobNumber ?? ""}
-          </h1>
-          <span
-            className="text-[11px] font-bold px-2.5 py-0.5 rounded-full text-white flex-shrink-0"
-            style={{ background: badge.bg }}
-          >
-            {badge.label}
-          </span>
-          <span className="text-[13px] font-bold bg-primary text-brand-lime px-2.5 py-1 rounded-full truncate" data-testid="job-card-mobile-price">
-            {formatNzd(jobValue)}
-          </span>
-          {showPaidBadge && <PaidStatusBadge />}
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close"
-            className="w-7 h-7 rounded-full bg-secondary text-muted-foreground grid place-items-center hover:bg-border"
-          >
-            <XIcon className="w-4 h-4" />
-          </button>
-          <Button
-            size="sm"
-            onClick={onSave}
-            disabled={isSaving || !onSave}
-            className="bg-primary text-brand-lime font-bold px-4 h-9 rounded-full"
-            data-testid="btn-save-job"
-          >
-            {isSaving ? "Saving..." : "Save"}
-          </Button>
-        </div>
-      </div>
-      <EmailJobReceivedLine
-        job={emailJobClockFromRecord(job)}
-        className="px-4 pb-2 text-sm text-muted-foreground"
-      />
-
-      {job && (
-        <div className="px-4 pb-2" data-testid="job-card-mobile-risk">
-          <JobRiskAssessmentBar
-            jobId={jobId}
-            status={riskStatusFromUnknown(job.riskAssessmentStatus)}
-            assessmentId={typeof job.riskAssessmentId === "string" ? job.riskAssessmentId : null}
-            onOpenChecklist={roleChecklistEnabled ? () => setActiveTab("checklist") : undefined}
-          />
-        </div>
-      )}
-
-      {/* ── Tab strip ── */}
-      <div className="flex items-center border-b border-border px-3 gap-1.5 flex-shrink-0 overflow-x-auto overflow-y-hidden" data-testid="job-card-mobile-tabs">
-        {TABS.filter((t) => {
-          // Back Costing is only meaningful once work has happened — hide
-          // it on lead/quote so the tab strip stays focused on the job's
-          // current stage.
-          if (t.id === "backcosting" && (status === "lead" || status === "quote")) {
-            return false;
-          }
-          // Role checklist tab is Treemarkables-only.
-          if (t.id === "checklist" && !roleChecklistEnabled) {
-            return false;
-          }
-          return true;
-        }).map((t) => {
-          const on = t.id === activeTab;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`my-2 px-3.5 py-1.5 rounded-full text-[14px] font-semibold whitespace-nowrap flex-shrink-0 ${
-                on
-                  ? "bg-brand-lime text-brand-lime-foreground border border-brand-lime-border"
-                  : "text-muted-foreground"
-              }`}
-              data-testid={`job-card-mobile-tab-${t.id}`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ── Body (scrollable, action bar overlays bottom) ──
-          min-h-0 lets this flex child shrink below the diary feed so the
-          overflow scroller is real. Without it, some Android WebViews keep
-          min-height:auto and the feed is clipped with nowhere to pan. */}
-      <div className="flex-1 min-h-0 overflow-y-auto bg-muted" data-testid="job-card-mobile-body">
-        <div className="pb-[110px]">
-          {activeTab === "details" && <JobDetailsPanel jobId={jobId} />}
-          {activeTab === "billing" && (
-            <JobBillingPanel jobId={jobId} onOpenInvoice={actions?.invoice} />
-          )}
-          {activeTab === "backcosting" && (
-            <div className="bg-white">
-              <BackCostingPanel jobId={jobId} />
-            </div>
-          )}
-          {activeTab === "checklist" && roleChecklistEnabled && (
-            <div className="bg-white">
-              <JobChecklistPanel jobId={jobId} />
-            </div>
-          )}
-          {activeTab === "quoting" && (
-            <div className="bg-white">
-              <JobQuotingPanel jobId={jobId} />
-            </div>
-          )}
-          {activeTab === "diary" && (
-            <div className="bg-white">
-              {/* Job Videos sits above the diary feed — same vertical order
-                  as the legacy GlobalJobCard layout. Collapsed by default;
-                  expand to upload a walkthrough and (post-upload) opt into
-                  the AI quote-description flow. */}
-              <div className="p-3">
-                <JobVideos jobId={jobId} />
-              </div>
-              <JobDiarySection
-                jobId={jobId}
-                customerId={customerId}
-                customerEmail={customer?.email as string | undefined}
-                customerPhone={customer?.phone as string | undefined}
-                embedded
-                onQuoteClick={onQuoteClick}
-                onInvoiceClick={onInvoiceClick}
-                onProposalClick={onProposalClick}
-              />
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── Fixed bottom action bar ── */}
-      <div
-        className="absolute left-0 right-0 bottom-0 bg-white border-t border-border flex justify-around items-start gap-1 px-3 z-10"
-        style={{
-          paddingTop: 10,
-          paddingBottom: "max(22px, env(safe-area-inset-bottom))",
-        }}
-      >
-        <ActionBtn label="Photo" color="bg-primary" onClick={handlePhoto} icon={Camera} />
-        <ActionBtn label="Call" color="bg-primary" onClick={handleCall} icon={Phone} />
-        <ActionBtn label="SMS" color="bg-primary" onClick={handleSms} icon={MessageSquare} />
-        <ActionBtn label="Email" color="bg-primary" onClick={handleEmail} icon={Mail} />
-
-        {/* More — opens an iOS-style Actions sheet from the bottom. */}
+    <div className="fixed inset-0 z-50 flex flex-col bg-background">
+      <JobCardFrame
+        customerName={heading.name}
+        place={heading.place}
+        jobNumber={heading.jobNumber}
+        statusLabel={badge.label}
+        statusColor={badge.bg}
+        priceLabel={formatNzd(jobValue)}
+        paid={showPaidBadge}
+        onClose={handleClose}
+        safeTop
+        activeTab={activeTab}
+        onTab={setActiveTab}
+        testId="job-card-mobile"
+        tabTestIdPrefix="job-card-mobile-tab-"
+        priceTestId="job-card-mobile-price"
+        toolbar={
         <Sheet>
           <SheetTrigger asChild>
-            <button
+            <Button
               type="button"
-              className="flex flex-col items-center gap-1 py-1 px-2 min-w-[52px]"
+              variant="ghost"
+              className="min-h-11 px-3 text-base font-bold"
               data-testid="job-card-mobile-action-more"
               onClick={() => onMore?.()}
             >
-              <div className="w-12 h-12 rounded-full bg-primary grid place-items-center text-white shadow-md">
-                <MoreHorizontal className="w-5 h-5" />
-              </div>
-              <div className="text-[12px] font-semibold text-foreground">More</div>
-            </button>
+              More
+            </Button>
           </SheetTrigger>
           <SheetContent
             side="bottom"
@@ -583,6 +451,10 @@ export function JobCardMobile({
 
             <div className="overflow-y-auto px-5 py-5">
               <div className="grid grid-cols-4 gap-x-3 gap-y-4">
+                <ActionTile label="Photo" icon={Camera} colour="slate" onClick={handlePhoto} />
+                <ActionTile label="Call" icon={Phone} colour="blue" onClick={handleCall} />
+                <ActionTile label="SMS" icon={MessageSquare} colour="green" onClick={handleSms} />
+                <ActionTile label="Email" icon={Mail} colour="purple" onClick={handleEmail} />
                 <ActionTile label="Speech to Quote" icon={Mic} colour="purple" onClick={actions?.speechToQuote ?? actionStub("Speech to Quote")} />
                 <ActionTile label="Schedule" icon={Calendar} colour="blue" onClick={actions?.schedule ?? actionStub("Schedule")} />
                 <ActionTile label="Quote" icon={FileText} colour="amber" onClick={actions?.quote ?? actionStub("Quote")} />
@@ -707,7 +579,36 @@ export function JobCardMobile({
             </div>
           </SheetContent>
         </Sheet>
-      </div>
+        }
+      >
+        <JobCardPanels
+          tab={activeTab}
+          jobId={jobId}
+          job={job}
+          customer={customer}
+          roleChecklistEnabled={roleChecklistEnabled}
+          onOpenInvoice={actions?.invoice}
+          onQuote={actions?.quote ?? actionStub("Quote")}
+          onInvoice={actions?.invoice ?? actionStub("Invoice")}
+          onProposal={actions?.proposal ?? actionStub("Proposal")}
+          onQuoteClick={onQuoteClick}
+          onInvoiceClick={onInvoiceClick}
+          onProposalClick={onProposalClick}
+          onCall={handleCall}
+          onSchedule={actions?.schedule}
+          completeAndInvoice={actions?.completeAndInvoice}
+          sendToXero={actions?.sendToXero}
+          sendToXeroPending={actions?.sendToXeroPending}
+          xeroAlreadySent={xeroAlreadySent}
+          resetXeroSync={actions?.resetXeroSync}
+          resetXeroSyncPending={actions?.resetXeroSyncPending}
+          profitTracker={actions?.profitTracker}
+          printableInvoice={printableInvoice}
+          onPrintInvoice={printableInvoice ? () => { void printInvoiceById(printableInvoice.id, printableInvoice.invoiceNumber); } : undefined}
+          printing={printingId === printableInvoice?.id}
+          riskTestId="job-card-mobile-risk"
+        />
+      </JobCardFrame>
 
       {/* ── Composer modals (reused from GlobalJobCard) ── */}
       {showPhotoModal && (
