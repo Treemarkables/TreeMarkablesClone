@@ -5,9 +5,9 @@
  * `h-full overflow-y-auto overscroll-y-none` port. The port grew with the
  * feed, so the pan died there and older entries stayed off screen.
  *
- * Embedded mode now returns the feed as plain flow so JobCardMobile's body
- * is the only scrollport. Desktop still uses the inner port, inside a pane
- * that has a real height.
+ * Embedded mode still returns the feed as plain flow for any caller that
+ * already owns the scroll. The job card itself gives the diary a 68vh pane
+ * and lets that pane scroll, with the note field pinned underneath.
  *
  * Run: node --experimental-strip-types --test client/src/components/jobCardMobileDiaryScroll.test.ts
  */
@@ -37,11 +37,15 @@ describe("mobile job diary scroll owner", () => {
     assert.ok(pullWrap > embeddedReturn, "desktop diary must keep PullToRefresh");
   });
 
-  it("mobile card body is a shrinkable vertical scrollport", () => {
+  it("mobile card body scrolls, and the diary pane is a tall internal scroller", () => {
+    const layoutSrc = readFileSync(new URL("./JobCardCalmLayout.tsx", import.meta.url), "utf8");
+    assert.match(jobCardMobileSrc, /bodyTestId="job-card-mobile-body"/);
+    assert.match(jobCardMobileSrc, /chatComposer/);
     assert.match(
-      jobCardMobileSrc,
-      /data-testid="job-card-mobile-body"[^>]*className="flex-1 min-h-0 overflow-y-auto bg-muted"|className="flex-1 min-h-0 overflow-y-auto bg-muted"[^>]*data-testid="job-card-mobile-body"/,
+      layoutSrc,
+      /className="flex-1 min-h-0 overflow-y-auto bg-background"[^>]*data-testid=\{bodyTestId\}/,
     );
+    assert.match(layoutSrc, /h-\[68vh\] min-h-\[68vh\]/);
   });
 });
 

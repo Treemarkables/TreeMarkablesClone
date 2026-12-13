@@ -242,12 +242,14 @@ export function DiaryFilterBar({
               type="button"
               onClick={() => onFilter(tab.id)}
               className={`shrink-0 border-b-2 px-2 py-1.5 text-[13px] ${
-                on ? "border-[#09090B] font-semibold text-[#09090B]" : "border-transparent text-[#71717A]"
+                on
+                  ? "border-foreground font-semibold text-foreground"
+                  : "border-transparent text-muted-foreground"
               }`}
               data-testid={`diary-filter-${tab.id}`}
             >
               {tab.label}
-              <span className="ml-1 text-[11px] font-medium text-[#A1A1AA]">{counts[tab.id]}</span>
+              <span className="ml-1 text-[11px] font-medium text-muted-foreground">{counts[tab.id]}</span>
             </button>
           );
         })}
