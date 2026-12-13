@@ -117,6 +117,8 @@ import { invoicePrintTarget } from "@/lib/printInvoice";
 import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { EmailComposerModal } from "@/components/EmailComposerModal";
 import { moreMenuPress } from "@/components/jobCardMoreMenu";
+import { JobCardFrame, jobCardHeading, resolveJobCardTab, type JobCardTab } from "@/components/JobCardFrame";
+import { JobCardPanels } from "@/components/JobCardPanels";
 
 export type JobCardDesktopTab =
   | "details"
@@ -128,8 +130,8 @@ export type JobCardDesktopTab =
 export interface JobCardDesktopProps {
   /** Job ID — required for all data fetching + panel routing. */
   jobId: string;
-  /** Initial tab when the modal opens. Defaults to "details". */
-  initialTab?: JobCardDesktopTab;
+  /** Initial tab when the modal opens. Diary unless a deep link names another. */
+  initialTab?: string;
   /** Called when the user taps the close (✕) button. */
   onClose: () => void;
   /** Called when the user taps Save. */
@@ -263,7 +265,7 @@ function formatNzd(amount?: number | string | null): string {
 
 export function JobCardDesktop({
   jobId,
-  initialTab = "details",
+  initialTab,
   onClose,
   onSave,
   isSaving,
@@ -277,9 +279,18 @@ export function JobCardDesktop({
   // opens. Caller-supplied initialTab still wins (so a future "Open the
   // Billing tab when the user clicks an invoice in the diary" flow can
   // override the stored preference for one open).
-  const [activeTab, setActiveTab] = useState<JobCardDesktopTab>(
-    () => readStoredTab(initialTab),
-  );
+  const [activeTab, setActiveTab] = useState<JobCardTab>(() => resolveJobCardTab(initialTab));
+  useEffect(() => {
+    if (initialTab) setActiveTab(resolveJobCardTab(initialTab));
+  }, [initialTab]);
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const requested = (event as CustomEvent<string>).detail;
+      if (requested) setActiveTab(resolveJobCardTab(requested));
+    };
+    window.addEventListener("job-card-switch-tab", handler);
+    return () => window.removeEventListener("job-card-switch-tab", handler);
+  }, []);
   // Role checklist (Kaitiaki / Kaiwhangai / Kaitirotiro) is Treemarkables-only.
   const roleChecklistEnabled = useRoleChecklistFeature();
   // Split ratio (left pane as a percentage). 60/40 default to match the
@@ -553,217 +564,40 @@ export function JobCardDesktop({
   // handleClose all come from useJobActions above. See the hook for the
   // shared confirm + mutation flow.
 
+  const heading = jobCardHeading(job, customer);
+
   return (
     <div
-      className="fixed inset-0 z-50 bg-muted flex items-center justify-center p-4"
-      data-testid="job-card-desktop"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-0 sm:p-3"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="bg-background rounded-2xl shadow-xl border border-border w-full max-w-[1480px] h-[92vh] flex flex-col overflow-hidden">
-
-        {/* ── Header ── */}
-        <div className="bg-card border-b border-border flex-shrink-0">
-        <div className="px-6 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <h2 className="text-[22px] font-extrabold tracking-tight text-foreground truncate">
-              Job {jobNumber ?? ""}
-            </h2>
-            <span
-              className="text-[11px] font-bold px-2.5 py-0.5 rounded-full text-white flex-shrink-0"
-              style={{ background: badge.bg }}
-            >
-              {badge.label}
-            </span>
-            <span className="text-[13px] font-bold bg-primary text-brand-lime px-2.5 py-1 rounded-full flex-shrink-0" data-testid="job-card-desktop-price">
-              {formatNzd(jobValue)}
-            </span>
-            {showPaidBadge && <PaidStatusBadge />}
-            {customerSummary && (
-              <span className="text-[12px] text-muted-foreground truncate">· {customerSummary}</span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <Button
-              size="sm"
-              onClick={onSave}
-              disabled={isSaving || !onSave}
-              className="bg-primary text-brand-lime font-bold px-5 h-9 rounded-full"
-              data-testid="btn-save-job"
-            >
-              {isSaving ? "Saving..." : "Save"}
-            </Button>
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label="Close"
-              className="w-9 h-9 rounded-full bg-secondary text-muted-foreground grid place-items-center hover:bg-border"
-            >
-              <XIcon className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-        <EmailJobReceivedLine
-          job={emailJobClockFromRecord(job)}
-          className="px-6 pb-2 text-sm text-muted-foreground"
-        />
-
-        {job && (
-          <div className="px-6 pb-3" data-testid="job-card-desktop-risk">
-            <JobRiskAssessmentBar
-              jobId={jobId}
-              status={riskStatusFromUnknown(job.riskAssessmentStatus)}
-              assessmentId={typeof job.riskAssessmentId === "string" ? job.riskAssessmentId : null}
-              onOpenChecklist={roleChecklistEnabled ? () => setActiveTab("checklist") : undefined}
-            />
-          </div>
-        )}
-        </div>
-
-        {/* ── Split-screen body ── */}
-        <div
-          ref={splitTrackRef}
-          className="flex-1 grid relative min-h-0"
-          style={{ gridTemplateColumns: diaryWide ? "minmax(0, 1fr)" : `${splitPct}% minmax(0, 1fr)` }}
-        >
-          {/* Drag handle — visually a thin vertical bar between the two panes. */}
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-valuenow={Math.round(splitPct)}
-            aria-valuemin={30}
-            aria-valuemax={80}
-            aria-label="Resize split between main content and diary"
-            tabIndex={0}
-            onPointerDown={onPointerDownHandle}
-            onPointerMove={onPointerMoveHandle}
-            onPointerUp={onPointerUpHandle}
-            onKeyDown={onKeyDownHandle}
-            className={`absolute top-0 bottom-0 -ml-1 w-2 cursor-col-resize z-10 hover:bg-brand-lime/30 focus:bg-brand-lime/30 outline-none group ${diaryWide ? "hidden" : ""}`}
-            style={{ left: `${splitPct}%` }}
-            data-testid="split-handle"
-          >
-            <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-0.5 h-9 rounded-full bg-border group-hover:bg-brand-lime-border group-focus:bg-brand-lime-border" />
-          </div>
-
-          {/* LEFT — tab strip + body */}
-          <div className={`border-r border-border flex flex-col min-w-0 min-h-0 ${diaryWide ? "hidden" : ""}`}>
-            <div className="bg-card border-b border-border px-4 flex items-center gap-1.5 flex-shrink-0">
-              {TABS.filter((t) => {
-                // Back Costing is only meaningful once work has happened —
-                // hide it on lead/quote so the tab strip stays focused on
-                // the job's current stage.
-                if (t.id === "backcosting" && (status === "lead" || status === "quote")) {
-                  return false;
-                }
-                // Role checklist tab is Treemarkables-only.
-                if (t.id === "checklist" && !roleChecklistEnabled) {
-                  return false;
-                }
-                return true;
-              }).map((t) => {
-                const on = t.id === activeTab;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setActiveTab(t.id)}
-                    className={`flex items-center gap-1.5 my-2 px-3.5 py-1.5 rounded-full text-[14px] font-semibold ${on ? "bg-brand-lime text-brand-lime-foreground border border-brand-lime-border" : "text-muted-foreground hover:text-foreground"}`}
-                    data-testid={`job-card-desktop-tab-${t.id}`}
-                  >
-                    {t.label}
-                  </button>
-                );
-              })}
-              <span className="ml-auto py-3 text-[11px] uppercase tracking-wide font-bold text-muted-foreground/70 self-center">
-                Diary always visible →
-              </span>
-            </div>
-
-            {/* Tab bodies. Every panel is the same component the mobile
-                card mounts, so React Query cache and auto-save behaviour
-                are identical between surfaces — opening a job that's
-                already open in mobile / GlobalJobCard / the diary triggers
-                no duplicate fetches. */}
-            <div className="flex-1 overflow-y-auto min-h-0">
-              {activeTab === "details" && <JobDetailsPanel jobId={jobId} />}
-              {activeTab === "billing" && (
-                <JobBillingPanel jobId={jobId} onOpenInvoice={actions?.invoice} />
-              )}
-              {activeTab === "backcosting" && <BackCostingPanel jobId={jobId} />}
-              {activeTab === "checklist" && roleChecklistEnabled && <JobChecklistPanel jobId={jobId} />}
-              {activeTab === "quoting" && <JobQuotingPanel jobId={jobId} />}
-            </div>
-          </div>
-
-          {/* RIGHT — always-visible Job Diary.
-              Reuses the same JobDiarySection the mobile card uses, so the
-              feed / composer / email-threading behaviour is identical
-              across surfaces and shares the React Query cache.
-
-              JobDiarySection brings its own "Job Diary" header, quick-note
-              input, and composer modals — so the outer div just constrains
-              height + provides the pane background. The onQuote / Invoice /
-              ProposalClick props are forwarded straight from ours so the
-              parent can open its document modals when a diary entry
-              referencing one is tapped. Undefined is safe — JobDiarySection
-              no-ops the click. */}
-          <div className="bg-[#F7F6F2] min-w-0 min-h-0 overflow-hidden flex flex-col" style={diaryWide ? { gridColumn: "1 / -1" } : undefined}>
-            <JobDiarySection
-              jobId={jobId}
-              customerId={customerId}
-              customerEmail={(customer?.email as string | undefined) ?? undefined}
-              customerPhone={(customer?.phone as string | undefined) ?? undefined}
-              className="flex-1 min-h-0"
-              onQuoteClick={onQuoteClick}
-              onInvoiceClick={onInvoiceClick}
-              onProposalClick={onProposalClick}
-              headerSlot={<JobVideoChip jobId={jobId} onOpen={() => setVideosOpen(true)} />}
-              widened={diaryWide}
-              onToggleWiden={() => setDiaryWide((open) => !open)}
-              onSchedule={actions?.schedule}
-              onCreateQuote={actions?.quote}
-              onCreateInvoice={actions?.invoice}
-            />
-          </div>
-        </div>
-
-        {/* ── Bottom action bar ──
-            Photo / Call / SMS / Email work end-to-end via local modal
-            state + the native dialer. Quote / Invoice / Proposal / More
-            need parent wiring (the document modals live in GlobalJobCard)
-            — they fall back to a "not wired up" toast on the unusual path
-            where no actions prop is supplied. */}
-        <div className="bg-card border-t border-border px-6 py-3 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-2">
-            {actionBtn("Photo", Camera, "bg-primary", "text-primary-foreground", handlePhoto)}
-            {actionBtn("Call", Phone, "bg-primary", "text-primary-foreground", handleCall, !phoneForCall && !actions?.call)}
-            {actionBtn("SMS", MessageSquare, "bg-primary", "text-primary-foreground", handleSms)}
-            {actionBtn("Email", Mail, "bg-primary", "text-primary-foreground", handleEmail)}
-            {actionBtn("On way", Navigation, "bg-primary", "text-primary-foreground", () => setShowOnMyWay(true), !phoneForCall)}
-          </div>
-          <div className="flex items-center gap-2">
-            {actionBtn("Quote", FileText, "bg-brand-lime", "text-brand-lime-foreground", handleQuote)}
-            {actionBtn("Invoice", CreditCard, "bg-brand-lime", "text-brand-lime-foreground", handleInvoice)}
-            {actionBtn("Proposal", FilePen, "bg-brand-lime", "text-brand-lime-foreground", handleProposal)}
-            {/* One click when the job's done: complete → invoice → email, then
-                the dialog asks whether to push it to Xero too. */}
-            {actions?.completeAndInvoice &&
-              actionBtn("Complete & Invoice", CheckCircle, "bg-brand-lime", "text-brand-lime-foreground", actions.completeAndInvoice)}
-
-            {/* More menu — items render only if their handler is supplied,
-                so the menu shrinks gracefully if the parent doesn't wire
-                everything. Three blocks separated by dividers: parent-
-                supplied tooling, job-lifecycle, then destructive Delete.
-                Mouse opens on click, not Radix's pointerdown toggle: that
-                press was closing the menu before it could be seen. Touch
-                still uses Radix. */}
+      <div
+        className="flex h-[100dvh] w-full max-w-4xl flex-col overflow-hidden bg-background sm:h-[calc(100dvh-1.5rem)] sm:rounded-2xl sm:shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <JobCardFrame
+          customerName={heading.name}
+          place={heading.place}
+          jobNumber={heading.jobNumber}
+          statusLabel={badge.label}
+          statusColor={badge.bg}
+          priceLabel={formatNzd(jobValue)}
+          paid={showPaidBadge}
+          onClose={handleClose}
+          activeTab={activeTab}
+          onTab={setActiveTab}
+          testId="job-card-desktop"
+          tabTestIdPrefix="job-card-desktop-tab-"
+          priceTestId="job-card-desktop-price"
+          toolbar={
             <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
               <DropdownMenuTrigger asChild>
-                <button
+                <Button
                   type="button"
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-secondary text-sm font-semibold text-foreground"
+                  variant="ghost"
+                  className="min-h-11 px-3 text-base font-bold"
                   data-testid="job-card-desktop-action-more"
                   onPointerDown={(event) => {
                     const press = moreMenuPress(event.pointerType, moreOpenRef.current);
@@ -783,9 +617,35 @@ export function JobCardDesktop({
                     <MoreHorizontal className="w-4 h-4" />
                   </span>
                   More
-                </button>
+                </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuItem onClick={handlePhoto} data-testid="more-photo">
+                  <Camera className="w-4 h-4 mr-2 text-muted-foreground" />
+                  Photo
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleCall} data-testid="more-call">
+                  <Phone className="w-4 h-4 mr-2 text-muted-foreground" />
+                  Call
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleSms} data-testid="more-sms">
+                  <MessageSquare className="w-4 h-4 mr-2 text-muted-foreground" />
+                  SMS
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleEmail} data-testid="more-email">
+                  <Mail className="w-4 h-4 mr-2 text-muted-foreground" />
+                  Email
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setShowOnMyWay(true)} data-testid="more-on-my-way">
+                  <Navigation className="w-4 h-4 mr-2 text-muted-foreground" />
+                  On my way
+                </DropdownMenuItem>
+                {actions?.completeAndInvoice && (
+                  <DropdownMenuItem onClick={actions.completeAndInvoice} data-testid="more-complete-and-invoice">
+                    <CheckCircle className="w-4 h-4 mr-2 text-muted-foreground" />
+                    Complete & Invoice
+                  </DropdownMenuItem>
+                )}
                 {actions?.speechToQuote && (
                   <DropdownMenuItem onClick={actions.speechToQuote} data-testid="more-speech-to-quote">
                     <Mic className="w-4 h-4 mr-2 text-muted-foreground" />
@@ -913,9 +773,36 @@ export function JobCardDesktop({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        </div>
-
+          }
+        >
+          <JobCardPanels
+            tab={activeTab}
+            jobId={jobId}
+            job={job}
+            customer={customer}
+            roleChecklistEnabled={roleChecklistEnabled}
+            onOpenInvoice={actions?.invoice}
+            onQuote={handleQuote}
+            onInvoice={handleInvoice}
+            onProposal={handleProposal}
+            onQuoteClick={onQuoteClick}
+            onInvoiceClick={onInvoiceClick}
+            onProposalClick={onProposalClick}
+            onCall={handleCall}
+            onSchedule={actions?.schedule}
+            completeAndInvoice={actions?.completeAndInvoice}
+            sendToXero={actions?.sendToXero}
+            sendToXeroPending={actions?.sendToXeroPending}
+            xeroAlreadySent={xeroAlreadySent}
+            resetXeroSync={actions?.resetXeroSync}
+            resetXeroSyncPending={actions?.resetXeroSyncPending}
+            profitTracker={actions?.profitTracker}
+            printableInvoice={printableInvoice}
+            onPrintInvoice={printableInvoice ? () => { void printInvoiceById(printableInvoice.id, printableInvoice.invoiceNumber); } : undefined}
+            printing={printingId === printableInvoice?.id}
+            riskTestId="job-card-desktop-risk"
+          />
+        </JobCardFrame>
       </div>
 
       {/* ── Composer modals ──

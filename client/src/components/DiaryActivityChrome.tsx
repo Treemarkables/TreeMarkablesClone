@@ -223,6 +223,7 @@ export function DiaryFilterBar({
   onNote,
   onCamera,
   onMic,
+  showCompose = true,
 }: {
   filter: DiaryFilter;
   counts: Record<DiaryFilter, number>;
@@ -230,6 +231,8 @@ export function DiaryFilterBar({
   onNote: () => void;
   onCamera: () => void;
   onMic: () => void;
+  /** Hide + Note / camera / mic when a composer is already pinned below the feed. */
+  showCompose?: boolean;
 }) {
   return (
     <div className="mt-2 flex items-end gap-1 px-1">
@@ -252,7 +255,7 @@ export function DiaryFilterBar({
           );
         })}
       </div>
-      <div className="flex shrink-0 items-center gap-1 pb-1">
+      {showCompose ? <div className="flex shrink-0 items-center gap-1 pb-1">
         <Button
           type="button"
           size="sm"
@@ -284,7 +287,7 @@ export function DiaryFilterBar({
         >
           <Mic className="h-3.5 w-3.5" />
         </Button>
-      </div>
+      </div> : null}
     </div>
   );
 }

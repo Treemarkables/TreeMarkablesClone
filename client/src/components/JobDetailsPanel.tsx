@@ -30,7 +30,6 @@ import {
   appendMissingWatchLines,
   descriptionWithoutWatchLines,
 } from "@shared/videoJobDescription";
-import { getJobStatusChip } from "@/lib/jobStatusColors";
 import { useToast } from "@/hooks/use-toast";
 import { useSpeechToText } from "@/hooks/useSpeechToText";
 import { SpeechToQuote } from "@/components/SpeechToQuote";
@@ -426,8 +425,6 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
   });
 
   const status = job?.status ?? "lead";
-  const statusChip = getJobStatusChip(status);
-  const statusLabel = statusChip.label;
 
   // While this is set, the card offers the client's other sites. Set only
   // when a customer is linked onto a job that has no real address yet
@@ -511,7 +508,7 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
     : composeCustomerAddress(customer);
 
   return (
-    <div className="p-4 space-y-3.5">
+    <div className="space-y-6">
       {/* ── Live job timer — clock in/out; stopped time lands in labour ── */}
       <JobTimerControl jobId={jobId} />
 
@@ -542,12 +539,6 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
                 Change
               </span>
             </button>
-            <span
-              className="text-[11px] font-bold px-2.5 py-0.5 rounded-full flex-shrink-0"
-              style={{ background: statusChip.bg, color: statusChip.fg }}
-            >
-              {statusLabel}
-            </span>
           </div>
 
           {isChangingCustomer && (
@@ -676,12 +667,6 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
                 Pick a customer to get started
               </h2>
             </div>
-            <span
-              className="text-[11px] font-bold px-2.5 py-0.5 rounded-full flex-shrink-0"
-              style={{ background: statusChip.bg, color: statusChip.fg }}
-            >
-              {statusLabel}
-            </span>
           </div>
           <p className="text-[13px] text-muted-foreground mt-1">
             Link this job to a customer. Auto-saves on select.
