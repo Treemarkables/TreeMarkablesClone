@@ -672,6 +672,15 @@ export function filterDiaryFeed(items: DiaryFeedItem[], filter: DiaryFilter): Di
   });
 }
 
+/**
+ * One diary filter at a time. All shows every row and is the default.
+ * Clicking the active category again returns to All.
+ */
+export function nextDiaryFilter(current: DiaryFilter, clicked: DiaryFilter): DiaryFilter {
+  if (clicked === "all" || clicked === current) return "all";
+  return clicked;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

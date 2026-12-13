@@ -2339,6 +2339,7 @@ export function JobDiarySection({
             filter={activityFilter}
             counts={filterCounts}
             onFilter={(next) => {
+              // DiaryFilterBar already collapses a second tap back to All.
               setActivityFilter(next);
               if (diaryTab !== "timeline") setDiaryTab("timeline");
             }}
@@ -2488,6 +2489,12 @@ export function JobDiarySection({
             <div className="flex items-center justify-center py-4">
               <div className="text-xs text-muted-foreground">
                 No entries yet
+              </div>
+            </div>
+          ) : groupedEntries.length === 0 ? (
+            <div className="flex items-center justify-center py-4">
+              <div className="text-xs text-muted-foreground" data-testid="diary-filter-empty">
+                Nothing in this filter
               </div>
             </div>
           ) : (
