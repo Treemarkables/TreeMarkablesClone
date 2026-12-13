@@ -10,9 +10,13 @@ import {
   classifyDiaryEntry,
   collapseDiaryActivity,
   deriveJobWhereAt,
+  diaryFilterCounts,
+  filterDiaryFeed,
   isInvoiceDocument,
+  nextDiaryFilter,
   photoStageFor,
   presentDiaryEntry,
+  type DiaryFilter,
 } from "./diaryActivity.ts";
 
 const NOW = new Date("2026-12-11T03:40:00.000Z"); // Fri 11 Dec 2026, 4:40 PM Auckland
@@ -402,5 +406,86 @@ describe("where this job is at", () => {
     assert.equal(where.steps[1].state, "skipped");
     assert.equal(where.steps[5].state, "done");
     assert.equal(where.next.action, "note");
+  });
+});
+
+describe("diary filters are single-select", () => {
+  const rows = [
+    entry({ id: "note", type: "note", title: "Job Note", content: "Gate code is 1234", author: "Jules Hal", timestamp: "2026-12-11T03:00:00.000Z" }),
+    entry({ id: "sms", type: "sms", title: "SMS received", content: "On my way", author: "Helen", timestamp: "2026-12-11T02:40:00.000Z" }),
+    entry({
+      id: "inv",
+      type: "email",
+      title: "Invoice Created",
+      content: "Invoice 4394 created",
+      author: "Jules Hal",
+      timestamp: "2026-12-11T02:20:00.000Z",
+      metadata: { action: "invoice_created", invoiceNumber: "4394" },
+    }),
+    entry({ id: "sys-a", type: "job_event", title: "Timer started", timestamp: "2026-12-11T02:00:00.000Z" }),
+    entry({ id: "sys-b", type: "job_event", title: "Status changed to In Progress", timestamp: "2026-12-11T01:55:00.000Z" }),
+    entry({
+      id: "photo-a",
+      type: "photo",
+      title: "Photo Added",
+      timestamp: "2026-12-11T01:20:00.000Z",
+      author: "Jake",
+      photos: ["/objects/photos/before-1.jpg"],
+      photoUrl: "/objects/photos/before-1.jpg",
+    }),
+    entry({
+      id: "photo-b",
+      type: "photo",
+      title: "Photo Added",
+      timestamp: "2026-12-11T01:10:00.000Z",
+      author: "Jake",
+      photos: ["/objects/photos/after-1.jpg"],
+      photoUrl: "/objects/photos/after-1.jpg",
+    }),
+  ];
+
+  it("keeps one filter, and a second tap on it returns to All", () => {
+    let current: DiaryFilter = "all";
+    const clicks: DiaryFilter[] = ["notes", "messages", "notes", "notes", "all", "photos", "photos", "system"];
+    const seen = clicks.map((clicked) => {
+      current = nextDiaryFilter(current, clicked);
+      return current;
+    });
+    assert.deepEqual(seen, ["notes", "messages", "notes", "all", "all", "photos", "all", "system"]);
+    for (const value of seen) {
+      assert.equal(typeof value, "string");
+      assert.equal(Array.isArray(value), false);
+    }
+  });
+
+  it("shows one kind at a time and still collapses system and photo rows", () => {
+    const feed = collapseDiaryActivity(rows);
+    const counts = diaryFilterCounts(rows);
+    assert.equal(counts.all, rows.length);
+    assert.ok(counts.notes >= 1);
+    assert.ok(counts.messages >= 1);
+    assert.ok(counts.money >= 1);
+    assert.ok(counts.photos >= 1);
+    assert.ok(counts.system >= 1);
+
+    const notes = filterDiaryFeed(feed, "notes");
+    const photos = filterDiaryFeed(feed, "photos");
+    const system = filterDiaryFeed(feed, "system");
+    const everything = filterDiaryFeed(feed, "all");
+
+    assert.deepEqual(notes.map((item) => item.id), ["note"]);
+    assert.equal(photos.length, 1);
+    assert.equal(photos[0].type, "photo_roll");
+    assert.equal(photos[0].thumbs?.length, 2);
+    assert.equal(system.length, 1);
+    assert.equal(system[0].type, "system_roll");
+    assert.match(system[0].summary || "", /2 system updates/);
+    assert.equal(everything.length, feed.length);
+    // Switching filters replaces the previous set. It does not add to it.
+    const noteIds = new Set(notes.flatMap((item) => item.entries.map((row) => row.id)));
+    for (const item of photos) {
+      for (const row of item.entries) assert.equal(noteIds.has(row.id), false);
+    }
+    assert.deepEqual(diaryFilterCounts(rows), counts);
   });
 });

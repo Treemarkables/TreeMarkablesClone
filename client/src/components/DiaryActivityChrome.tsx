@@ -12,13 +12,14 @@ import {
   StickyNote,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type {
-  DiaryFilter,
-  DiaryIcon,
-  DiaryPresentation,
-  JobNextAction,
-  JobWhereAt,
-  ProgressStep,
+import {
+  nextDiaryFilter,
+  type DiaryFilter,
+  type DiaryIcon,
+  type DiaryPresentation,
+  type JobNextAction,
+  type JobWhereAt,
+  type ProgressStep,
 } from "@/components/diaryActivity";
 
 const FILTERS: Array<{ id: DiaryFilter; label: string }> = [
@@ -232,19 +233,27 @@ export function DiaryFilterBar({
   onMic: () => void;
 }) {
   return (
-    <div className="mt-2 flex items-end gap-1 px-1">
-      <div className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto" data-testid="diary-filters">
+    <div className="mt-2 flex flex-wrap items-end gap-1 px-1">
+      <div
+        className="order-1 flex w-full min-w-0 items-end gap-0.5 overflow-x-auto md:order-none md:w-auto md:flex-1"
+        role="tablist"
+        aria-label="Diary filters"
+        data-testid="diary-filters"
+      >
         {FILTERS.map((tab) => {
           const on = filter === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
-              onClick={() => onFilter(tab.id)}
-              className={`shrink-0 border-b-2 px-2 py-1.5 text-[13px] ${
-                on ? "border-[#09090B] font-semibold text-[#09090B]" : "border-transparent text-[#71717A]"
+              role="tab"
+              aria-selected={on}
+              onClick={() => onFilter(nextDiaryFilter(filter, tab.id))}
+              className={`shrink-0 border-b-2 px-1 py-1.5 text-[13px] md:px-2 ${
+                on ? "border-[#09090B] font-semibold text-[#09090B]" : "border-transparent font-medium text-[#71717A]"
               }`}
               data-testid={`diary-filter-${tab.id}`}
+              data-active={on ? "true" : "false"}
             >
               {tab.label}
               <span className="ml-1 text-[11px] font-medium text-[#A1A1AA]">{counts[tab.id]}</span>
@@ -252,7 +261,7 @@ export function DiaryFilterBar({
           );
         })}
       </div>
-      <div className="flex shrink-0 items-center gap-1 pb-1">
+      <div className="order-2 flex shrink-0 items-center gap-1 pb-1 md:order-none">
         <Button
           type="button"
           size="sm"
