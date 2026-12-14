@@ -3475,28 +3475,8 @@ export function JobDiarySection({
                         ) : (
                           <>
                             {invoiceActivity ? (
-                              <div className="text-xs text-gray-700 dark:text-gray-300 space-y-1">
-                                <div className="whitespace-pre-line break-words">
-                                  {cleanDiaryContent(entry.content, entry.type) || entry.title}
-                                </div>
-                                {docInfo?.type === "invoice" &&
-                                docInfo.number &&
-                                docInfo.number !== "latest" ? (
-                                  <Button
-                                    size="sm"
-                                    variant="link"
-                                    className="h-auto p-0 text-xs"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      if (onInvoiceClick) {
-                                        onInvoiceClick(docInfo.number);
-                                      }
-                                    }}
-                                    data-testid="button-view-invoice-link"
-                                  >
-                                    Invoice #{docInfo.number}
-                                  </Button>
-                                ) : null}
+                              <div className="text-xs text-gray-700 dark:text-gray-300 whitespace-pre-line break-words">
+                                {cleanDiaryContent(entry.content, entry.type) || entry.title}
                               </div>
                             ) : entry.type === "email" &&
                             docInfo?.type === "invoice" ? (
