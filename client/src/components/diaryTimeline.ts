@@ -198,6 +198,28 @@ export function emailBubbleMessage(entry: {
   return { text: messageText, isSent, isReceived, recipientInfo };
 }
 
+/**
+ * System invoice ledger rows, not customer mail.
+ *
+ * "Invoice Created" was stored as entryType "email" so an older icon path
+ * could recognise it. The chat bubble then labels every email whose title
+ * does not contain "sent" as "received", so those rows read "Email received".
+ * Draft-invoice rows use the same title. "Invoice emailed" / "Invoice texted"
+ * are the follow-up sender and have the same problem. A real "Invoice Sent: …"
+ * email keeps the bubble: its title contains "sent".
+ */
+export function isInvoiceActivityEntry(entry: {
+  title?: string | null;
+  metadata?: { action?: string | null } | null;
+}): boolean {
+  const title = (entry.title || "").trim();
+  if (/^(invoice created|invoice emailed|invoice texted)$/i.test(title)) return true;
+  if (entry.metadata?.action !== "invoice_created") return false;
+  const lower = title.toLowerCase();
+  if (lower.startsWith("email ") || lower.startsWith("re:") || /\breply\b/.test(lower)) return false;
+  return true;
+}
+
 /** Photo object paths stored on a diary row. photos[] wins; photoUrl is the legacy single. */
 export function emailEntryPhotoUrls(entry: {
   photos?: readonly string[] | null;

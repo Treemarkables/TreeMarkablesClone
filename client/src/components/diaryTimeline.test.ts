@@ -13,6 +13,7 @@ import {
   describeDiaryFailure,
   emailBubbleMessage,
   emailEntryPhotoUrls,
+  isInvoiceActivityEntry,
   entryFailureDetail,
   fetchDiaryTimelineSources,
   formatDiaryTimestamp,
@@ -466,5 +467,34 @@ describe("job diary shapes from a blank-description Apple Mail reply", () => {
     assert.match(cleaned, /Thanks, that works/);
     const quoted = "See you then.\nOn 24 Sep 2026, at 7:01 PM, Alex <user@example.com> wrote:";
     assert.equal(stripTrailingOnWrote(quoted), "See you then.");
+  });
+});
+
+describe("invoice ledger rows are not inbound mail", () => {
+  it("recognises invoice created, emailed, and texted titles", () => {
+    assert.equal(isInvoiceActivityEntry({ title: "Invoice Created" }), true);
+    assert.equal(isInvoiceActivityEntry({ title: "Invoice created", metadata: { action: "invoice_created" } }), true);
+    assert.equal(isInvoiceActivityEntry({ title: "Invoice emailed" }), true);
+    assert.equal(isInvoiceActivityEntry({ title: "Invoice texted" }), true);
+  });
+
+  it("leaves customer replies and real sent-invoice emails in the bubble", () => {
+    assert.equal(
+      isInvoiceActivityEntry({ title: "Email reply: Re: Invoice created yesterday" }),
+      false,
+    );
+    assert.equal(
+      isInvoiceActivityEntry({
+        title: "Email from Alex Morgan",
+        metadata: { action: "invoice_created" },
+      }),
+      false,
+    );
+    assert.equal(isInvoiceActivityEntry({ title: "Invoice Sent: INV-2026-12-000042" }), false);
+    const sent = emailBubbleMessage({ title: "Invoice Sent: INV-2026-12-000042", content: "Invoice sent to alex@example.com" });
+    assert.equal(sent.isSent, true);
+    const created = emailBubbleMessage({ title: "Invoice Created", content: "Invoice INV-2026-12-000042 created for $860.00" });
+    assert.equal(created.isSent, false);
+    assert.equal(created.isReceived, false);
   });
 });
