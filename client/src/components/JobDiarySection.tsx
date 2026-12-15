@@ -99,6 +99,9 @@ import {
   fetchPhotoAnnotationsBatch,
 } from "@/lib/photoAnnotations";
 import { applyAnnotationBatch } from "@/lib/photoAnnotationLookup";
+import { cn } from "@/lib/utils";
+import { DiaryVariantView } from "@/components/diaryVariants/DiaryVariantView";
+import type { DiaryVariantId } from "@/components/diaryVariants/sampleDiary";
 import { MdStickyNote2, MdEmail } from "react-icons/md";
 
 // ── Email-thread helpers ────────────────────────────────────────────────────
@@ -669,6 +672,11 @@ interface JobDiarySectionProps {
    * inner scroller is the one that moves.
    */
   embedded?: boolean;
+  /**
+   * Layout preview. Leave this unset and the live diary renders as it does today.
+   * 1–5 are sample-data layouts for comparison. They do not read or write the job.
+   */
+  variant?: DiaryVariantId;
   onQuoteClick?: (quoteNumber: string) => void;
   onInvoiceClick?: (invoiceNumber: string) => void;
   onProposalClick?: (proposalNumber: string) => void;
@@ -956,7 +964,7 @@ function EmailDiaryPhotoRow({
   );
 }
 
-export function JobDiarySection({
+function JobDiarySectionLive({
   jobId,
   customerId,
   customerEmail,
@@ -4464,5 +4472,22 @@ export function JobDiarySection({
     <PullToRefresh onRefresh={handleRefresh} enabled={false}>
       {diary}
     </PullToRefresh>
+  );
+}
+
+export function JobDiarySection(props: JobDiarySectionProps) {
+  if (!props.variant) {
+    return <JobDiarySectionLive {...props} />;
+  }
+  return (
+    <div
+      className={cn(
+        "flex min-h-0 flex-col",
+        props.embedded ? "min-h-[70vh]" : "h-full",
+        props.className,
+      )}
+    >
+      <DiaryVariantView variant={props.variant} />
+    </div>
   );
 }
