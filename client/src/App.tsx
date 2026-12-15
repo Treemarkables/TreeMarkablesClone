@@ -76,6 +76,7 @@ const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
 const JobDashboard = lazy(() => import("@/pages/JobDashboard"));
 const TodayDashboard = lazy(() => import("@/pages/TodayDashboard"));
 const JobCardPreview = lazy(() => import("@/pages/JobCardPreview"));
+const DiaryPreview = lazy(() => import("@/pages/DiaryPreview"));
 const MetricsDashboard = lazy(() => import("@/pages/MetricsDashboard"));
 const CouncilTurnaround = lazy(() => import("@/pages/CouncilTurnaround"));
 const Tasks = lazy(() => import("@/pages/Tasks"));
@@ -288,6 +289,7 @@ const PublicReviewPage = withPublicBoot(PublicReview);
 const PublicTimelinePage = withPublicBoot(PublicTimeline);
 const PublicWatchVideo = withPublicBoot(WatchVideo);
 const PublicNotFound = withPublicBoot(NotFound);
+const PublicDiaryPreview = withPublicBoot(DiaryPreview);
 import { useIsMobile } from "@/hooks/use-mobile";
 import { NotificationBell } from "@/components/NotificationBell";
 import { InstallPrompt } from "@/components/InstallPrompt";
@@ -1355,6 +1357,8 @@ function Router() {
       <Route path="/summer-offer" component={PublicSummerOffer}/>
       <Route path="/contact" component={PublicContact}/>
       <Route path="/privacy-policy" component={PublicPrivacyPolicy}/>
+      {/* Sample diary layouts. The live job diary is unchanged. */}
+      <Route path="/dev/diary-preview" component={PublicDiaryPreview}/>
       
       {/* Redirect /dashboard to /dispatch for convenience (default landing page) */}
       <Route path="/dashboard">
