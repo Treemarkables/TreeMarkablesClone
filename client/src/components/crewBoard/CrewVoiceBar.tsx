@@ -16,7 +16,6 @@ export function CrewVoiceBar({
   onMovePerson,
   onAssignJob,
   onJoin,
-  tone = "bar",
 }: {
   staff: CrewStaff[];
   jobs: CrewBoardJob[];
@@ -25,7 +24,6 @@ export function CrewVoiceBar({
   onMovePerson: (employeeId: string, toCrewDayId: string | null, fromTime: string | null) => void;
   onAssignJob: (jobId: string, crewDayId: string, startTime: string) => void;
   onJoin: (fromCrewDayId: string, intoCrewDayId: string, fromTime: string) => void;
-  tone?: "bar" | "inline";
 }) {
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
@@ -95,7 +93,7 @@ export function CrewVoiceBar({
   }
 
   return (
-    <div className={tone === "inline" ? "px-3 py-2" : "border-b bg-card px-3 py-2"} data-testid="crew-voice-bar">
+    <div className="border-b bg-card px-3 py-2" data-testid="crew-voice-bar">
       <form
         className="flex items-center gap-2"
         onSubmit={(event) => {

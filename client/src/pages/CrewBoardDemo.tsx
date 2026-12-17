@@ -14,7 +14,6 @@ import {
 } from "@shared/crewAllocation";
 import { useToast } from "@/hooks/use-toast";
 import { CrewBoardView, type CrewBoardJob } from "@/components/crewBoard/CrewBoardView";
-import type { SnapshotLook } from "@/components/crewBoard/CrewSnapshot";
 import {
   DEMO_DATE,
   DEMO_TEMPLATE,
@@ -108,14 +107,9 @@ export default function CrewBoardDemo() {
     unscheduled: job.nzDate !== date,
   }));
 
-  const lookParam = new URLSearchParams(window.location.search).get("look");
-  const initialLook: SnapshotLook =
-    lookParam === "dispatch" || lookParam === "brief" || lookParam === "whiteboard" ? lookParam : "whiteboard";
-
   return (
     <div className="h-[100dvh] bg-background">
       <CrewBoardView
-        initialLook={initialLook}
         dateLabel={dayLabel(date)}
         staff={DEMO_STAFF}
         jobs={boardJobs}
