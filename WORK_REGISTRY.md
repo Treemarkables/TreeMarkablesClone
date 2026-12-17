@@ -18,6 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
+- Job description clear — branch `cursor/job-description-clear-531c` — 2026-12-17 — Clearing Job Description (and Internal Notes) on the job card sends `_clearFields` so the empty-value safeguard does not restore the old text on save or refetch. No schema. Do not merge — main autodeploys.
 - Complete, Invoice & Xero — branch `cursor/complete-invoice-and-xero-e934` — 2026-12-17 — New job-card button beside Complete & Invoice that marks the job complete, emails the invoice, and sends it to Xero. The original 2-step button (complete + email, then ask about Xero) stays. A Xero miss does not undo the job or the emailed invoice. No schema. Do not merge — main autodeploys. [PR #684]
 - Restore original job diary — branch `cursor/revert-job-diary-redesign-ce85` — 2026-12-14 — Revert the design-C diary (status strip, NEXT bar, filters, activity chrome) so the job card is Timeline and Photos again. Invoice-created rows stay off the inbound-email bubble. No schema. Do not merge — main autodeploys. [PR #682]
 - Screenshot lead extract — branch `cursor/screenshot-extract-fix-4359` — 2026-12-11 — Retired gpt-5/o3 calls move to gpt-6.2-sol (OPENAI_MODEL_DEFAULT), including screenshot and paste-text extraction. No schema. Do not merge — main autodeploys. [PR #677]

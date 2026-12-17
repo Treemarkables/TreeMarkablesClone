@@ -43,6 +43,7 @@ import {
   videoWalkthroughLine,
   watchUrlForVideo,
 } from "@shared/videoJobDescription";
+import { shouldStripEmptyJobText } from "@shared/jobFieldPreserve";
 import { customerFacingInvoiceDescription } from "../client/src/lib/invoiceJobDescription";
 import { facebookGraphUrl, readFacebookPageAccessToken, redactFacebookSecrets } from "./config/facebookGraph";
 import { checkFacebookConnection, loadFacebookPageReviews } from "./services/reviewsService";
@@ -6890,7 +6891,6 @@ Use empty string if a field cannot be determined.`
       // RC9 FIX: Honour `_clearFields`. The earlier rationale assumed a separate PATCH
       // wrote "" to the DB before this PUT — but auto-save IS this PUT, and stripping
       // here without checking `_clearFields` made deliberate clears silently no-op.
-      const earlyClears: string[] = Array.isArray(req.body._clearFields) ? req.body._clearFields : [];
       const contactFieldsToProtect = [
         'jobContactEmail', 'billingContactEmail',
         'jobContactMobile', 'jobContactPhone',
@@ -6898,10 +6898,10 @@ Use empty string if a field cannot be determined.`
         'description', 'internalNotes',
       ];
       for (const contactField of contactFieldsToProtect) {
-        if (earlyClears.includes(contactField)) continue;
-        const rawVal = req.body[contactField];
-        const isEmpty = rawVal === '' || rawVal === null || rawVal === undefined;
-        if (isEmpty && contactField in req.body) {
+        // Empty description/internalNotes stay in the body only when the
+        // client lists them in _clearFields. Otherwise the previous text
+        // is kept and the job card paints it back after save.
+        if (shouldStripEmptyJobText(contactField, req.body)) {
           console.log(`🔒 RC6/RC7/RC8: Stripping empty "${contactField}" from PUT body to preserve DB value`);
           delete processedBody[contactField];
         }
