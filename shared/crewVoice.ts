@@ -149,7 +149,7 @@ function peelTime(text: string): { rest: string; clock: string | null; error: st
 
 function morningCrew(employeeId: string, ctx: VoiceContext): { kind: "one"; crew: VoiceCrew } | { kind: "none" } | { kind: "many" } {
   const ids = ctx.morningMembers.filter((member) => member.employeeId === employeeId).map((member) => member.crewDayId);
-  const unique = [...new Set(ids)];
+  const unique = Array.from(new Set(ids));
   if (unique.length === 0) return { kind: "none" };
   if (unique.length > 1) return { kind: "many" };
   const crew = ctx.crews.find((item) => item.id === unique[0]);
