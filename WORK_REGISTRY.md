@@ -18,6 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
+- Complete, Invoice & Xero — branch `cursor/complete-invoice-and-xero-e934` — 2026-12-17 — New job-card button beside Complete & Invoice that marks the job complete, emails the invoice, and sends it to Xero. The original 2-step button (complete + email, then ask about Xero) stays. A Xero miss does not undo the job or the emailed invoice. No schema. Do not merge — main autodeploys.
 - Restore original job diary — branch `cursor/revert-job-diary-redesign-ce85` — 2026-12-14 — Revert the design-C diary (status strip, NEXT bar, filters, activity chrome) so the job card is Timeline and Photos again. Invoice-created rows stay off the inbound-email bubble. No schema. Do not merge — main autodeploys. [PR #682]
 - Screenshot lead extract — branch `cursor/screenshot-extract-fix-4359` — 2026-12-11 — Retired gpt-5/o3 calls move to gpt-6.2-sol (OPENAI_MODEL_DEFAULT), including screenshot and paste-text extraction. No schema. Do not merge — main autodeploys. [PR #677]
 - Invoice discount — branch `cursor/invoice-discount-6cb1` — 2026-12-11 — Whole-invoice discount (fixed or percent) and optional per-line Disc % on the invoice builder, PDF, email, and customer invoice. Nullable invoices.discount_amount/type/value via boot migration. A discounted proposal fills those fields instead of a negative line. Do not merge — main autodeploys. [PR #673]

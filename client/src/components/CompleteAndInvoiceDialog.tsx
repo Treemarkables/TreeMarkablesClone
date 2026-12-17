@@ -20,6 +20,15 @@ import {
 import { invoiceDescriptionFromSources, invoiceJobDescriptionFromDraft } from "@/lib/invoiceJobDescription";
 import { invoiceMoneyTotals } from "@shared/invoiceDiscount";
 import { readJobDescriptionDraft } from "@/lib/jobDescriptionDraft";
+import {
+  confirmButtonLabel,
+  flowResultCopy,
+  planXeroSend,
+  runCompleteAndInvoice,
+  xeroFailureMessage,
+  xeroPlanReviewLine,
+  type XeroOutcome,
+} from "@/lib/completeAndInvoiceFlow";
 
 // One-button "job's done" flow: mark the job complete, generate the invoice
 // (same line items the InvoiceBuilder would pre-fill), email it to the
@@ -35,9 +44,14 @@ interface CompleteAndInvoiceDialogProps {
   onOpenInvoiceBuilder: () => void;
   /** The job card's existing Send-to-Xero mutation (owns its own error toast). */
   sendToXero: () => Promise<unknown>;
+  /**
+   * The 3-step button. Same complete + email sequence, then send to Xero
+   * without a second confirm. The 2-step button leaves this unset.
+   */
+  alsoSendToXero?: boolean;
 }
 
-type Step = "review" | "working" | "xero" | "done";
+type Step = "review" | "working" | "xero" | "done" | "result";
 
 const formatNzd = (n: number) =>
   n.toLocaleString("en-NZ", { style: "currency", currency: "NZD" });
@@ -51,6 +65,7 @@ export function CompleteAndInvoiceDialog({
   onOpenChange,
   onOpenInvoiceBuilder,
   sendToXero,
+  alsoSendToXero = false,
 }: CompleteAndInvoiceDialogProps) {
   const queryClient = useQueryClient();
   const { can } = useAuth();
@@ -59,6 +74,7 @@ export function CompleteAndInvoiceDialog({
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [xeroSending, setXeroSending] = useState(false);
+  const [xeroOutcome, setXeroOutcome] = useState<XeroOutcome | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -67,8 +83,9 @@ export function CompleteAndInvoiceDialog({
       setError(null);
       setSentTo(null);
       setXeroSending(false);
+      setXeroOutcome(null);
     }
-  }, [open]);
+  }, [open, alsoSendToXero]);
 
   // Same query keys the job card + InvoiceBuilder use, so these are normally
   // cache hits. The job itself is always refetched on open — the button acts on
@@ -126,17 +143,27 @@ export function CompleteAndInvoiceDialog({
     enabled: open,
   });
 
-  const { data: xeroStatus } = useQuery<{ connected?: boolean }>({
+  const {
+    data: xeroStatus,
+    isError: xeroStatusError,
+    isFetched: xeroStatusFetched,
+  } = useQuery<{ connected?: boolean }>({
     queryKey: ["/api/xero/status"],
     enabled: open && can("plan:crew"),
   });
+
+  // The 3-step confirm must not run before we know whether Xero is connected,
+  // or a slow status check would skip a send that should have happened.
+  const waitingForXero =
+    alsoSendToXero && can("plan:crew") && !xeroStatusFetched && !xeroStatusError;
 
   const loading =
     loadingJob ||
     loadingCustomer ||
     loadingProposals ||
     loadingQuotes ||
-    loadingInvoices;
+    loadingInvoices ||
+    waitingForXero;
 
   // Coerce: these shared keys have been cached with inconsistent shapes.
   const proposals: any[] = useMemo(
@@ -220,6 +247,17 @@ export function CompleteAndInvoiceDialog({
   const xeroEligible =
     can("plan:crew") && !!xeroStatus?.connected && job?.xeroStatus !== "sent";
 
+  const xeroPlan = planXeroSend({
+    canSendToXero: can("plan:crew"),
+    connected: xeroStatusError
+      ? undefined
+      : xeroStatusFetched
+        ? !!xeroStatus?.connected
+        : undefined,
+    xeroStatus: job?.xeroStatus,
+    xeroInvoiceId: job?.xeroInvoiceId,
+  });
+
   const invalidate = () => {
     // ["/api/jobs"] and ["/api/invoices"] prefix-match the per-job keys.
     queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
@@ -234,86 +272,108 @@ export function CompleteAndInvoiceDialog({
     setError(null);
     setStep("working");
     try {
-      if (job.status !== "completed") {
-        setProgress("Marking job complete...");
-        await apiRequest("PUT", `/api/jobs/${jobId}`, { status: "completed" });
-      }
-
-      if (!alreadyIssued) {
-        let invoice = existingInvoice;
-        if (!invoice) {
-          setProgress("Creating invoice...");
-          const proposal = pickInvoiceSourceDocument(proposals);
-          const quote = pickInvoiceSourceDocument(quotes);
-          const paymentDays: number =
-            (businessSettings as any)?.data?.invoicePaymentDays ?? 7;
-          const res = await apiRequest(
-            "POST",
-            `/api/jobs/${jobId}/convert-to-invoice`,
-            {
-              invoiceType: "full",
-              customData: {
-                address,
-                contactName: contactName || undefined,
-                dueDate: new Date(Date.now() + paymentDays * 24 * 60 * 60 * 1000)
-                  .toISOString()
-                  .split("T")[0],
-                notes: job.notes || "",
-                description: invoiceDescriptionFromSources({
-                  hasProposal: !!proposal,
-                  proposalIntroduction: proposal?.introduction,
-                  hasQuote: !!quote,
-                  quoteDescription: quote?.description,
-                  jobDescription: invoiceJobDescriptionFromDraft(
-                    readJobDescriptionDraft(jobId),
-                    null,
-                    job.description,
-                  ),
-                }),
-                lineItems: lineItems.map((item) => ({
-                  description: item.description,
-                  quantity: item.quantity,
-                  rate: item.unitPrice,
-                  amount: item.total,
-                  category: item.category || "other",
-                  materialId: item.materialId,
-                  serviceId: item.serviceId,
-                  unitCost: item.unitCost,
-                })),
-                discountType: importedDiscount?.discountType ?? null,
-                discountValue: importedDiscount?.discountValue ?? null,
-                discountAmount: importedDiscount?.discountAmount ?? null,
-              },
-            },
-          );
-          const created = await res.json();
-          if (!created?.success || !created?.data?.id) {
-            throw new Error(created?.message || "Failed to create the invoice.");
-          }
-          invoice = created.data;
-        }
-
-        setProgress("Emailing invoice...");
-        const businessName: string =
-          (businessSettings as any)?.data?.businessName || "";
-        await apiRequest("POST", `/api/invoices/${invoice.id}/send-email`, {
-          to: recipient.trim(),
-          cc,
-          subject: `Invoice ${invoice.invoiceNumber}${businessName ? ` from ${businessName}` : ""}`,
-        });
-        setSentTo(recipient.trim());
-      }
+      const proposal = pickInvoiceSourceDocument(proposals);
+      const quote = pickInvoiceSourceDocument(quotes);
+      const paymentDays: number =
+        (businessSettings as { data?: { invoicePaymentDays?: number; businessName?: string } })?.data
+          ?.invoicePaymentDays ?? 7;
+      const businessName =
+        (businessSettings as { data?: { businessName?: string } })?.data?.businessName || "";
+      const outcome = await runCompleteAndInvoice({
+        jobId,
+        markComplete: job.status !== "completed",
+        createInvoice:
+          !alreadyIssued && !existingInvoice
+            ? {
+                invoiceType: "full",
+                customData: {
+                  address,
+                  contactName: contactName || undefined,
+                  dueDate: new Date(Date.now() + paymentDays * 24 * 60 * 60 * 1000)
+                    .toISOString()
+                    .split("T")[0],
+                  notes: job.notes || "",
+                  description: invoiceDescriptionFromSources({
+                    hasProposal: !!proposal,
+                    proposalIntroduction: proposal?.introduction,
+                    hasQuote: !!quote,
+                    quoteDescription: quote?.description,
+                    jobDescription: invoiceJobDescriptionFromDraft(
+                      readJobDescriptionDraft(jobId),
+                      null,
+                      job.description,
+                    ),
+                  }),
+                  lineItems: lineItems.map((item) => ({
+                    description: item.description,
+                    quantity: item.quantity,
+                    rate: item.unitPrice,
+                    amount: item.total,
+                    category: item.category || "other",
+                    materialId: item.materialId,
+                    serviceId: item.serviceId,
+                    unitCost: item.unitCost,
+                  })),
+                  discountType: importedDiscount?.discountType ?? null,
+                  discountValue: importedDiscount?.discountValue ?? null,
+                  discountAmount: importedDiscount?.discountAmount ?? null,
+                },
+              }
+            : null,
+        email: !alreadyIssued
+          ? {
+              existingInvoice: existingInvoice
+                ? { id: existingInvoice.id, invoiceNumber: existingInvoice.invoiceNumber }
+                : null,
+              to: recipient.trim(),
+              cc,
+              businessName,
+            }
+          : null,
+        // The 2-step button still stops here and asks. The 3-step button
+        // sends now. A skip (not connected, already sent, no plan) does not
+        // call Xero. A failed send does not undo the job or the email.
+        xero: !alsoSendToXero
+          ? { action: "omit" }
+          : xeroPlan.attempt
+            ? { action: "send", send: sendToXero }
+            : { action: "skip", reason: xeroPlan.reason },
+        request: (method, url, body) => apiRequest(method, url, body),
+        onProgress: setProgress,
+      });
 
       invalidate();
-      setStep(xeroEligible ? "xero" : "done");
-    } catch (err: any) {
+      setSentTo(outcome.emailedTo);
+      if (alsoSendToXero) {
+        setXeroOutcome(outcome.xero);
+        setStep("result");
+      } else {
+        setStep(xeroEligible ? "xero" : "done");
+      }
+    } catch (err: unknown) {
       // A half-finished run is safe to retry: the next pass finds the draft
       // invoice (or the completed status) and carries on from there.
       invalidate();
+      const record =
+        err && typeof err === "object"
+          ? (err as { message?: string; body?: { message?: string } })
+          : null;
       setError(
-        err?.body?.message || err?.message || "Something went wrong. Please try again.",
+        record?.body?.message || record?.message || "Something went wrong. Please try again.",
       );
       setStep("review");
+    }
+  };
+
+  const retryXero = async () => {
+    setXeroSending(true);
+    try {
+      await sendToXero();
+      setXeroOutcome({ status: "sent", message: "The invoice was sent to Xero." });
+    } catch (err: unknown) {
+      setXeroOutcome({ status: "failed", message: xeroFailureMessage(err) });
+    } finally {
+      setXeroSending(false);
     }
   };
 
@@ -342,8 +402,59 @@ export function CompleteAndInvoiceDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-md" data-testid="dialog-complete-and-invoice">
-        {step === "xero" || step === "done" ? (
+      <DialogContent
+        className="sm:max-w-md"
+        data-testid={alsoSendToXero ? "dialog-complete-invoice-and-xero" : "dialog-complete-and-invoice"}
+      >
+        {step === "result" && xeroOutcome ? (
+          <>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                {xeroOutcome.status === "failed" ||
+                (xeroOutcome.status === "skipped" && xeroOutcome.reason !== "already_sent") ? (
+                  <AlertCircle className="h-5 w-5 text-destructive" />
+                ) : (
+                  <CheckCircle className="h-5 w-5 text-emerald-600" />
+                )}
+                {flowResultCopy({ emailedTo: sentTo, invoiceNumber, xero: xeroOutcome }).title}
+              </DialogTitle>
+              <DialogDescription className="sr-only">
+                {flowResultCopy({ emailedTo: sentTo, invoiceNumber, xero: xeroOutcome }).lines.join(" ")}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2 text-sm" data-testid="text-complete-invoice-xero-result">
+              {flowResultCopy({ emailedTo: sentTo, invoiceNumber, xero: xeroOutcome }).lines.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+            <DialogFooter>
+              {xeroOutcome.status === "failed" ? (
+                <Button
+                  variant="outline"
+                  onClick={() => onOpenChange(false)}
+                  disabled={xeroSending}
+                  data-testid="button-done"
+                >
+                  Done
+                </Button>
+              ) : null}
+              {xeroOutcome.status === "failed" ? (
+                <Button
+                  onClick={retryXero}
+                  disabled={xeroSending}
+                  data-testid="button-retry-xero"
+                >
+                  {xeroSending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  {xeroSending ? "Sending to Xero..." : "Try Xero again"}
+                </Button>
+              ) : (
+                <Button onClick={() => onOpenChange(false)} data-testid="button-done">
+                  Done
+                </Button>
+              )}
+            </DialogFooter>
+          </>
+        ) : step === "xero" || step === "done" ? (
           <>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
@@ -387,10 +498,15 @@ export function CompleteAndInvoiceDialog({
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>Complete &amp; invoice</DialogTitle>
+              <DialogTitle>
+                {alsoSendToXero ? "Complete, invoice & Xero" : "Complete & invoice"}
+              </DialogTitle>
               <DialogDescription>
-                Marks the job complete, creates the invoice and emails it to the
-                customer.
+                {alsoSendToXero
+                  ? xeroPlan.attempt
+                    ? "Marks the job complete, emails the invoice to the customer, and sends it to Xero."
+                    : "Marks the job complete and emails the invoice to the customer."
+                  : "Marks the job complete, creates the invoice and emails it to the customer."}
               </DialogDescription>
             </DialogHeader>
 
@@ -453,6 +569,11 @@ export function CompleteAndInvoiceDialog({
                   <span className="text-muted-foreground">Total incl. GST</span>
                   <span className="font-semibold tabular-nums">{formatNzd(total)}</span>
                 </div>
+                {alsoSendToXero && (
+                  <p className="border-t border-border pt-2 text-muted-foreground" data-testid="text-xero-plan">
+                    {xeroPlanReviewLine(xeroPlan)}
+                  </p>
+                )}
               </div>
             )}
 
@@ -477,16 +598,21 @@ export function CompleteAndInvoiceDialog({
               <Button
                 onClick={run}
                 disabled={busy || loading || !job || !!blocker}
-                data-testid="button-run-complete-and-invoice"
+                data-testid={
+                  alsoSendToXero
+                    ? "button-run-complete-invoice-and-xero"
+                    : "button-run-complete-and-invoice"
+                }
               >
                 {step === "working" && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                {step === "working"
-                  ? progress
-                  : !alreadyIssued
-                    ? "Send invoice"
-                    : job?.status === "completed"
-                      ? "Continue"
-                      : "Mark complete"}
+                {confirmButtonLabel({
+                  working: step === "working",
+                  progress,
+                  alsoSendToXero,
+                  alreadyIssued,
+                  jobStatus: job?.status,
+                  willSendToXero: xeroPlan.attempt,
+                })}
               </Button>
             </DialogFooter>
           </>

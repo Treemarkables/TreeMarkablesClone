@@ -161,6 +161,10 @@ export interface JobCardDesktopProps {
     profitTracker?: () => void;
     /** One-button complete → invoice → email → "send to Xero too?" flow. */
     completeAndInvoice?: () => void;
+    /** Same complete + email sequence, then send to Xero without asking. */
+    completeInvoiceAndXero?: () => void;
+    /** True while a Xero send is in flight, so this button can't start a second one. */
+    completeInvoiceAndXeroPending?: boolean;
     sendToXero?: () => void;
     /** True while the send-to-Xero request is in flight — drives the
      *  menu item's "Sending…" state so a click gives visible feedback. */
@@ -477,13 +481,14 @@ export function JobCardDesktop({
     tileFg: string,
     onClick?: () => void,
     disabled?: boolean,
+    testId?: string,
   ) => (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
       className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-secondary text-sm font-semibold text-foreground disabled:opacity-40"
-      data-testid={`job-card-desktop-action-${label.toLowerCase().replace(/\s+/g, "-")}`}
+      data-testid={testId ?? `job-card-desktop-action-${label.toLowerCase().replace(/\s+/g, "-")}`}
     >
       <span className={`w-8 h-8 rounded-xl ${tileBg} ${tileFg} grid place-items-center`}>
         <Icon className="w-4 h-4" />
@@ -740,15 +745,15 @@ export function JobCardDesktop({
             need parent wiring (the document modals live in GlobalJobCard)
             — they fall back to a "not wired up" toast on the unusual path
             where no actions prop is supplied. */}
-        <div className="bg-card border-t border-border px-6 py-3 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-2">
+        <div className="bg-card border-t border-border px-6 py-3 flex items-center justify-between gap-2 flex-wrap flex-shrink-0">
+          <div className="flex items-center gap-2 flex-wrap">
             {actionBtn("Photo", Camera, "bg-primary", "text-primary-foreground", handlePhoto)}
             {actionBtn("Call", Phone, "bg-primary", "text-primary-foreground", handleCall, !phoneForCall && !actions?.call)}
             {actionBtn("SMS", MessageSquare, "bg-primary", "text-primary-foreground", handleSms)}
             {actionBtn("Email", Mail, "bg-primary", "text-primary-foreground", handleEmail)}
             {actionBtn("On way", Navigation, "bg-primary", "text-primary-foreground", () => setShowOnMyWay(true), !phoneForCall)}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
             {actionBtn("Quote", FileText, "bg-brand-lime", "text-brand-lime-foreground", handleQuote)}
             {actionBtn("Invoice", CreditCard, "bg-brand-lime", "text-brand-lime-foreground", handleInvoice)}
             {actionBtn("Proposal", FilePen, "bg-brand-lime", "text-brand-lime-foreground", handleProposal)}
@@ -756,6 +761,17 @@ export function JobCardDesktop({
                 the dialog asks whether to push it to Xero too. */}
             {actions?.completeAndInvoice &&
               actionBtn("Complete & Invoice", CheckCircle, "bg-brand-lime", "text-brand-lime-foreground", actions.completeAndInvoice)}
+            {/* Same two steps, then send to Xero. Stays next to the 2-step button. */}
+            {actions?.completeInvoiceAndXero &&
+              actionBtn(
+                "Complete, Invoice & Xero",
+                Send,
+                "bg-brand-lime",
+                "text-brand-lime-foreground",
+                actions.completeInvoiceAndXero,
+                actions.completeInvoiceAndXeroPending,
+                "job-card-desktop-action-complete-invoice-and-xero",
+              )}
 
             {/* More menu — items render only if their handler is supplied,
                 so the menu shrinks gracefully if the parent doesn't wire
