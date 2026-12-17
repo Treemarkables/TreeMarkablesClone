@@ -765,7 +765,7 @@ export function GlobalJobCard({
   // Booking cancellation state
   const [cancelBookingDialogOpen, setCancelBookingDialogOpen] = useState(false);
   const [showXeroResetConfirm, setShowXeroResetConfirm] = useState(false);
-  const [showCompleteAndInvoice, setShowCompleteAndInvoice] = useState(false);
+  const [completeInvoiceMode, setCompleteInvoiceMode] = useState<null | "invoice" | "invoice-and-xero">(null);
   const [bookingToCancel, setBookingToCancel] = useState<string | null>(null);
 
   // Call picker state — shown when both job contact and tenant have a number
@@ -10759,7 +10759,10 @@ The Treemarkables Team`;
     timeTracking: () => setIsTimeTrackingOpen(true),
     profitTracker: () => setIsProfitTrackerOpen(true),
     // One-button "job's done": complete → invoice → email → ask about Xero.
-    completeAndInvoice: () => setShowCompleteAndInvoice(true),
+    completeAndInvoice: () => setCompleteInvoiceMode("invoice"),
+    // Same sequence, then send to Xero. The original button stays beside it.
+    completeInvoiceAndXero: () => setCompleteInvoiceMode("invoice-and-xero"),
+    completeInvoiceAndXeroPending: sendToXeroMutation.isPending,
     sendToXero: handleSendToXeroClick,
     // Lets the cards render a live "Sending…" state on their Xero buttons —
     // previously a tap gave zero feedback until the toast (or nothing at all
@@ -12071,8 +12074,11 @@ The Treemarkables Team`;
       {editingJob?.id && (
         <CompleteAndInvoiceDialog
           jobId={editingJob.id}
-          open={showCompleteAndInvoice}
-          onOpenChange={setShowCompleteAndInvoice}
+          open={completeInvoiceMode !== null}
+          alsoSendToXero={completeInvoiceMode === "invoice-and-xero"}
+          onOpenChange={(next) => {
+            if (!next) setCompleteInvoiceMode(null);
+          }}
           onOpenInvoiceBuilder={() => setIsInvoiceModalOpen(true)}
           sendToXero={() => sendToXeroMutation.mutateAsync()}
         />

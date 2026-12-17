@@ -143,6 +143,10 @@ export interface JobCardMobileProps {
     queueJob?: () => void;
     /** One-button complete → invoice → email → "send to Xero too?" flow. */
     completeAndInvoice?: () => void;
+    /** Same complete + email sequence, then send to Xero without asking. */
+    completeInvoiceAndXero?: () => void;
+    /** True while a Xero send is in flight, so this tile can't start a second one. */
+    completeInvoiceAndXeroPending?: boolean;
     sendToXero?: () => void;
     /** True while the send-to-Xero request is in flight — drives the
      *  tile's "Sending…" state so a tap gives visible feedback. */
@@ -594,6 +598,21 @@ export function JobCardMobile({
                     colour="green"
                     onClick={actions.completeAndInvoice}
                     testId="action-tile-complete-and-invoice"
+                  />
+                )}
+                {actions?.completeInvoiceAndXero && (
+                  <ActionTile
+                    label={
+                      actions.completeInvoiceAndXeroPending
+                        ? "Sending..."
+                        : "Complete, Invoice & Xero"
+                    }
+                    icon={actions.completeInvoiceAndXeroPending ? Loader2 : Send}
+                    colour="green"
+                    iconSpin={actions.completeInvoiceAndXeroPending}
+                    disabled={actions.completeInvoiceAndXeroPending}
+                    onClick={actions.completeInvoiceAndXero}
+                    testId="action-tile-complete-invoice-and-xero"
                   />
                 )}
                 <ActionTile label="Proposal" icon={FilePen} colour="red" onClick={actions?.proposal ?? actionStub("Proposal")} />
