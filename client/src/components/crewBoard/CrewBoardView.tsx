@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, MapPin, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CrewSnapshot, SNAPSHOT_LOOKS, type SnapshotLook } from "./CrewSnapshot";
+import { CrewVoiceBar } from "./CrewVoiceBar";
 import {
   Dialog,
   DialogContent,
@@ -46,6 +48,11 @@ export interface CrewBoardJob {
   assignedEmployeeIds: string[];
   /** Not booked on the day currently open. */
   unscheduled: boolean;
+  jobNumber?: string | null;
+  customerName?: string | null;
+  /** One-line work summary. The title is used when this is empty. */
+  summary?: string | null;
+  equipment?: string[];
 }
 
 type Panel =
@@ -117,6 +124,7 @@ export function CrewBoardView({
   hasDefault,
   pending,
   showJobRail,
+  initialLook = "whiteboard",
   onPreviousDay,
   onNextDay,
   onToday,
@@ -138,6 +146,7 @@ export function CrewBoardView({
   hasDefault: boolean;
   pending: boolean;
   showJobRail: boolean;
+  initialLook?: SnapshotLook;
   onPreviousDay: () => void;
   onNextDay: () => void;
   onToday: () => void;
@@ -170,6 +179,8 @@ export function CrewBoardView({
   const [choiceCrew, setChoiceCrew] = useState("unassigned");
   const [choiceTime, setChoiceTime] = useState("07:30");
   const dragRef = useRef<{ kind: "job" | "person"; id: string; hours: number } | null>(null);
+  const [layout, setLayout] = useState<"snapshot" | "timeline">("snapshot");
+  const [look, setLook] = useState<SnapshotLook>(initialLook);
 
   useEffect(() => {
     if (!panel) return;
@@ -409,6 +420,20 @@ export function CrewBoardView({
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={onToday} data-testid="crew-today">Today</Button>
         <div className="flex w-full flex-wrap gap-1.5 lg:ml-auto lg:w-auto lg:flex-nowrap">
+          <Button type="button" size="sm" variant={layout === "snapshot" ? "default" : "outline"} onClick={() => setLayout("snapshot")} data-testid="button-layout-snapshot">Snapshot</Button>
+          <Button type="button" size="sm" variant={layout === "timeline" ? "default" : "outline"} onClick={() => setLayout("timeline")} data-testid="button-layout-timeline">Timeline</Button>
+          {layout === "snapshot" && SNAPSHOT_LOOKS.map((item) => (
+            <Button
+              key={item.id}
+              type="button"
+              size="sm"
+              variant={look === item.id ? "default" : "outline"}
+              onClick={() => setLook(item.id)}
+              data-testid={`button-look-${item.id}`}
+            >
+              {item.label}
+            </Button>
+          ))}
           <Button type="button" variant="outline" size="sm" disabled={pending} onClick={onCopyYesterday} data-testid="button-copy-yesterday">Copy yesterday</Button>
           <Button type="button" variant="outline" size="sm" disabled={pending || !hasDefault} onClick={onApplyDefault} data-testid="button-usual-crews">Usual crews</Button>
           <Button type="button" variant="outline" size="sm" disabled={pending || state.crews.length === 0} onClick={onSaveDefault} data-testid="button-save-usual">Save as usual</Button>
@@ -441,7 +466,13 @@ export function CrewBoardView({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 px-3 py-2">
+      {layout === "snapshot" && (
+        <p className="px-3 pt-2 text-xs font-medium text-muted-foreground" data-testid="look-blurb">
+          {SNAPSHOT_LOOKS.find((item) => item.id === look)?.blurb}
+        </p>
+      )}
+
+      {layout !== "snapshot" && <div className="grid grid-cols-3 gap-2 px-3 py-2">
         <div className="rounded-2xl border bg-card px-3 py-2">
           <div className="text-[11px] font-semibold text-muted-foreground">Jobs today</div>
           <div className="text-lg font-semibold">{scheduled.length}</div>
@@ -454,9 +485,41 @@ export function CrewBoardView({
           <div className="text-[11px] font-semibold text-muted-foreground">Unassigned</div>
           <div className="text-lg font-semibold">{unassigned.length}</div>
         </div>
-      </div>
+      </div>}
 
-      <div className="hidden min-h-0 flex-1 lg:flex">
+      {layout === "snapshot" ? (
+        <CrewSnapshot
+          look={look}
+          staff={staff}
+          jobs={jobs}
+          state={state}
+          onOpenAssign={(jobId) => setPanel({ kind: "assign", jobId })}
+          voice={(
+            <CrewVoiceBar
+              staff={staff}
+              jobs={jobs}
+              state={state}
+              pending={pending}
+              tone={look === "dispatch" ? "inline" : "bar"}
+              onMovePerson={onMovePerson}
+              onAssignJob={onAssignJob}
+              onJoin={onJoin}
+            />
+          )}
+        />
+      ) : (
+        <CrewVoiceBar
+          staff={staff}
+          jobs={jobs}
+          state={state}
+          pending={pending}
+          onMovePerson={onMovePerson}
+          onAssignJob={onAssignJob}
+          onJoin={onJoin}
+        />
+      )}
+
+      <div className={layout === "timeline" ? "hidden min-h-0 flex-1 lg:flex" : "hidden"}>
         <div className="flex min-w-0 flex-1 flex-col px-3 pb-3">
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-card">
             <div className="relative h-8 border-b" style={{ marginLeft: 168 }}>
@@ -678,7 +741,7 @@ export function CrewBoardView({
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-28 lg:hidden" data-testid="crew-mobile">
+      <div className={layout === "timeline" ? "min-h-0 flex-1 overflow-y-auto px-3 pb-28 lg:hidden" : "hidden"} data-testid="crew-mobile">
         {state.crews.map((crew) => {
           const people = groupPeople(crew.id, state.members);
           const crewJobs = scheduled.filter((job) => displayCrewId(asAlloc(job), state) === crew.id);

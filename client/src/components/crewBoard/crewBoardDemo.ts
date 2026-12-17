@@ -19,8 +19,12 @@ export interface DemoStaff {
 
 export interface DemoJob {
   id: string;
+  jobNumber: string;
   title: string;
+  summary: string;
+  customerName: string;
   address: string;
+  equipment: string[];
   startTime: string | null;
   estimatedHours: number;
   assignedEmployeeIds: string[];
@@ -38,13 +42,13 @@ export const DEMO_STAFF: DemoStaff[] = [
 
 export const DEMO_TEMPLATE: CrewTemplateCrew[] = [
   {
-    name: "Crew 1",
+    name: "Crew A",
     color: "#2563EB",
     sortOrder: 0,
     employeeIds: ["ari", "ben", "cole"],
   },
   {
-    name: "Crew 2",
+    name: "Crew B",
     color: "#0D9488",
     sortOrder: 1,
     employeeIds: ["dana", "eli", "fran"],
@@ -67,8 +71,12 @@ export function demoJobs(): DemoJob[] {
   return [
     {
       id: "job-pohutukawa",
+      jobNumber: "4431",
       title: "Pohutukawa removal",
+      summary: "Take down the roadside pohutukawa",
+      customerName: "Hemi Rangi",
       address: "18 Rimu St, Whataupoko",
+      equipment: ["bucket truck", "chipper"],
       startTime: "07:30",
       estimatedHours: 3,
       assignedEmployeeIds: crew1,
@@ -76,8 +84,12 @@ export function demoJobs(): DemoJob[] {
     },
     {
       id: "job-hedge",
+      jobNumber: "4432",
       title: "Hedge trim",
+      summary: "Trim the front hedge",
+      customerName: "Ana Cole",
       address: "9 Salisbury Rd, Elgin",
+      equipment: ["orchard ladder"],
       startTime: "08:00",
       estimatedHours: 2,
       assignedEmployeeIds: crew2,
@@ -85,8 +97,12 @@ export function demoJobs(): DemoJob[] {
     },
     {
       id: "job-limb",
+      jobNumber: "4433",
       title: "Fallen limb clean-up",
+      summary: "Clear the fallen limb off the path",
+      customerName: "Gisborne District Council",
       address: "Anzac Park, Gisborne",
+      equipment: ["chipper"],
       startTime: "10:30",
       estimatedHours: 2,
       assignedEmployeeIds: crew2,
@@ -94,8 +110,12 @@ export function demoJobs(): DemoJob[] {
     },
     {
       id: "job-macrocarpa",
+      jobNumber: "4434",
       title: "Macrocarpa crown reduction",
+      summary: "Reduce the crown over the driveway",
+      customerName: "Pete Walsh",
       address: "52 Tokomaru Rd, Wainui",
+      equipment: ["bucket truck", "big truck"],
       startTime: "11:00",
       estimatedHours: 2,
       assignedEmployeeIds: crew1,
@@ -103,8 +123,12 @@ export function demoJobs(): DemoJob[] {
     },
     {
       id: "job-willow",
+      jobNumber: "4435",
       title: "Willow clean-up",
+      summary: "Chip the willow after the join-up",
+      customerName: "Mere Pene",
       address: "Makorori North, Gisborne",
+      equipment: ["chipper"],
       startTime: "14:00",
       estimatedHours: 2,
       assignedEmployeeIds: crew2,
@@ -112,8 +136,12 @@ export function demoJobs(): DemoJob[] {
     },
     {
       id: "job-oak",
+      jobNumber: "4436",
       title: "Oak prune",
+      summary: "Prune the oak back off the roof",
+      customerName: "Sam Ngata",
       address: "77 Gladstone Rd, Makaraka",
+      equipment: ["big stump grinder"],
       startTime: null,
       estimatedHours: 3,
       assignedEmployeeIds: [],

@@ -8,6 +8,7 @@
  *
  * Run: node --experimental-strip-types --test shared/crewAllocation.test.ts
  */
+import { sanitizeJobEquipment, type JobEquipmentLabel } from "./jobEquipmentCatalogue.ts";
 
 export const CREW_DAY_START = "07:00";
 export const CREW_DAY_END = "17:00";
@@ -540,4 +541,18 @@ export function jobAssigneeIds(job: {
     }
   }
   return ids;
+}
+
+/** Catalogue gear on the jobs drawn on this crew, in catalogue order, once each. */
+export function crewGearLabels(
+  crewId: string,
+  jobs: Array<AllocJob & { equipment?: readonly string[] | null }>,
+  state: AllocationState,
+): JobEquipmentLabel[] {
+  const raw: string[] = [];
+  for (const job of jobs) {
+    if (displayCrewId(job, state) !== crewId) continue;
+    for (const label of job.equipment ?? []) raw.push(label);
+  }
+  return sanitizeJobEquipment(raw);
 }

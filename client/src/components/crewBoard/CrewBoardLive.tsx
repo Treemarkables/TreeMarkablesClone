@@ -3,6 +3,7 @@ import { addDays, startOfDay, subDays } from "date-fns";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { jobRunsOnNZDate } from "@shared/dateUtils";
 import { jobAssigneeIds, type AllocationState } from "@shared/crewAllocation";
+import { sanitizeJobEquipment } from "@shared/jobEquipmentCatalogue";
 import { useToast } from "@/hooks/use-toast";
 import { patchDispatchJobInCache } from "@/lib/dispatchJobsCache";
 import { CrewBoardView, type CrewBoardJob, type CrewStaff } from "./CrewBoardView";
@@ -20,6 +21,9 @@ interface SourceJob {
   title?: string | null;
   jobNumber?: string | null;
   address?: string | null;
+  customerName?: string | null;
+  description?: string | null;
+  equipment?: string[] | null;
   estimatedDuration?: number | string | null;
   scheduledDate?: string | Date | null;
   scheduledEndDate?: string | Date | null;
@@ -115,10 +119,15 @@ export function CrewBoardLive({
         },
         nzDate,
       );
+      const summary = job.description?.trim().split("\n")[0]?.trim() ?? "";
       return {
         id: job.id,
+        jobNumber: job.jobNumber?.trim() || null,
         title: job.title?.trim() || (job.jobNumber ? `Job ${job.jobNumber}` : "Job"),
+        summary: summary && summary !== job.title?.trim() ? summary.slice(0, 140) : null,
+        customerName: job.customerName?.trim() || null,
         address: job.address?.trim() || "No address",
+        equipment: sanitizeJobEquipment(job.equipment ?? []),
         startTime: onDay ? job.scheduledStartTime || "07:30" : null,
         estimatedHours: hoursOf(job.estimatedDuration),
         assignedEmployeeIds: jobAssigneeIds(job),
