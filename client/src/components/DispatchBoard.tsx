@@ -103,6 +103,8 @@ import {
 } from "@shared/dateUtils";
 import { statusAfterBooking } from "@shared/jobStatus";
 import { crewIdsForScheduleEdit } from "@shared/scheduleCrew";
+import { CrewBoardLive } from "@/components/crewBoard/CrewBoardLive";
+import { CrewModeToggle } from "@/components/crewBoard/CrewModeToggle";
 import { compareByRecentActivity } from "@shared/dispatchJobOrder";
 import { dispatchJobTotalExGst } from "@shared/dispatchJobTotal";
 import { useToast } from "@/hooks/use-toast";
@@ -779,6 +781,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
 
   const [selectedJob, setSelectedJob] = useState<JobAssignment | null>(null);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [boardMode, setBoardMode] = useState<"calendar" | "crews">("calendar");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isDeepSearchActive, setIsDeepSearchActive] = useState<boolean>(false);
   const [showMobileSearch, setShowMobileSearch] = useDispatchSearchOpen();
@@ -3041,15 +3044,30 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                     onDragOver={(e) => e.preventDefault()}
                   >
                     <div
-                      className="h-full overflow-hidden"
+                      className="flex h-full flex-col overflow-hidden"
                       onDragOver={(e) => e.preventDefault()}
                     >
-                      <CalendarGrid
-                        selectedDate={selectedDate}
-                        onDateChange={setSelectedDate}
-                        onJobDrop={handleCalendarJobDrop}
-                        draggingJob={draggingJob}
-                      />
+                      <div className="mb-2 flex-shrink-0">
+                        <CrewModeToggle mode={boardMode} onChange={setBoardMode} />
+                      </div>
+                      <div className="min-h-0 flex-1">
+                        {boardMode === "crews" ? (
+                          <CrewBoardLive
+                            selectedDate={selectedDate}
+                            onDateChange={setSelectedDate}
+                            employees={employees}
+                            jobs={jobsData}
+                            showJobRail={false}
+                          />
+                        ) : (
+                          <CalendarGrid
+                            selectedDate={selectedDate}
+                            onDateChange={setSelectedDate}
+                            onJobDrop={handleCalendarJobDrop}
+                            draggingJob={draggingJob}
+                          />
+                        )}
+                      </div>
                     </div>
                   </div>
                 </ResizablePanel>
@@ -3493,11 +3511,28 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
         </div>
 
         {/* Mobile Layout: ServiceM8-style job cards */}
+        {boardMode === "crews" && (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background lg:hidden">
+            <div className="flex-shrink-0 px-3 pt-2">
+              <CrewModeToggle mode={boardMode} onChange={setBoardMode} />
+            </div>
+            <CrewBoardLive
+              selectedDate={selectedDate}
+              onDateChange={setSelectedDate}
+              employees={employees}
+              jobs={jobsData}
+              showJobRail={false}
+            />
+          </div>
+        )}
         <div
-          className="lg:hidden flex flex-col flex-1 min-h-0 overflow-hidden bg-gray-50"
+          className={`${boardMode === "crews" ? "hidden" : "flex"} lg:hidden flex-col flex-1 min-h-0 overflow-hidden bg-gray-50`}
           onTouchStart={handleSwipeTouchStart}
           onTouchEnd={handleSwipeTouchEnd}
         >
+          <div className="flex-shrink-0 bg-background px-3 pt-2">
+            <CrewModeToggle mode={boardMode} onChange={setBoardMode} />
+          </div>
           {/* Daily revenue target — same per-business setting as Settings and the desktop day bar. */}
           <div className="flex-shrink-0 border-b bg-background px-3 py-1.5">
             <DailyRevenueTargetControl />

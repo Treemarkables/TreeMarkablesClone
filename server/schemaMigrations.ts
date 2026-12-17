@@ -1315,6 +1315,78 @@ const MIGRATIONS: Migration[] = [
       `ALTER TABLE invoices ADD COLUMN IF NOT EXISTS discount_value numeric(10, 2)`,
     ],
   },
+  {
+    // Dispatch crew board. Per-day crews, timed membership, and a join
+    // ("Crew 1 joins Crew 2 from 13:00"). Usual crews is one JSON row per
+    // business. Who is on a job stays on the existing assignment columns.
+    // Same SQL as migrations/manual/20261211_crew_board.sql.
+    name: "crew-board-tables",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS crew_days (
+        business_id varchar,
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        nz_date text NOT NULL,
+        name text NOT NULL,
+        color text NOT NULL,
+        sort_order integer NOT NULL DEFAULT 0,
+        created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE IF NOT EXISTS crew_members (
+        business_id varchar,
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        crew_day_id varchar NOT NULL REFERENCES crew_days(id) ON DELETE CASCADE,
+        employee_id varchar NOT NULL,
+        from_time text,
+        to_time text,
+        created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `ALTER TABLE crew_members ADD COLUMN IF NOT EXISTS from_time text`,
+      `ALTER TABLE crew_members ADD COLUMN IF NOT EXISTS to_time text`,
+      `CREATE TABLE IF NOT EXISTS crew_merges (
+        business_id varchar,
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        nz_date text NOT NULL,
+        from_crew_day_id varchar NOT NULL REFERENCES crew_days(id) ON DELETE CASCADE,
+        into_crew_day_id varchar NOT NULL REFERENCES crew_days(id) ON DELETE CASCADE,
+        from_time text NOT NULL,
+        created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `ALTER TABLE crew_merges ADD COLUMN IF NOT EXISTS from_time text`,
+      `CREATE TABLE IF NOT EXISTS crew_default_setups (
+        business_id varchar NOT NULL,
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        name text NOT NULL DEFAULT 'Usual crews',
+        crews jsonb NOT NULL,
+        updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE INDEX IF NOT EXISTS crew_days_business_date_idx ON crew_days (business_id, nz_date)`,
+      `CREATE INDEX IF NOT EXISTS crew_members_crew_day_idx ON crew_members (crew_day_id)`,
+      `CREATE INDEX IF NOT EXISTS crew_members_employee_idx ON crew_members (employee_id)`,
+      `CREATE INDEX IF NOT EXISTS crew_merges_business_date_idx ON crew_merges (business_id, nz_date)`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS crew_default_setups_business_uniq ON crew_default_setups (business_id)`,
+    ],
+    postChecks: async (client) => {
+      const hasRole = await client.query(`SELECT 1 FROM pg_roles WHERE rolname = 'app_tenant' LIMIT 1`);
+      for (const table of ["crew_days", "crew_members", "crew_merges", "crew_default_setups"]) {
+        await client.query(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`);
+        const pol = await client.query(
+          `SELECT 1 FROM pg_policy WHERE polname = 'tenant_isolation' AND polrelid = '${table}'::regclass LIMIT 1`,
+        );
+        if (pol.rowCount === 0) {
+          await client.query(
+            `CREATE POLICY tenant_isolation ON ${table}
+               USING (business_id = nullif(current_setting('app.current_business', true), ''))
+               WITH CHECK (business_id = nullif(current_setting('app.current_business', true), ''))`,
+          );
+          console.log(`[schema] created tenant_isolation policy on ${table}`);
+        }
+        if ((hasRole.rowCount ?? 0) > 0) {
+          await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${table} TO app_tenant`);
+        }
+      }
+    },
+  },
 ];
 
 function textOrNull(value: unknown): string | null {
