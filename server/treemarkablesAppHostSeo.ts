@@ -37,6 +37,7 @@ import {
   isAppHostMarketingRedirectPath,
   isTreemarkablesAppHostName,
   normalisePublicPath,
+  retiredMarketingRedirectPath,
 } from "../shared/treemarkablesMarketingPaths";
 
 const NOINDEX_MARK = "<!-- app-host-noindex -->";
@@ -90,6 +91,11 @@ export function appHostMarketingRedirectLocation(input: {
   const pathAndQuery = safePathAndQuery(input.originalUrl);
   if (!pathAndQuery) return null;
   const pathOnly = pathAndQuery.split("?")[0] || "/";
+  const retired = retiredMarketingRedirectPath(pathOnly);
+  if (retired) {
+    const query = pathAndQuery.includes("?") ? pathAndQuery.slice(pathAndQuery.indexOf("?")) : "";
+    return `${TREEMARKABLES_WWW_ORIGIN}${retired}${query}`;
+  }
   if (!isAppHostMarketingRedirectPath(pathOnly)) return null;
   return `${TREEMARKABLES_WWW_ORIGIN}${pathAndQuery}`;
 }

@@ -44,11 +44,24 @@ export const TREEMARKABLES_PUBLIC_PREFIXES = [
   "/hedge-trimming",
   "/wairoa",
   "/east-coast",
-  "/summer-offer",
+  "/mulch",
   "/blog",
   "/contact",
   "/privacy-policy",
 ] as const;
+
+/**
+ * Expired pages. A request for the key 301s to the value on the marketing
+ * host (and from the legacy app host straight to www). Not indexable.
+ */
+export const RETIRED_MARKETING_REDIRECTS: Record<string, string> = {
+  "/summer-offer": "/contact",
+};
+
+export function retiredMarketingRedirectPath(pathname: string): string | null {
+  const path = normalisePublicPath(pathname);
+  return RETIRED_MARKETING_REDIRECTS[path] ?? null;
+}
 
 export function normalisePublicPath(pathname: string): string {
   const pathOnly = (pathname.split("?")[0] || "/").trim();

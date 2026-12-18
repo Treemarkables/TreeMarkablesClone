@@ -20,7 +20,7 @@ const blogPosts: Array<{
     slug: "flying-fox-branch-lowering-gisborne",
     title: "How We Lower Big Branches Over Tight Spaces with a Flying Fox",
     excerpt: "Need a big branch lowered past a house, fence or garden in Gisborne? See how a flying fox keeps the drop controlled. Call 027 216 6882 for a free quote.",
-    date: "October 11, 2026",
+    date: "23 November 2026",
     author: "Treemarkables",
     readTime: "5 min read"
   },

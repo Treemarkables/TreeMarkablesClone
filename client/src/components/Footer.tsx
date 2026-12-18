@@ -134,6 +134,9 @@ export default function Footer() {
                 26 Cochrane Street, Gisborne, NZ
               </p>
               <p className="text-gray-300 text-sm">
+                6:00am to 6:00pm, seven days. Emergency tree removal is 24/7.
+              </p>
+              <p className="text-gray-300 text-sm">
                 Gisborne, Tairāwhiti, Wairoa &amp; the East Coast
               </p>
             </div>

@@ -21,14 +21,15 @@ import {
   GISBORNE_SERVICE_AREA,
   HEDGE_PAGE,
   HOME_PAGE,
+  MULCH_PAGE,
   STUMP_PAGE,
-  SUMMER_PAGE,
   TREE_PRUNING_PAGE,
   TREE_REMOVAL_PAGE,
   WAIROA_PAGE,
   type FaqItem,
   type MarketingPage,
 } from "@shared/treemarkablesPageCopy";
+import { TREEMARKABLES_YARD_LATITUDE, TREEMARKABLES_YARD_LONGITUDE } from "@shared/treemarkablesYard";
 
 const ORIGIN = "https://www.treemarkables.co.nz";
 const PHONE_DISPLAY = "027 216 6882";
@@ -45,7 +46,6 @@ const NAV: Array<[string, string]> = [
   ["/hedge-trimming", "Hedge trimming"],
   ["/wairoa", "Wairoa"],
   ["/east-coast", "East Coast"],
-  ["/summer-offer", "Summer offer"],
   ["/blog", "Blog"],
   ["/contact", "Contact"],
 ];
@@ -109,7 +109,9 @@ const PAGES: Record<string, PageCopy> = {
       </ul>
       <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
       <p>Free, no-obligation quotes. We visit, assess the job in person, and leave a clear itemised price before any work begins. Fully insured. Yard: ${ADDRESS_LINE}.</p>
+      ${faqHtml(HOME_PAGE.faqs, HOME_PAGE.faqHeading)}
     `,
+    faqs: HOME_PAGE.faqs,
   },
   "/tree-removal": {
     h1: TREE_REMOVAL_PAGE.h1,
@@ -135,12 +137,23 @@ const PAGES: Record<string, PageCopy> = {
   },
   "/stump-grinding": {
     h1: STUMP_PAGE.h1,
-    lede:
-      "Remove unsightly stumps safely and fast. Two grinders — a narrow-access machine for tight spots and the biggest in Gisborne for the heavy stuff.",
+    lede: STUMP_PAGE.lede,
     extra: `
-      <p>We grind stumps below the surface for homes, lifestyle blocks and rural properties around Gisborne and Wairoa. The chips can stay as mulch or be taken away.</p>
+      ${landingHtml(STUMP_PAGE)}
       <p>See also <a href="/tree-removal">tree removal</a> and <a href="/hedge-trimming">hedge trimming</a>.</p>
     `,
+    faqs: STUMP_PAGE.faqs,
+  },
+  "/mulch": {
+    h1: MULCH_PAGE.h1,
+    lede: MULCH_PAGE.lede,
+    extra: landingHtml(MULCH_PAGE),
+    faqs: MULCH_PAGE.faqs,
+  },
+  "/mulch/thanks": {
+    h1: "Mulch order received",
+    lede: "Thanks for your mulch order. We will call within one working day to confirm delivery across Gisborne.",
+    extra: `<p><a href="/mulch">Back to mulch delivery</a></p>`,
   },
   "/hedge-trimming": {
     h1: HEDGE_PAGE.h1,
@@ -151,15 +164,6 @@ const PAGES: Record<string, PageCopy> = {
       <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
       <p>See also <a href="/tree-pruning">tree pruning</a> and <a href="/tree-removal">tree removal</a>.</p>
       ${faqHtml(HEDGE_PAGE.faqs, HEDGE_PAGE.faqHeading)}
-    `,
-  },
-  "/summer-offer": {
-    h1: SUMMER_PAGE.h1,
-    lede:
-      "Book any tree care service before November 30th and stand a 1-in-90 chance to win up to $1000 off your job. Our way of saying thanks to our Gisborne community.",
-    extra: `
-      <p>The offer covers tree removal, pruning, stump grinding, hedge trimming and <a href="/emergency-tree-removal">emergency callouts</a> with Treemarkables in Gisborne and the surrounding East Coast.</p>
-      <p><a href="/contact">Book now and enter</a> or call ${PHONE_DISPLAY}.</p>
     `,
   },
   "/blog": {
@@ -255,11 +259,6 @@ const PAGES: Record<string, PageCopy> = {
       <h2>What to expect on the day</h2>
       <p>We visit, look at the tree, and agree where the wood can land. You get a free quote before the job is booked. On the day, a good part of the time is setup. If the line has to cross a boundary, we talk it through with you and the neighbour before we tension anything. The line runs from the tree to a solid anchor at the far end.</p>
       <p>Crew roles stay simple. One person is in the tree, rigging each piece and making the cut. Another manages the line. Another receives the wood at the landing zone and helps break it down. Branches come down one at a time. We then cut the wood up there, move it out as agreed, and rake and blow the work area so the site is left tidy. If gear has to come through the garden, we protect that path before the first cut.</p>
-      <h2>Video of a flying fox lower</h2>
-      <div id="flying-fox-video" data-video-embed="pending">
-        <!-- TODO: Jullian, add the Facebook video URL for the flying fox branch-lowering clip here. Do not embed a guessed or example URL. -->
-        <p>This slot is for a Facebook video of a branch coming down on a flying fox. The clip is not on the page yet.</p>
-      </div>
       <h2>Questions we get asked</h2>
       <h3>Is a flying fox more expensive?</h3>
       <p>It depends on the job. The line, the anchor, and the extra setup can take longer than dropping wood onto an open lawn, so some jobs cost more. On a tight section it can also be the only sensible way to do the work. We price the tree in front of us. The quote is free. Call <a href="tel:${PHONE_TEL}">${PHONE_DISPLAY}</a> or <a href="/contact">ask for a quote</a> and we will tell you what this tree needs.</p>
@@ -378,6 +377,7 @@ function pageHtml(pathname: string): string {
     </main>
     <footer>
       <p>Treemarkables. ${ADDRESS_LINE}.</p>
+      <p>Yard hours are 6:00am to 6:00pm, seven days. Emergency tree removal is 24/7.</p>
       <p>Phone <a href="tel:${PHONE_TEL}">${PHONE_DISPLAY}</a>. Email <a href="mailto:quotes@treemarkables.nz">quotes@treemarkables.nz</a>.</p>
       <p>Serving <a href="/">Gisborne</a>, <a href="/east-coast">Tairāwhiti East Coast</a> and <a href="/wairoa">Wairoa</a>.</p>
       <p><a href="/privacy-policy">Privacy policy</a></p>
@@ -428,22 +428,58 @@ const BLOG_META: Record<string, BlogMeta> = {
     slug: FOX_SLUG,
     headline: "How We Lower Big Branches Over Tight Spaces with a Flying Fox",
     description: FOX_DESCRIPTION,
-    date: "2026-10-11",
+    date: "2026-11-23",
+  },
+};
+
+const BUSINESS_ID = `${ORIGIN}/#business`;
+
+const PAGE_SERVICES: Record<string, { name: string; serviceType: string; description: string }> = {
+  "/tree-removal": {
+    name: "Tree removal",
+    serviceType: "Tree removal",
+    description: TREE_REMOVAL_PAGE.description,
+  },
+  "/tree-pruning": {
+    name: "Tree pruning",
+    serviceType: "Tree pruning",
+    description: TREE_PRUNING_PAGE.description,
+  },
+  "/stump-grinding": {
+    name: "Stump grinding",
+    serviceType: "Stump grinding",
+    description: STUMP_PAGE.description,
+  },
+  "/hedge-trimming": {
+    name: "Hedge trimming",
+    serviceType: "Hedge trimming",
+    description: HEDGE_PAGE.description,
+  },
+  "/emergency-tree-removal": {
+    name: "Emergency tree removal",
+    serviceType: "Emergency tree removal",
+    description: EMERGENCY_PAGE.description,
+  },
+  "/mulch": {
+    name: "Arborist mulch delivery",
+    serviceType: "Mulch delivery",
+    description: MULCH_PAGE.description,
   },
 };
 
 function localBusiness(): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
-    "@type": "HomeAndConstructionBusiness",
-    "@id": `${ORIGIN}/#business`,
+    "@type": ["LocalBusiness", "ProfessionalService"],
+    "@id": BUSINESS_ID,
     name: "Treemarkables",
     description:
-      "Residential arborists in Gisborne, New Zealand. Tree removal, pruning, stump grinding, hedge trimming and 24/7 emergency callouts across Tairāwhiti, Wairoa and the East Coast.",
+      "Residential arborist and tree care in Gisborne, New Zealand. Tree removal, pruning, stump grinding, hedge trimming and 24/7 emergency callouts across Tairāwhiti, Wairoa and the East Coast. Yard hours 6:00am to 6:00pm, seven days.",
     url: `${ORIGIN}/`,
     telephone: PHONE_SCHEMA,
     email: "quotes@treemarkables.nz",
     image: `${ORIGIN}/team-photo.jpg`,
+    priceRange: "$$",
     address: {
       "@type": "PostalAddress",
       streetAddress: "26 Cochrane Street",
@@ -451,19 +487,24 @@ function localBusiness(): Record<string, unknown> {
       addressRegion: "Gisborne",
       addressCountry: "NZ",
     },
+    geo: {
+      "@type": "GeoCoordinates",
+      latitude: TREEMARKABLES_YARD_LATITUDE,
+      longitude: TREEMARKABLES_YARD_LONGITUDE,
+    },
     areaServed: [
       { "@type": "City", name: "Gisborne" },
       { "@type": "AdministrativeArea", name: "Tairāwhiti" },
       { "@type": "City", name: "Wairoa" },
       { "@type": "AdministrativeArea", name: "East Coast" },
     ],
-    // Same hours already published on the service pages (Mo-Su 07:00-18:00).
+    // Yard hours confirmed 18 Dec 2026: 6:00am–6:00pm, seven days.
     // 24/7 emergency callouts are a service, not the yard hours.
     openingHoursSpecification: [
       {
         "@type": "OpeningHoursSpecification",
         dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-        opens: "07:00",
+        opens: "06:00",
         closes: "18:00",
       },
     ],
@@ -491,6 +532,22 @@ function localBusiness(): Record<string, unknown> {
         },
       })),
     },
+  };
+}
+
+function serviceEntity(pathname: string): Record<string, unknown> | null {
+  const service = PAGE_SERVICES[pathname];
+  if (!service) return null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    "@id": `${ORIGIN}${pathname}#service`,
+    name: service.name,
+    serviceType: service.serviceType,
+    description: service.description,
+    url: `${ORIGIN}${pathname}`,
+    provider: { "@id": BUSINESS_ID },
+    areaServed: { "@type": "City", name: "Gisborne" },
   };
 }
 
@@ -532,6 +589,8 @@ export function treemarkablesJsonLd(pathname: string): string {
   if (!isTreemarkablesPublicPath(pathname)) return "";
   const path = normalisePublicPath(pathname);
   const blocks = [localBusiness()];
+  const service = serviceEntity(path);
+  if (service) blocks.push(service);
   const post = BLOG_META[path];
   if (post) blocks.push(blogPosting(post));
   const faqs = pageCopy(path).faqs;

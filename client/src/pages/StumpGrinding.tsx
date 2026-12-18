@@ -49,14 +49,7 @@ const areas: [string, string][] = [
   ["Makorori", "Coastal properties"],
 ];
 
-const faqs: [string, string][] = [
-  ["How does stump grinding work?", "A grinding wheel chews the stump 150–300mm below ground, turning it and the surface roots into fine mulch. No chemicals, no waiting, no massive hole."],
-  ["Can you reach stumps in tight spots?", "Yes — our narrow-access grinder fits through standard side gates and tight paths most machines simply can't reach."],
-  ["Can you handle big rural stumps?", "Absolutely — we run the biggest stump grinder in Gisborne for shelter belts, old gums and paddock clearing."],
-  ["What happens to the mulch?", "Your call — raked back into the hole as backfill, or carted away so you can pave, plant or build straight away."],
-  ["How much does it cost?", "It depends on diameter, depth, access and how many stumps. Send a photo or two for a fast, real number — or we'll come look, free and no pressure."],
-  ["Are you insured and qualified?", "Yes — $5M public liability, fully insured, with qualified arborists and trained operators (not a hire-shop grinder)."],
-];
+const faqs: [string, string][] = (STUMP_PAGE.faqs ?? []).map((item) => [item.q, item.a]);
 
 export default function StumpGrinding() {
   const [isQuoteOpen, setIsQuoteOpen] = useState(false);
@@ -83,22 +76,6 @@ export default function StumpGrinding() {
     setTimeout(() => { window.location.href = `tel:${PHONE}`; }, 100);
   };
 
-  const structuredData = {
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    "@id": "https://www.treemarkables.co.nz/stump-grinding#business",
-    name: "Treemarkables Stump Grinding Services",
-    description: "Professional stump grinding and removal services in Gisborne, New Zealand. Complete stump removal for residential and commercial properties with advanced grinding equipment.",
-    url: "https://www.treemarkables.co.nz/stump-grinding",
-    telephone: "+64272166882",
-    address: { "@type": "PostalAddress", addressLocality: "Gisborne", addressRegion: "Gisborne Region", addressCountry: "NZ" },
-    geo: { "@type": "GeoCoordinates", latitude: -38.6623, longitude: 178.0176 },
-    areaServed: ["Gisborne", "Kaiti", "Te Hapara", "Mangapapa", "Wainui Beach", "Makaraka", "Elgin"],
-    serviceType: "Stump Grinding Service",
-    priceRange: "$$",
-    openingHours: "Mo-Su 07:00-18:00",
-  };
-
   return (
     <div className="scroll-smooth bg-paper text-ink antialiased selection:bg-neon selection:text-black">
       <SEO
@@ -109,7 +86,6 @@ export default function StumpGrinding() {
         ogDescription={STUMP_PAGE.description}
         ogImage="https://www.treemarkables.co.nz/stump-grinding.jpg"
         canonicalUrl="https://www.treemarkables.co.nz/stump-grinding"
-        structuredData={structuredData}
       />
       <HeaderV2 />
 

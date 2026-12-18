@@ -57,13 +57,7 @@ const areas: [string, string][] = [
   ["Makorori", "Coastal properties"],
 ];
 
-const faqs: [string, string][] = [
-  ...GISBORNE_REMOVAL_FAQS.map((item) => [item.q, item.a] as [string, string]),
-  ["How much does it cost to remove a tree?", "It depends on size, location, condition and access, and whether stump grinding or debris removal is included. Small trees in the open are quick and affordable; large trees near buildings or structures need more time and gear. You get a clear, itemised quote before any work begins."],
-  ["Do you handle emergencies and storm damage?", "Yes — 24/7. If a tree's come down or is threatening your home, call 027 216 6882 any time and we'll respond fast across Tairāwhiti."],
-  ["Is stump grinding included?", "It can be — just let us know. We'll quote removal with or without stump grinding and full debris cleanup so there are no surprises."],
-  ["Are you fully insured and qualified?", "Yes — NZ-qualified arborists with $5M public liability cover. We're happy to provide a certificate of currency on request."],
-];
+const faqs: [string, string][] = GISBORNE_REMOVAL_FAQS.map((item) => [item.q, item.a]);
 
 const galleryImages: [string, string][] = [
   [sliderPhoto1, "Tree removal job in Gisborne"],
@@ -101,22 +95,6 @@ export default function TreeRemoval() {
     setTimeout(() => { window.location.href = `tel:${PHONE}`; }, 100);
   };
 
-  const structuredData = {
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    "@id": "https://www.treemarkables.co.nz/#business",
-    name: "Treemarkables",
-    description: "Professional tree removal services in Gisborne, New Zealand. Certified arborists specializing in hazardous tree removal, emergency services, and precision cutting.",
-    url: "https://www.treemarkables.co.nz",
-    telephone: "+64272166882",
-    address: { "@type": "PostalAddress", addressLocality: "Gisborne", addressRegion: "Gisborne Region", addressCountry: "NZ" },
-    geo: { "@type": "GeoCoordinates", latitude: -38.6623, longitude: 178.0176 },
-    areaServed: ["Gisborne", "Kaiti", "Te Hapara", "Mangapapa", "Wainui Beach", "Makaraka", "Elgin", "Ormond", "Makorori"],
-    serviceType: "Tree Removal Service",
-    priceRange: "$$",
-    openingHours: "Mo-Su 07:00-18:00",
-  };
-
   return (
     <div className="scroll-smooth bg-paper text-ink antialiased selection:bg-neon selection:text-black">
       <SEO
@@ -127,7 +105,6 @@ export default function TreeRemoval() {
         ogDescription={TREE_REMOVAL_PAGE.description}
         ogImage="https://www.treemarkables.co.nz/hazardous-tree-removal.jpg"
         canonicalUrl="https://www.treemarkables.co.nz/tree-removal"
-        structuredData={structuredData}
       />
       <HeaderV2 />
 

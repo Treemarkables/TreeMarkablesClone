@@ -18,8 +18,8 @@ const STATIC_LOCS = [
   "https://www.treemarkables.co.nz/emergency-tree-removal",
   "https://www.treemarkables.co.nz/wairoa",
   "https://www.treemarkables.co.nz/east-coast",
+  "https://www.treemarkables.co.nz/mulch",
   "https://www.treemarkables.co.nz/blog",
-  "https://www.treemarkables.co.nz/summer-offer",
   "https://www.treemarkables.co.nz/contact",
   "https://www.treemarkables.co.nz/privacy-policy",
 ];
@@ -44,6 +44,8 @@ describe("Treemarkables sitemap", () => {
     }
     assert.equal(xml.includes("app.treemarkables.co.nz"), false);
     assert.equal(xml.includes("inflowapp.co.nz"), false);
+    assert.equal(xml.includes("summer-offer"), false);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/blog\/flying-fox-branch-lowering-gisborne<\/loc>\s*<lastmod>2026-11-23<\/lastmod>/);
   });
 
   it("still returns the static pages when the blog query throws", async () => {

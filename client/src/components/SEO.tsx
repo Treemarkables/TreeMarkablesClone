@@ -1,5 +1,8 @@
 import { useEffect } from 'react';
 import { marketingRobotsContent } from '@shared/treemarkablesMarketingPaths';
+import { TREEMARKABLES_YARD_LATITUDE, TREEMARKABLES_YARD_LONGITUDE } from '@shared/treemarkablesYard';
+
+const YARD_GEO = `${TREEMARKABLES_YARD_LATITUDE}, ${TREEMARKABLES_YARD_LONGITUDE}`;
 
 interface SEOProps {
   title: string;
@@ -10,6 +13,8 @@ interface SEOProps {
   ogImage?: string;
   canonicalUrl?: string;
   structuredData?: object;
+  /** Overrides the host default. Use noindex for pages that must not be indexed. */
+  robots?: string;
 }
 
 export default function SEO({ 
@@ -20,7 +25,8 @@ export default function SEO({
   ogDescription, 
   ogImage,
   canonicalUrl,
-  structuredData 
+  structuredData,
+  robots,
 }: SEOProps) {
   useEffect(() => {
     // Update document title
@@ -81,8 +87,8 @@ export default function SEO({
     // Local business tags
     updateMetaTag('geo.region', 'NZ-GIS');
     updateMetaTag('geo.placename', 'Gisborne');
-    updateMetaTag('geo.position', '-38.6623, 178.0176');
-    updateMetaTag('ICBM', '-38.6623, 178.0176');
+    updateMetaTag('geo.position', YARD_GEO);
+    updateMetaTag('ICBM', YARD_GEO);
 
     // Add viewport meta tag
     let viewportTag = document.querySelector('meta[name="viewport"]');
@@ -96,7 +102,7 @@ export default function SEO({
     // www marketing pages are indexable. The same components also render for a
     // logged-out browser on app.treemarkables.co.nz `/` (the app shell, which
     // must not 301). That host stays noindex so it cannot outrank www.
-    updateMetaTag('robots', marketingRobotsContent(window.location.hostname));
+    updateMetaTag('robots', robots || marketingRobotsContent(window.location.hostname));
 
     // Add author meta tag
     updateMetaTag('author', 'Treemarkables');
@@ -113,7 +119,7 @@ export default function SEO({
       script.textContent = JSON.stringify(structuredData);
     }
 
-  }, [title, description, keywords, ogTitle, ogDescription, ogImage, canonicalUrl, structuredData]);
+  }, [title, description, keywords, ogTitle, ogDescription, ogImage, canonicalUrl, structuredData, robots]);
 
   return null;
 }

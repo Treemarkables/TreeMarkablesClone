@@ -69,14 +69,7 @@ const why = [
   ["Local & accountable", "An 18-year Gisborne crew you'll actually see again."],
 ];
 
-const faqs = [
-  ["How much does it cost to remove a tree?", "Costs vary with size, location, condition and access, and whether stump grinding or debris removal is included. Small trees in open areas are quick and affordable; large trees near buildings or powerlines need more time, gear and care. You'll get a clear, itemised quote before any work begins."],
-  ["Do you provide free quotes?", "Yes — all quotes are free and no-obligation. We visit your property, assess the job in person, and walk you through our recommendations."],
-  ["Do I need council permission to remove a tree?", "Sometimes. Gisborne District Council has rules around notable, heritage or protected trees and certain zones. We can help you check whether a resource consent is needed."],
-  ["Are you fully insured?", "Yes — we carry full public liability insurance for every job, and we're happy to provide a certificate of currency on request."],
-  ["Are your arborists qualified?", "Absolutely. Our team holds recognised arboricultural qualifications and keeps skills current through ongoing training."],
-  ["What if something gets damaged?", "We take every precaution with rigging, drop zones and ground protection. In the unlikely event of damage, our insurance covers it and we'll put it right straight away."],
-];
+const faqs: [string, string][] = (HOME_PAGE.faqs ?? []).map((item) => [item.q, item.a]);
 
 const fallbackReviews: ApiReview[] = [
   { id: "1", name: "Sarah M.", location: "Gisborne", rating: 5, service: "Tree Removal", comment: "Did an amazing job removing a massive pine from our backyard. Professional, quick, and cleaned up everything perfectly." },
