@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { addDays, startOfDay, subDays } from "date-fns";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { jobRunsOnNZDate } from "@shared/dateUtils";
-import { jobAssigneeIds, type AllocationState } from "@shared/crewAllocation";
+import { type AllocationState } from "@shared/crewAllocation";
 import { sanitizeJobEquipment } from "@shared/jobEquipmentCatalogue";
 import { useToast } from "@/hooks/use-toast";
 import { patchDispatchJobInCache } from "@/lib/dispatchJobsCache";
@@ -16,27 +15,22 @@ interface SourceEmployee {
   status?: string | null;
 }
 
-interface SourceJob {
+interface ServerJob {
   id: string;
-  title?: string | null;
   jobNumber?: string | null;
-  address?: string | null;
+  title?: string | null;
+  summary?: string | null;
   customerName?: string | null;
-  description?: string | null;
+  address?: string | null;
   equipment?: string[] | null;
-  estimatedDuration?: number | string | null;
-  scheduledDate?: string | Date | null;
-  scheduledEndDate?: string | Date | null;
-  scheduledDates?: string[] | null;
-  scheduledStartTime?: string | null;
-  assignedTo?: string[] | null;
-  assignedTeam?: string[] | null;
-  assignedStaffIds?: string[] | null;
-  status?: string | null;
+  startTime?: string | null;
+  estimatedHours?: number | null;
+  assignedEmployeeIds?: string[] | null;
 }
 
 interface BoardData extends AllocationState {
   hasDefault: boolean;
+  jobs?: ServerJob[];
 }
 
 interface JobPatch {
@@ -63,25 +57,36 @@ function hoursOf(value: number | string | null | undefined): number {
   return hours > 0 ? hours : 2;
 }
 
-function readJobs(value: unknown): SourceJob[] {
-  if (!value || typeof value !== "object" || !("data" in value)) return [];
-  const data = value.data;
-  if (!Array.isArray(data)) return [];
-  return data.filter((row): row is SourceJob => !!row && typeof row === "object" && typeof (row as SourceJob).id === "string");
+function readServerJobs(jobs: ServerJob[] | undefined): CrewBoardJob[] {
+  if (!Array.isArray(jobs)) return [];
+  return jobs
+    .filter((row) => !!row && typeof row.id === "string")
+    .map((job) => ({
+      id: job.id,
+      jobNumber: job.jobNumber?.trim() || null,
+      title: job.title?.trim() || "Job",
+      summary: job.summary?.trim() || null,
+      customerName: job.customerName?.trim() || null,
+      address: job.address?.trim() || "No address",
+      equipment: sanitizeJobEquipment(job.equipment ?? []),
+      startTime: job.startTime || "07:30",
+      estimatedHours: hoursOf(job.estimatedHours),
+      assignedEmployeeIds: Array.isArray(job.assignedEmployeeIds)
+        ? job.assignedEmployeeIds.filter((id): id is string => typeof id === "string" && id.length > 0)
+        : [],
+      unscheduled: false,
+    }));
 }
 
 export function CrewBoardLive({
   selectedDate,
   onDateChange,
   employees,
-  jobs: jobsInput,
   showJobRail,
 }: {
   selectedDate: Date;
   onDateChange: (date: Date) => void;
   employees: SourceEmployee[];
-  /** Dispatch jobs query result, `{ data: Job[] }`, or a job array. */
-  jobs: unknown;
   showJobRail: boolean;
 }) {
   const { toast } = useToast();
@@ -99,41 +104,20 @@ export function CrewBoardLive({
     },
   });
 
+  const boardJobs = readServerJobs(board.data?.jobs);
+  const needed = new Set<string>();
+  for (const member of board.data?.members ?? []) needed.add(member.employeeId);
+  for (const job of boardJobs) {
+    for (const id of job.assignedEmployeeIds) needed.add(id);
+  }
   const active = employees.filter((person) => person.isActive === true);
-  const source = active.length > 0 ? active : employees.filter((person) => person.status !== "inactive");
-  const staff: CrewStaff[] = source.map((person) => ({
+  const pool = active.length > 0 ? active : employees.filter((person) => person.status !== "inactive");
+  const extras = employees.filter((person) => needed.has(person.id) && !pool.some((item) => item.id === person.id));
+  const staff: CrewStaff[] = [...pool, ...extras].map((person) => ({
     id: person.id,
     firstName: person.firstName?.trim() || "Staff",
     lastName: person.lastName?.trim() || "",
   }));
-
-  const jobs = readJobs(jobsInput);
-  const boardJobs: CrewBoardJob[] = jobs
-    .filter((job) => job.status !== "completed" && job.status !== "unsuccessful")
-    .map((job) => {
-      const onDay = jobRunsOnNZDate(
-        {
-          scheduledDate: job.scheduledDate,
-          scheduledEndDate: job.scheduledEndDate,
-          scheduledDates: job.scheduledDates,
-        },
-        nzDate,
-      );
-      const summary = job.description?.trim().split("\n")[0]?.trim() ?? "";
-      return {
-        id: job.id,
-        jobNumber: job.jobNumber?.trim() || null,
-        title: job.title?.trim() || (job.jobNumber ? `Job ${job.jobNumber}` : "Job"),
-        summary: summary && summary !== job.title?.trim() ? summary.slice(0, 140) : null,
-        customerName: job.customerName?.trim() || null,
-        address: job.address?.trim() || "No address",
-        equipment: sanitizeJobEquipment(job.equipment ?? []),
-        startTime: onDay ? job.scheduledStartTime || "07:30" : null,
-        estimatedHours: hoursOf(job.estimatedDuration),
-        assignedEmployeeIds: jobAssigneeIds(job),
-        unscheduled: !onDay,
-      };
-    });
 
   async function send(path: string, init: RequestInit): Promise<void> {
     setPending(true);
@@ -165,8 +149,18 @@ export function CrewBoardLive({
     }
   }
 
-  const state: AllocationState = board.data ?? { crews: [], members: [], merges: [] };
+  const state: AllocationState = board.data
+    ? { crews: board.data.crews, members: board.data.members, merges: board.data.merges }
+    : { crews: [], members: [], merges: [] };
   const post = (path: string, body: unknown) => send(path, { method: "POST", body: JSON.stringify(body) });
+
+  if (board.isLoading && !board.data) {
+    return (
+      <div className="flex h-full items-center justify-center p-6 text-sm text-muted-foreground" data-testid="crew-board-loading">
+        Loading crews...
+      </div>
+    );
+  }
 
   if (board.isError) {
     return (
@@ -189,17 +183,17 @@ export function CrewBoardLive({
       onNextDay={() => onDateChange(addDays(selectedDate, 1))}
       onToday={() => onDateChange(startOfDay(new Date()))}
       onCreateCrew={() => post("/api/crew-board/crews", { date: nzDate })}
-      onRenameCrew={(crewId, name) => send(`/api/crew-board/crews/${crewId}`, { method: "PUT", body: JSON.stringify({ name }) })}
-      onDeleteCrew={(crewId) => send(`/api/crew-board/crews/${crewId}`, { method: "DELETE" })}
+      onRenameCrew={(crewId, name) => send(`/api/crew-board/crews/${encodeURIComponent(crewId)}`, { method: "PUT", body: JSON.stringify({ name, date: nzDate }) })}
+      onDeleteCrew={(crewId) => send(`/api/crew-board/crews/${encodeURIComponent(crewId)}?date=${encodeURIComponent(nzDate)}`, { method: "DELETE" })}
       onMovePerson={(employeeId, toCrewDayId, fromTime) => post("/api/crew-board/move-person", { date: nzDate, employeeId, toCrewDayId, fromTime })}
       onAssignJob={(jobId, crewDayId, startTime) => {
-        const job = jobs.find((item) => item.id === jobId);
+        const job = boardJobs.find((item) => item.id === jobId);
         post("/api/crew-board/assign-job", {
           date: nzDate,
           jobId,
           crewDayId,
           startTime,
-          durationHours: hoursOf(job?.estimatedDuration),
+          durationHours: hoursOf(job?.estimatedHours),
         });
       }}
       onJoin={(fromCrewDayId, intoCrewDayId, fromTime) => post("/api/crew-board/join", { date: nzDate, fromCrewDayId, intoCrewDayId, fromTime })}

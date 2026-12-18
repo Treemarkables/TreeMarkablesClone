@@ -459,7 +459,11 @@ export function movePerson(
   return { ok: true, state: { ...state, members: next } };
 }
 
-/** Morning shape: who is on each crew at 7:00am. Joins are not part of the usual setup. */
+/**
+ * Morning shape: who is on each crew at 7:00am. Joins are not part of the usual setup.
+ * A crew nobody is on at 7am (an afternoon-only group) is left out — usual crews
+ * and copy-yesterday are the trucks that leave in the morning.
+ */
 export function morningTemplate(state: AllocationState): CrewTemplateCrew[] {
   return [...state.crews]
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
@@ -468,7 +472,8 @@ export function morningTemplate(state: AllocationState): CrewTemplateCrew[] {
       color: crew.color,
       sortOrder: crew.sortOrder,
       employeeIds: membersOnCrewAt(crew.id, CREW_DAY_START_MINUTES, state.members),
-    }));
+    }))
+    .filter((crew) => crew.employeeIds.length > 0);
 }
 
 export function stateFromTemplate(

@@ -45,6 +45,20 @@ function morningPeople(crewId: string, state: AllocationState): string[] {
   return ids;
 }
 
+/** 7am roster, or everyone on an afternoon-only crew so that column is not blank. */
+function columnPeople(crewId: string, state: AllocationState): string[] {
+  const morning = morningPeople(crewId, state);
+  if (morning.length > 0) return morning;
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const segment of state.members) {
+    if (segment.crewDayId !== crewId || seen.has(segment.employeeId)) continue;
+    seen.add(segment.employeeId);
+    ids.push(segment.employeeId);
+  }
+  return ids;
+}
+
 function homeCrew(job: CrewBoardJob, state: AllocationState): string | null {
   return displayCrewId(
     {
@@ -71,19 +85,18 @@ export function CrewSnapshot({
   onOpenAssign: (jobId: string) => void;
 }) {
   const names = nameMap(staff);
-  const scheduled = jobs.filter((job) => !job.unscheduled);
-  const loose = jobs.filter((job) => job.unscheduled);
   const columns = state.crews.map((crew) => {
-    const shown = scheduled
+    const shown = jobs
       .filter((job) => homeCrew(job, state) === crew.id)
       .sort((a, b) => (a.startTime ?? "").localeCompare(b.startTime ?? ""));
     return {
       crew,
-      who: morningPeople(crew.id, state),
+      who: columnPeople(crew.id, state),
       shown,
       gear: crewGearLabels(crew.id, shown, state),
     };
   });
+  const loose = jobs.filter((job) => homeCrew(job, state) == null);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="crew-snapshot">

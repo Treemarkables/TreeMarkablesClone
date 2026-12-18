@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CrewBoardLive } from "@/components/crewBoard/CrewBoardLive";
-import { DISPATCH_JOBS_QUERY_KEY } from "@/lib/dispatchJobsCache";
 
 interface CrewEmployee {
   id: string;
@@ -26,18 +25,12 @@ export default function Crews() {
     queryKey: ["/api/employees"],
   });
 
-  const { data: jobsData } = useQuery({
-    queryKey: [DISPATCH_JOBS_QUERY_KEY],
-    refetchInterval: 30_000,
-  });
-
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden" data-testid="page-daily-crews">
       <CrewBoardLive
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
         employees={employeesData?.data ?? []}
-        jobs={jobsData}
         showJobRail={false}
       />
     </div>
