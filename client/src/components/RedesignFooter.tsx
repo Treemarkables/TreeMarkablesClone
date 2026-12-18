@@ -30,17 +30,18 @@ export default function RedesignFooter() {
           <div className="md:col-span-2 max-w-sm">
             <img src={logoImage} alt="Treemarkables" className="h-16 w-auto object-contain mb-4" />
             <p className="text-white/55 leading-relaxed">
-              Qualified Gisborne arborists for safe tree removal, pruning, stump grinding and hedge trimming across Tairāwhiti and the East Coast.
+              Qualified Gisborne arborists and tree surgeons. Tree services for removal, pruning, stump grinding, hedge trimming and mulch across Tairāwhiti.
             </p>
           </div>
           <div>
             <h4 className="text-white font-semibold mb-4">Services</h4>
             <ul className="space-y-2.5 text-white/55 text-sm">
-              <li><Link href="/tree-removal" className="hover:text-neon transition-colors">Tree Removal</Link></li>
+              <li><Link href="/tree-removal" className="hover:text-neon transition-colors">Tree removal Gisborne</Link></li>
               <li><Link href="/tree-pruning" className="hover:text-neon transition-colors">Tree Pruning</Link></li>
               <li><Link href="/stump-grinding" className="hover:text-neon transition-colors">Stump Grinding</Link></li>
               <li><Link href="/hedge-trimming" className="hover:text-neon transition-colors">Hedge Trimming</Link></li>
               <li><Link href="/emergency-tree-removal" className="hover:text-neon transition-colors">Emergency Tree Removal</Link></li>
+              <li><Link href="/mulch" className="hover:text-neon transition-colors">Arborist mulch</Link></li>
               <li><Link href="/wairoa" className="hover:text-neon transition-colors">Arborist Wairoa</Link></li>
               <li><Link href="/east-coast" className="hover:text-neon transition-colors">East Coast Arborist</Link></li>
               <li><Link href="/blog" className="hover:text-neon transition-colors">Tree Care Blog</Link></li>

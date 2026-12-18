@@ -1,4 +1,5 @@
 import { Star } from "lucide-react";
+import { MARKETING_REVIEW_CLAIM } from "@shared/treemarkablesPageCopy";
 
 interface Review {
   name: string;
@@ -54,7 +55,7 @@ export default function RedesignReviews() {
                 <Star key={i} className="h-4 w-4 fill-[#1aa12a] text-[#1aa12a]" />
               ))}
             </span>
-            <span className="text-mute text-sm">55 Google reviews</span>
+            <span className="text-mute text-sm">{MARKETING_REVIEW_CLAIM}</span>
           </div>
         </div>
         <div className="grid sm:grid-cols-3 gap-5">

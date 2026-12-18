@@ -5,7 +5,8 @@ import RedesignReviews from "@/components/RedesignReviews";
 import SEO from "@/components/SEO";
 import InquiryForm from "@/components/InquiryForm";
 import ContactFormModal from "@/components/ContactFormModal";
-import { GISBORNE_PRUNING_FAQS, GISBORNE_SERVICE_AREA, TREE_PRUNING_PAGE } from "@shared/treemarkablesPageCopy";
+import { GISBORNE_PRUNING_FAQS, GISBORNE_SERVICE_AREA, MARKETING_REVIEW_CLAIM, TREE_PRUNING_PAGE } from "@shared/treemarkablesPageCopy";
+import MarketingPicture from "@/components/MarketingPicture";
 import {
   Phone,
   Mail,
@@ -92,7 +93,7 @@ export default function TreePruning() {
 
       {/* Hero */}
       <section id="top" className="relative min-h-[100svh] flex items-end overflow-hidden bg-ink">
-        <img src={heroImage} alt="Arborist pruning a tree in Gisborne" className="absolute inset-0 w-full h-full object-cover object-center" />
+        <MarketingPicture src={heroImage} alt="Arborist pruning a tree in Gisborne" sizes="100vw" priority className="absolute inset-0 block h-full w-full" imgClassName="h-full w-full object-cover object-center" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/50 to-ink/10" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink/70 via-transparent to-transparent" />
         <div className="relative z-10 w-full max-w-7xl mx-auto px-5 sm:px-8 pb-16 pt-32">
@@ -118,7 +119,7 @@ export default function TreePruning() {
             <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
               <div className="flex items-center gap-2">
                 <div className="flex">{[...Array(5)].map((_, i) => <Star key={i} className="h-4 w-4 fill-neon text-neon" />)}</div>
-                <span className="text-sm text-white/80"><strong className="text-white">5.0</strong> · 130+ reviews</span>
+                <span className="text-sm text-white/80">{MARKETING_REVIEW_CLAIM}</span>
               </div>
               <div className="flex items-center gap-2 text-white/70 text-sm"><Leaf className="h-4 w-4 text-neon" /> We prune to preserve — removal only if it's truly needed</div>
             </div>
@@ -143,7 +144,7 @@ export default function TreePruning() {
         <div className="max-w-7xl mx-auto px-5 sm:px-8 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           <div className="relative order-1 lg:order-none">
             <div className="absolute -inset-3 rounded-[2rem] bg-neon/15 -z-10" />
-            <img src={heroImage} alt="Careful pruning work" className="rounded-[1.5rem] w-full h-[440px] object-cover shadow-xl" />
+            <MarketingPicture src={heroImage} alt="Careful pruning work" sizes="(min-width: 1024px) 50vw, 100vw" imgClassName="rounded-[1.5rem] w-full h-[440px] object-cover shadow-xl" />
           </div>
           <div>
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-forest/70 mb-3">Our philosophy</div>
@@ -196,7 +197,7 @@ export default function TreePruning() {
       <section className="relative overflow-hidden bg-[#0b1d0b]">
         <div className="flex flex-col md:flex-row min-h-[360px] md:min-h-[460px]">
           <div className="relative w-full min-h-[260px] md:min-h-0 md:w-[48%] flex-shrink-0" style={{ clipPath: "polygon(0 0,93% 0,100% 100%,0 100%)" }}>
-            <img src={heroImage} alt="Treemarkables arborist pruning" loading="lazy" className="absolute inset-0 w-full h-full object-cover object-center" />
+            <MarketingPicture src={heroImage} alt="Treemarkables arborist pruning" sizes="(min-width: 768px) 48vw, 100vw" className="absolute inset-0 block h-full w-full" imgClassName="h-full w-full object-cover object-center" />
             <div className="absolute inset-0 bg-black/20" />
           </div>
           <div className="flex-1 flex flex-col justify-center px-8 py-14 md:py-0 md:pl-10 md:pr-16 lg:pl-14 lg:pr-24">

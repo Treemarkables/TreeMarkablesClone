@@ -3,10 +3,17 @@
  * pages. The server prerender and the React pages both read this so the
  * first HTML byte and the painted page say the same thing.
  *
- * No aggregateRating. "5-star rated" is plain text only.
+ * No aggregateRating. Review wording is the one claim below, plain text only.
  * Stump grinder hire is omitted: the stump page says the grinder is not a
  * hire-shop machine.
  */
+
+/**
+ * The only review claim on the marketing site.
+ * Jullian should confirm a live Google count before any number is added here.
+ * This wording is true without a precise total.
+ */
+export const MARKETING_REVIEW_CLAIM = "5-star rated on Google";
 
 export interface FaqItem {
   q: string;
@@ -38,11 +45,12 @@ export interface MarketingPage {
 }
 
 export const SERVICE_LINKS: ServiceLink[] = [
-  { href: "/tree-removal", label: "Tree removal" },
-  { href: "/tree-pruning", label: "Tree pruning" },
-  { href: "/stump-grinding", label: "Stump grinding" },
-  { href: "/hedge-trimming", label: "Hedge trimming" },
-  { href: "/emergency-tree-removal", label: "Emergency tree removal" },
+  { href: "/tree-removal", label: "tree removal Gisborne" },
+  { href: "/tree-pruning", label: "tree pruning Gisborne" },
+  { href: "/stump-grinding", label: "stump grinding Gisborne" },
+  { href: "/hedge-trimming", label: "hedge trimming Gisborne" },
+  { href: "/emergency-tree-removal", label: "emergency tree removal" },
+  { href: "/mulch", label: "arborist mulch delivery" },
 ];
 
 const PHONE = "027 216 6882";
@@ -140,10 +148,10 @@ export const HOME_PAGE: MarketingPage = {
   path: "/",
   title: "Arborist Gisborne | Tree Removal & Pruning | Treemarkables",
   description:
-    "Qualified arborists in Gisborne for tree removal, pruning, stump grinding and hedge trimming. 130+ five-star reviews. Free quotes, short wait times.",
+    "Tree surgeons in Gisborne for tree removal, pruning, stump grinding, hedges and other tree services. Free quotes.",
   h1: "Qualified Arborists in Gisborne",
   lede:
-    "Qualified arborists in Gisborne for tree removal, pruning, stump grinding and hedge trimming. Fully insured, with 18+ years and 130+ five-star reviews. Free quotes and short wait times.",
+    "Qualified arborists and tree surgeons in Gisborne. Tree services cover removal, pruning, stump grinding, hedge trimming and mulch delivery. Fully insured, with 18+ years on the tools. Free quotes and short wait times.",
   ogImage: "/team-photo.jpg",
   faqHeading: "Questions about tree care in Gisborne",
   faqs: [
@@ -182,20 +190,41 @@ export const TREE_REMOVAL_PAGE: MarketingPage = {
   path: "/tree-removal",
   title: "Tree Removal Gisborne | Free Quotes | Treemarkables",
   description:
-    "Safe tree removal in Gisborne by qualified, fully insured arborists. Tight access, storm damage and 24/7 callouts. Clean-up included. Free quote.",
+    "Tree removal, tree cutting and tree lopping in Gisborne by local tree surgeons. Free quotes. Clean-up included.",
   h1: "Tree Removal in Gisborne",
   lede:
-    "Safe tree removal in Gisborne by qualified, fully insured arborists. Tight access, storm damage and 24/7 callouts, with clean-up included.",
+    "Safe tree removal, tree cutting and tree lopping in Gisborne by qualified tree surgeons. Tight access, storm damage and 24/7 callouts, with clean-up included.",
   ogImage: "/hazardous-tree-removal.jpg",
   faqs: GISBORNE_REMOVAL_FAQS,
   faqHeading: "Gisborne tree removal questions",
+  sections: [
+    {
+      heading: "Tree cutting, tree lopping and tree surgeon work",
+      paragraphs: [
+        "In Gisborne, tree removal, tree cutting and tree lopping are the same phone call. A tree surgeon is the qualified arborist who takes a tree down, or cuts it back, without dropping it on the house.",
+        "Some trees can be felled in one piece when the landing zone is clear. Most residential jobs are sectional. We climb or use the bucket truck, lop the crown, and lower the wood on ropes. That is how a tree beside a house, a fence, a tank or the power lines comes down.",
+        "If the tree is sound and you want to keep it, we will say so. Pruning is the job then, not removal. We take out a tree that is unwanted, unsafe, or in the way.",
+      ],
+    },
+    {
+      heading: "What affects the cost of tree removal in Gisborne",
+      paragraphs: [
+        "There is no price list on this page. Two trees that look the same size can be a different day's work, and a made-up number would be wrong for your section. The quote is free, and it is itemised before any saw starts.",
+        "Size and species come first. A small ornamental in the open is a short job. A large pine, gum, macrocarpa or palm over a roof takes more time and more gear.",
+        "Access is the other big one. An open paddock is simpler than a side gate, a steep section, or a tree we have to rig down past a deck. Power lines and a tight drop zone add care, and care adds time.",
+        "Condition matters. Dead, cracked or storm-damaged wood is slower, because it cannot be trusted to hold a climber or to fall where you expect.",
+        "What you want included changes the quote too. Stump grinding, and whether we take the chip and the logs away or leave them, are separate lines. You can take the removal on its own, or the full tidy-up.",
+        "We come and look, then you get a clear quote with no obligation. Call 027 216 6882, or use the form on this page.",
+      ],
+    },
+  ],
 };
 
 export const TREE_PRUNING_PAGE: MarketingPage = {
   path: "/tree-pruning",
   title: "Tree Pruning & Trimming Gisborne | Treemarkables",
   description:
-    "Tree pruning and trimming in Gisborne: crown reduction, shaping and deadwood removal by qualified arborists. 130+ five-star reviews. Free quote.",
+    "Tree pruning and trimming in Gisborne: crown reduction, shaping and deadwood removal by qualified arborists. Free quote.",
   h1: "Tree Pruning & Trimming in Gisborne",
   lede:
     "Tree pruning and trimming in Gisborne: crown reduction, shaping and deadwood removal by qualified, fully insured arborists.",
@@ -291,7 +320,7 @@ export const STUMP_PAGE: MarketingPage = {
   path: "/stump-grinding",
   title: "Stump Grinding & Stump Removal Gisborne | Treemarkables",
   description:
-    "Stump grinding and stump removal in Gisborne, including tight-access jobs. 5-star rated. Call 027 216 6882 for a free quote.",
+    `Stump grinding and stump removal in Gisborne, including tight-access jobs. ${MARKETING_REVIEW_CLAIM}. Call 027 216 6882.`,
   h1: "Stump Grinding & Stump Removal Gisborne",
   lede:
     "Remove unsightly stumps safely and fast. Two grinders: a narrow-access machine for tight spots and the biggest in Gisborne for the heavy stuff.",
@@ -551,6 +580,25 @@ export const EAST_COAST_PAGE: MarketingPage = {
     },
   ],
 };
+
+export const CONTACT_FAQS: FaqItem[] = [
+  {
+    q: "How do I get a quote?",
+    a: "Call 027 216 6882 or send the form. Quotes are free. We visit, look at the tree, and usually come back within 24 hours with a clear price. There is no obligation.",
+  },
+  {
+    q: "Where are you, and what are the hours?",
+    a: "The yard is 26 Cochrane Street, Gisborne. Yard hours are 6:00am to 6:00pm, seven days. Emergency tree removal is 24/7.",
+  },
+  {
+    q: "Which areas do you cover?",
+    a: GISBORNE_SERVICE_AREA,
+  },
+  {
+    q: "What tree services can I book?",
+    a: "Tree removal, tree cutting and tree lopping, pruning, stump grinding, hedge trimming, emergency callouts and arborist mulch delivery across Gisborne.",
+  },
+];
 
 export const MARKETING_PAGES: Record<string, MarketingPage> = {
   "/": HOME_PAGE,

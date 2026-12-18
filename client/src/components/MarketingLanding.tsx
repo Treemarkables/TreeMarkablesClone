@@ -6,7 +6,8 @@ import RedesignFooter from "@/components/RedesignFooter";
 import SEO from "@/components/SEO";
 import InquiryForm from "@/components/InquiryForm";
 import ContactFormModal from "@/components/ContactFormModal";
-import type { MarketingPage } from "@shared/treemarkablesPageCopy";
+import { MARKETING_REVIEW_CLAIM, type MarketingPage } from "@shared/treemarkablesPageCopy";
+import MarketingPicture from "@/components/MarketingPicture";
 
 const PHONE = "0272166882";
 const ORIGIN = "https://www.treemarkables.co.nz";
@@ -52,7 +53,14 @@ export default function MarketingLanding({
       <HeaderV2 />
 
       <section id="top" className="relative min-h-[88svh] flex items-end overflow-hidden bg-ink">
-        <img src={page.ogImage} alt={imageAlt} className="absolute inset-0 w-full h-full object-cover object-center" />
+        <MarketingPicture
+          src={page.ogImage}
+          alt={imageAlt}
+          sizes="100vw"
+          priority
+          className="absolute inset-0 block h-full w-full"
+          imgClassName="h-full w-full object-cover object-center"
+        />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-ink/15" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink/70 via-transparent to-transparent" />
         <div className="relative z-10 w-full max-w-7xl mx-auto px-5 sm:px-8 pb-16 pt-32">
@@ -79,7 +87,7 @@ export default function MarketingLanding({
                   <Star key={i} className="h-4 w-4 fill-neon text-neon" />
                 ))}
               </span>
-              <span>5-star rated</span>
+              <span>{MARKETING_REVIEW_CLAIM}</span>
             </div>
           </div>
         </div>

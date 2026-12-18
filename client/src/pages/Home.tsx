@@ -13,15 +13,14 @@ import {
   Sparkles,
   Check,
   ShieldCheck,
-  Clock,
   Plus,
 } from "lucide-react";
-import { SiFacebook } from "react-icons/si";
-import logoImage from "@assets/logo-11_1775755479888.png";
-import { GISBORNE_SERVICE_AREA, HOME_PAGE } from "@shared/treemarkablesPageCopy";
+import { GISBORNE_SERVICE_AREA, HOME_PAGE, MARKETING_REVIEW_CLAIM } from "@shared/treemarkablesPageCopy";
 import SEO from "@/components/SEO";
 import HeaderV2 from "@/components/HeaderV2";
 import InquiryForm from "@/components/InquiryForm";
+import MarketingPicture from "@/components/MarketingPicture";
+import RedesignFooter from "@/components/RedesignFooter";
 
 declare global {
   interface Window {
@@ -47,12 +46,12 @@ interface ApiResponse {
 const PHONE = "0272166882";
 
 const services = [
-  { title: "Tree Removal", linkLabel: "Tree removal in Gisborne", desc: "Safe, controlled removals — from hazardous trees to tight-access sections.", img: "/hazardous-tree-removal.jpg", route: "/tree-removal", feature: true },
-  { title: "Tree Pruning", linkLabel: "Tree pruning", desc: "Healthier structure, better light, and a tidier canopy.", img: "/tree-pruning.jpg", route: "/tree-pruning" },
-  { title: "Stump Grinding", linkLabel: "Stump grinding", desc: "Ground out below the surface — reclaim your space.", img: "/stump-grinding.jpg", route: "/stump-grinding" },
-  { title: "Hedge Trimming", linkLabel: "Hedge trimming", desc: "Crisp, healthy hedges shaped to last.", img: "/hedge-trimming.jpg", route: "/hedge-trimming" },
-  { title: "24/7 Emergency", linkLabel: "24/7 Emergency", desc: "Storm damage? We respond fast, day or night.", img: "/emergency-tree-removal.jpg", route: "/emergency-tree-removal" },
-  { title: "Mulch Delivery", linkLabel: "Mulch Delivery", desc: "Fresh arborist mulch, delivered to your gate.", img: "/team-photo-real.jpg", route: "#contact" },
+  { title: "Tree Removal", linkLabel: "Tree removal Gisborne", desc: "Safe, controlled removals — from hazardous trees to tight-access sections.", img: "/hazardous-tree-removal.jpg", route: "/tree-removal", feature: true },
+  { title: "Tree Pruning", linkLabel: "Tree pruning Gisborne", desc: "Healthier structure, better light, and a tidier canopy.", img: "/tree-pruning.jpg", route: "/tree-pruning" },
+  { title: "Stump Grinding", linkLabel: "Stump grinding Gisborne", desc: "Ground out below the surface — reclaim your space.", img: "/stump-grinding.jpg", route: "/stump-grinding" },
+  { title: "Hedge Trimming", linkLabel: "Hedge trimming Gisborne", desc: "Crisp, healthy hedges shaped to last.", img: "/hedge-trimming.jpg", route: "/hedge-trimming" },
+  { title: "24/7 Emergency", linkLabel: "Emergency tree removal", desc: "Storm damage? We respond fast, day or night.", img: "/emergency-tree-removal.jpg", route: "/emergency-tree-removal" },
+  { title: "Mulch Delivery", linkLabel: "Arborist mulch delivery", desc: "Aged arborist mulch, delivered to your gate.", img: "/team-photo-real.jpg", route: "/mulch" },
 ];
 
 const steps = [
@@ -126,7 +125,7 @@ export default function Home() {
 
       {/* ── Hero ── */}
       <section id="top" className="relative min-h-[100svh] flex items-end overflow-hidden bg-ink">
-        <img src="/team-photo.jpg" alt="Treemarkables arborist team in Gisborne" className="absolute inset-0 w-full h-full object-cover object-center" />
+        <MarketingPicture src="/team-photo.jpg" alt="Treemarkables arborist team in Gisborne" sizes="100vw" priority className="absolute inset-0 block h-full w-full" imgClassName="h-full w-full object-cover object-center" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/40 to-ink/5" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink/55 via-transparent to-transparent" />
         <div className="relative z-10 w-full max-w-7xl mx-auto px-5 sm:px-8 pb-16 pt-32">
@@ -156,7 +155,7 @@ export default function Home() {
                     <Star key={i} className="h-4 w-4 fill-neon text-neon" />
                   ))}
                 </div>
-                <span className="text-sm text-white/80"><strong className="text-white">5.0</strong> · 130+ reviews</span>
+                <span className="text-sm text-white/80">{MARKETING_REVIEW_CLAIM}</span>
               </div>
               <div className="flex items-center gap-2 text-white/60 text-sm">
                 <GoogleG className="w-4 h-4" /> Google &amp; Facebook verified
@@ -171,7 +170,7 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-5 sm:px-8 py-10 grid grid-cols-2 md:grid-cols-4 gap-8">
           {[
             ["18+", "Years on the tools"],
-            ["130+", "Five-star reviews"],
+            ["5-star", "rated on Google"],
             ["24/7", "Emergency callouts"],
             ["100%", "Insured & qualified"],
           ].map(([big, small]) => (
@@ -193,13 +192,13 @@ export default function Home() {
                 Full-service tree care,<br className="hidden sm:block" /> across Tairāwhiti.
               </h2>
             </div>
-            <p className="text-mute max-w-sm md:text-right">From a single overhanging branch to a full section clear-out — one qualified crew, one tidy finish.</p>
+            <p className="text-mute max-w-sm md:text-right">From a single overhanging branch to a full section clear-out. One crew of tree surgeons, and the tree services to match.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 auto-rows-[260px] gap-4">
             {services.map((s) => {
               const inner = (
                 <>
-                  <img src={s.img} alt={s.title} className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy" />
+                  <MarketingPicture src={s.img} alt={s.linkLabel} sizes={"feature" in s && s.feature ? "(min-width: 1024px) 66vw, 100vw" : "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"} className="absolute inset-0 block h-full w-full" imgClassName="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
                   <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-transparent" />
                   <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-2xl" />
                   <div className="relative h-full flex flex-col justify-end p-6">
@@ -262,10 +261,10 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-5 sm:px-8 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           <div className="relative">
             <div className="absolute -inset-3 rounded-[2rem] bg-neon/15 -z-10" />
-            <img src="/team-photo-real.jpg" alt="Treemarkables crew on site" className="rounded-[1.5rem] w-full h-[420px] object-cover shadow-xl" />
+            <MarketingPicture src="/team-photo-real.jpg" alt="Treemarkables crew on site" sizes="(min-width: 1024px) 50vw, 100vw" imgClassName="rounded-[1.5rem] w-full h-[420px] object-cover shadow-xl" />
             <div className="absolute -bottom-6 -right-2 sm:right-6 bg-ink text-white rounded-2xl px-6 py-5 shadow-2xl">
-              <div className="font-display font-bold text-neon text-3xl leading-none">90+</div>
-              <div className="text-xs text-white/70 mt-1 max-w-[120px]">five-star jobs and counting</div>
+              <div className="font-display font-bold text-neon text-2xl leading-none">5-star</div>
+              <div className="text-xs text-white/70 mt-1 max-w-[120px]">rated on Google</div>
             </div>
           </div>
           <div>
@@ -297,7 +296,7 @@ export default function Home() {
       <section className="relative overflow-hidden bg-[#0b1d0b]">
         <div className="flex flex-col md:flex-row min-h-[360px] md:min-h-[460px]">
           <div className="relative w-full min-h-[260px] md:min-h-0 md:w-[48%] flex-shrink-0" style={{ clipPath: "polygon(0 0,93% 0,100% 100%,0 100%)" }}>
-            <img src="/cta-drone.jpg" alt="Treemarkables arborist climbing high in a tree" className="absolute inset-0 w-full h-full object-cover object-center" loading="lazy" />
+            <MarketingPicture src="/cta-drone.jpg" alt="Treemarkables arborist climbing high in a tree" sizes="(min-width: 768px) 48vw, 100vw" className="absolute inset-0 block h-full w-full" imgClassName="h-full w-full object-cover object-center" />
             <div className="absolute inset-0 bg-black/20" />
           </div>
           <div className="flex-1 flex flex-col justify-center px-8 py-14 md:py-0 md:pl-10 md:pr-16 lg:pl-14 lg:pr-24">
@@ -322,11 +321,7 @@ export default function Home() {
             <div className="flex items-center justify-center gap-3 mt-6">
               <div className="flex items-center gap-2.5 bg-white border border-ink/10 rounded-xl px-4 py-3 shadow-sm">
                 <GoogleG />
-                <div className="leading-none"><div className="text-ink font-bold text-sm">49</div><div className="text-mute text-[11px] mt-0.5">Google</div></div>
-              </div>
-              <div className="flex items-center gap-2.5 bg-white border border-ink/10 rounded-xl px-4 py-3 shadow-sm">
-                <SiFacebook style={{ color: "#1877F2", fontSize: 22 }} />
-                <div className="leading-none"><div className="text-ink font-bold text-sm">80</div><div className="text-mute text-[11px] mt-0.5">Facebook</div></div>
+                <div className="leading-none"><div className="text-ink font-bold text-sm">{MARKETING_REVIEW_CLAIM}</div></div>
               </div>
             </div>
           </div>
@@ -400,7 +395,7 @@ export default function Home() {
 
       {/* ── Contact / final CTA ── */}
       <section id="contact" className="relative bg-ink py-20 md:py-28 overflow-hidden">
-        <img src="/cta-drone.jpg" alt="" className="absolute inset-0 w-full h-full object-cover opacity-20" />
+        <MarketingPicture src="/cta-drone.jpg" alt="Treemarkables arborist climbing high in a tree" sizes="100vw" className="absolute inset-0 block h-full w-full" imgClassName="h-full w-full object-cover opacity-20" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/90 to-ink/70" />
         <div className="relative max-w-7xl mx-auto px-5 sm:px-8 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           <div>
@@ -430,46 +425,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── Footer ── */}
-      <footer className="bg-ink border-t border-white/10 py-14">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8">
-          <div className="grid md:grid-cols-4 gap-10">
-            <div className="md:col-span-2 max-w-sm">
-              <img src={logoImage} alt="Treemarkables" className="h-16 w-auto object-contain mb-4" />
-              <p className="text-white/55 leading-relaxed">
-                Qualified Gisborne arborists for safe tree removal, pruning, stump grinding and hedge trimming across Tairāwhiti and the East Coast.
-              </p>
-            </div>
-            <div>
-              <h4 className="text-white font-semibold mb-4">Services</h4>
-              <ul className="space-y-2.5 text-white/55 text-sm">
-                <li><Link href="/tree-removal" className="hover:text-neon transition-colors">Tree Removal</Link></li>
-                <li><Link href="/tree-pruning" className="hover:text-neon transition-colors">Tree Pruning</Link></li>
-                <li><Link href="/stump-grinding" className="hover:text-neon transition-colors">Stump Grinding</Link></li>
-                <li><Link href="/hedge-trimming" className="hover:text-neon transition-colors">Hedge Trimming</Link></li>
-                <li><Link href="/emergency-tree-removal" className="hover:text-neon transition-colors">Emergency Tree Removal</Link></li>
-                <li><Link href="/wairoa" className="hover:text-neon transition-colors">Arborist Wairoa</Link></li>
-                <li><Link href="/east-coast" className="hover:text-neon transition-colors">East Coast Arborist</Link></li>
-                <li><Link href="/blog" className="hover:text-neon transition-colors">Tree Care Blog</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-white font-semibold mb-4">Contact</h4>
-              <ul className="space-y-2.5 text-white/55 text-sm">
-                <li><a href={`tel:${PHONE}`} onClick={handlePhoneClick} className="hover:text-neon transition-colors">027 216 6882</a></li>
-                <li><a href="mailto:quotes@treemarkables.nz" className="hover:text-neon transition-colors">quotes@treemarkables.nz</a></li>
-                <li>26 Cochrane Street, Gisborne, NZ</li>
-                <li>Gisborne, Tairāwhiti, Wairoa &amp; the East Coast</li>
-                <li className="flex items-center gap-1.5 pt-1 text-neon/90"><Clock className="h-3.5 w-3.5" />24/7 emergency</li>
-              </ul>
-            </div>
-          </div>
-          <div className="border-t border-white/10 mt-12 pt-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-white/40 text-sm">
-            <span>© {new Date().getFullYear()} Treemarkables. All rights reserved.</span>
-            <Link href="/privacy-policy" className="hover:text-neon transition-colors">Privacy Policy</Link>
-          </div>
-        </div>
-      </footer>
+      <RedesignFooter />
     </div>
   );
 }

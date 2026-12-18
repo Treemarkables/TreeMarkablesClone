@@ -24,6 +24,7 @@ import type { Request, RequestHandler, Response } from "express";
 import fs from "fs";
 import { injectTreemarkablesPublicHtml, removeTreemarkablesPublicHtml, treemarkablesJsonLd } from "./treemarkablesPublicHtml";
 import { marketingHostAction, renderTreemarkablesNotFoundHtml } from "./treemarkablesMarketingStatus";
+import { pageHero } from "@shared/marketingPageHeroes";
 import { treemarkablesAdsSnippet } from "@shared/marketingAnalytics";
 import { isTreemarkablesPublicPath, normalisePublicPath } from "@shared/treemarkablesMarketingPaths";
 import { TREEMARKABLES_YARD_LATITUDE, TREEMARKABLES_YARD_LONGITUDE } from "@shared/treemarkablesYard";
@@ -366,6 +367,11 @@ function brandHeadBlock(meta: DocumentBrandMeta, pathname: string): string {
   const jsonLd = treemarkablesJsonLd(pathname);
   const schema = jsonLd ? `\n    ${jsonLd}` : "";
   const ads = shouldLoadMarketingAds(pathname) ? `\n    ${treemarkablesAdsSnippet()}` : "";
+  const hero = pageHero(pathname);
+  const preload =
+    hero?.priority
+      ? `\n    <link rel="preload" as="image" href="${escapeAttr(hero.photo.preloadAvif)}" imagesrcset="${escapeAttr(hero.photo.avifSrcSet)}" imagesizes="${escapeAttr(hero.sizes)}" type="image/avif" fetchpriority="high" />`
+      : "";
   return `${BRAND_START}
     <link rel="canonical" href="${escapeAttr(canonical)}" />
     <meta property="og:type" content="website" />
@@ -386,7 +392,7 @@ function brandHeadBlock(meta: DocumentBrandMeta, pathname: string): string {
     <meta name="geo.position" content="${YARD_GEO}" />
     <meta name="ICBM" content="${YARD_GEO}" />
     <meta name="author" content="Treemarkables" />
-    <meta name="robots" content="${robotsForMarketingPath(pathname)}" />${schema}${ads}
+    <meta name="robots" content="${robotsForMarketingPath(pathname)}" />${preload}${schema}${ads}
     ${BRAND_END}`;
 }
 

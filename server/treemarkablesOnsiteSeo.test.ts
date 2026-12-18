@@ -1,0 +1,67 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { applyInflowAppShell, applyTreemarkablesDocumentHead } from "./treemarkablesDocumentBrand.ts";
+import { MARKETING_REVIEW_CLAIM } from "@shared/treemarkablesPageCopy.ts";
+
+const html = fs.readFileSync(path.resolve("client/index.html"), "utf8");
+
+describe("on-site SEO fixes", () => {
+  it("keeps the marketing GA4 tag off the app shell and off app routes", () => {
+    assert.equal(html.includes("G-VK3PPB6SFW"), false);
+    const home = applyTreemarkablesDocumentHead(html, "/");
+    const removal = applyTreemarkablesDocumentHead(html, "/tree-removal");
+    const dispatch = applyTreemarkablesDocumentHead(html, "/dispatch");
+    const schedule = applyTreemarkablesDocumentHead(html, "/staff-schedule");
+    const app = applyInflowAppShell(html);
+    assert.match(home, /G-VK3PPB6SFW/);
+    assert.match(removal, /G-VK3PPB6SFW/);
+    assert.equal(dispatch.includes("G-VK3PPB6SFW"), false);
+    assert.equal(schedule.includes("G-VK3PPB6SFW"), false);
+    assert.equal(app.includes("G-VK3PPB6SFW"), false);
+    assert.match(app, /inflow-app/);
+  });
+
+  it("puts a hero image and the FAQ in the first HTML byte", () => {
+    for (const urlPath of ["/", "/tree-removal", "/stump-grinding", "/hedge-trimming"]) {
+      const page = applyTreemarkablesDocumentHead(html, urlPath);
+      assert.match(page, /<img /, urlPath);
+      assert.match(page, /type="image\/avif"/, urlPath);
+      assert.match(page, /FAQPage/, urlPath);
+    }
+    const contact = applyTreemarkablesDocumentHead(html, "/contact");
+    assert.match(contact, /FAQPage/);
+    assert.match(contact, /How do I get a quote\?/);
+    assert.match(contact, /26 Cochrane Street/);
+    assert.match(contact, /tree removal Gisborne/);
+    assert.match(contact, /href="\/mulch"/);
+  });
+
+  it("makes tree removal the page for cutting, lopping and cost, without a made-up price", () => {
+    const page = applyTreemarkablesDocumentHead(html, "/tree-removal");
+    assert.match(page, /<h1>Tree Removal in Gisborne<\/h1>/);
+    assert.match(page, /<title>Tree Removal Gisborne \| Free Quotes \| Treemarkables/);
+    assert.match(page, /tree surgeon/i);
+    assert.match(page, /tree cutting/);
+    assert.match(page, /tree lopping/);
+    assert.match(page, /What affects the cost of tree removal in Gisborne/);
+    assert.match(page, /There is no price list on this page/);
+    const main = page.slice(page.indexOf("<main>"), page.indexOf("</main>"));
+    assert.doesNotMatch(main, /\$\d{2,}/);
+    const home = applyTreemarkablesDocumentHead(html, "/");
+    assert.match(home, /tree surgeons/);
+    assert.match(home, /tree services/i);
+    assert.match(home, /<a href="\/tree-removal">tree removal Gisborne<\/a>/);
+    assert.match(home, /<a href="\/mulch">/);
+  });
+
+  it("uses one review claim and does not publish a count", () => {
+    assert.equal(MARKETING_REVIEW_CLAIM, "5-star rated on Google");
+    const home = applyTreemarkablesDocumentHead(html, "/");
+    assert.match(home, /5-star rated on Google/);
+    assert.doesNotMatch(home, /130\+/);
+    assert.doesNotMatch(home, /90\+/);
+    assert.doesNotMatch(home, /55 Google/);
+  });
+});

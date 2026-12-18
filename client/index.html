@@ -1,14 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-VK3PPB6SFW"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-VK3PPB6SFW');
-    </script>
     <meta charset="UTF-8" />
     <title>Inflow</title>
     <meta name="description" content="Inflow — job management for field-services teams." />
@@ -87,16 +79,15 @@
     </style>
     <!--
       Phone clicks. On Treemarkables marketing HTML the document-brand snippet
-      (shared/marketingAnalytics.ts) sets window.__tmReportPhone, loads the
-      Google Ads tag, and sends the click-to-call conversion. The Ads account
-      id is not hardcoded here. Staff and Inflow hosts only record a GA4
-      phone_click, so a job-card tel: link is not a Treemarkables lead.
+      (shared/marketingAnalytics.ts) loads GA4 and Google Ads and sets
+      window.__tmReportPhone. App routes and app hosts do not load that tag,
+      so a job-card tel: link is not sent to the marketing property.
     -->
     <script>
     function gtag_report_conversion(url) {
       if (typeof window.__tmReportPhone === 'function') return window.__tmReportPhone(url);
+      if (typeof gtag !== 'function') return false;
       gtag('event', 'phone_click', {
-        send_to: 'G-VK3PPB6SFW',
         link_url: typeof url === 'string' ? url : '',
         event_category: 'Contact',
         event_label: 'Phone Number Click'
