@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { resolveInvoiceTemplateDates } from '@shared/dateUtils';
-import { invoiceMoneyTotals, invoiceSubtotalExGst, lineExGst } from '@shared/invoiceDiscount';
+import { invoiceMoneyTotals, invoiceSubtotalExGst, lineExGst, resolveInvoiceLine } from '@shared/invoiceDiscount';
 import { StruckPrice } from '@/components/StruckPrice';
 import { Download, Mail, Copy, CreditCard, MessageSquare } from 'lucide-react';
 import type { DocumentTemplate, Customer, InvoiceSectionConfig, DocumentBlock } from '@shared/schema';
@@ -362,10 +362,11 @@ export const InvoiceTemplate = forwardRef<HTMLDivElement, InvoiceTemplateProps>(
                         </thead>
                         <tbody>
                           {lineItems.map((item, index) => {
-                            const qty = item.quantity || 1;
+                            const qty = resolveInvoiceLine(item).quantity;
                             const pair = lineExGst(item);
-                            const unitCurrent = pair.percent > 0 ? pair.discounted / qty : (pair.original / qty || 0);
-                            const unitOriginal = pair.percent > 0 ? pair.original / qty : unitCurrent;
+                            const safeQty = qty > 0 ? qty : 1;
+                            const unitCurrent = pair.percent > 0 ? pair.discounted / safeQty : (pair.original / safeQty || 0);
+                            const unitOriginal = pair.percent > 0 ? pair.original / safeQty : unitCurrent;
                             return (
                               <tr key={item.id} className="even:bg-gray-50" data-testid={`row-line-item-${index}`}>
                                 <td className="border border-gray-200 px-2 py-2 text-xs text-gray-900">

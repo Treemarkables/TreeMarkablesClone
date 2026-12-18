@@ -132,27 +132,86 @@ export function isLegacyDiscountLine(item: InvoiceLineLike | null | undefined): 
   return amount < 0;
 }
 
+export interface ResolvedInvoiceLine {
+  quantity: number;
+  /** Original unit price, ex GST. */
+  rate: number;
+  /** Line total after the per-line percent, ex GST. */
+  amount: number;
+  discountPercent: number;
+}
+
+export function formatInvoiceQuantity(quantity: number): string {
+  if (!Number.isFinite(quantity)) return "0.00";
+  return quantity.toFixed(2);
+}
+
+/**
+ * One reading of a stored invoice line.
+ *
+ * Quantity `"0"`, `0`, or blank on a line with a positive rate and a zero
+ * amount is the same fallback the row uses (`Number(quantity) || 1`): the
+ * price is kept and the quantity is 1. A zero amount with a positive
+ * quantity and rate is recomputed as quantity × rate. A non-zero stored
+ * amount is kept. A per-line percent, including 100%, is applied to
+ * quantity × rate and is not repaired back to the rate.
+ */
+export function resolveInvoiceLine(item: InvoiceLineLike | null | undefined): ResolvedInvoiceLine {
+  if (!item) return { quantity: 0, rate: 0, amount: 0, discountPercent: 0 };
+  const percent = lineDiscountPercent(item);
+  const rate = moneyNumber(item.rate ?? item.unitPrice);
+  const parsedQty = moneyNumber(item.quantity);
+  const storedRaw = item.amount != null ? item.amount : item.total;
+  const hasStored = storedRaw != null && storedRaw !== "";
+  const stored = hasStored ? moneyNumber(storedRaw) : 0;
+
+  let quantity = parsedQty;
+  if (percent > 0) {
+    if (!(quantity > 0) && rate !== 0) quantity = 1;
+    const original = roundMoney(quantity * rate);
+    return {
+      quantity,
+      rate,
+      amount: roundMoney(original * (1 - percent / 100)),
+      discountPercent: percent,
+    };
+  }
+
+  if (stored < 0) {
+    return {
+      quantity: quantity > 0 ? quantity : 1,
+      rate,
+      amount: roundMoney(stored),
+      discountPercent: 0,
+    };
+  }
+
+  if (!(quantity > 0) && rate > 0 && stored === 0) {
+    quantity = 1;
+  } else if (!(quantity > 0) && stored > 0) {
+    quantity = 1;
+  }
+
+  const computed = roundMoney(quantity * rate);
+  const amount = stored > 0 ? roundMoney(stored) : computed;
+  return { quantity, rate, amount, discountPercent: 0 };
+}
+
 export function lineExGst(item: InvoiceLineLike): {
   original: number;
   discounted: number;
   percent: number;
 } {
-  const percent = lineDiscountPercent(item);
-  const quantity = moneyNumber(item.quantity);
-  const rate = moneyNumber(item.rate ?? item.unitPrice);
-  const hasStored = item.amount != null || item.total != null;
-  const stored = moneyNumber(item.amount ?? item.total);
-  if (percent > 0 && (rate !== 0 || quantity !== 0)) {
-    const original = roundMoney(quantity * rate);
-    return {
-      original,
-      discounted: roundMoney(original * (1 - percent / 100)),
-      percent,
-    };
-  }
-  const discounted = hasStored ? roundMoney(stored) : roundMoney(quantity * rate);
-  const original = rate !== 0 ? roundMoney(quantity * rate) : discounted;
-  return { original, discounted, percent: 0 };
+  const resolved = resolveInvoiceLine(item);
+  const original =
+    resolved.discountPercent > 0 || resolved.rate !== 0
+      ? roundMoney(resolved.quantity * resolved.rate)
+      : resolved.amount;
+  return {
+    original,
+    discounted: resolved.amount,
+    percent: resolved.discountPercent,
+  };
 }
 
 /**
@@ -165,8 +224,10 @@ export function storedLineFromEntered(
   gstInclusive: boolean,
 ): StoredEnteredLine {
   const percent = clampDiscountPercent(item.discountPercent);
-  const quantity = Number.isFinite(item.quantity) ? item.quantity : 0;
-  const entered = Number.isFinite(item.unitPrice) ? item.unitPrice : 0;
+  const entered = moneyNumber(item.unitPrice);
+  let quantity = moneyNumber(item.quantity);
+  // An empty or zero quantity on a priced line is qty 1, matching the row.
+  if (!(quantity > 0) && entered !== 0) quantity = 1;
   const unitEx = gstInclusive ? entered / (1 + NZ_GST_RATE) : entered;
   const rate = roundMoney(unitEx);
   const original = roundMoney(quantity * rate);
@@ -177,6 +238,85 @@ export function storedLineFromEntered(
     amount,
     ...(percent > 0 ? { discountPercent: percent } : {}),
   };
+}
+
+export interface EnteredInvoiceLine {
+  quantity: number;
+  /** Always two decimals, so a repaired qty of 1 renders as 1.00. */
+  quantityLabel: string;
+  /** Unit price as typed. Inclusive when the builder is in that mode. */
+  unitPrice: number;
+  /** Line amount in the same GST mode as unitPrice. */
+  lineAmount: number;
+  originalAmount: number;
+  stored: StoredEnteredLine;
+}
+
+/**
+ * What the Edit Invoice row shows, and the ex-GST line that totals and save use.
+ * Exclusive mode: the row amount equals the stored ex-GST amount.
+ * Inclusive mode: the row amount includes GST; `stored` is the ex-GST line.
+ */
+export function presentEnteredInvoiceLine(
+  item: {
+    quantity?: unknown;
+    unitPrice?: unknown;
+    rate?: unknown;
+    discountPercent?: unknown;
+  },
+  gstInclusive: boolean,
+): EnteredInvoiceLine {
+  const percent = clampDiscountPercent(item.discountPercent);
+  const entered = moneyNumber(item.unitPrice ?? item.rate);
+  let quantity = moneyNumber(item.quantity);
+  if (!(quantity > 0) && entered !== 0) quantity = 1;
+  const stored = storedLineFromEntered(
+    { quantity, unitPrice: entered, discountPercent: percent },
+    gstInclusive,
+  );
+  const originalEntered = roundMoney(stored.quantity * entered);
+  const enteredAmount = roundMoney(
+    originalEntered * (1 - (stored.discountPercent ?? 0) / 100),
+  );
+  return {
+    quantity: stored.quantity,
+    quantityLabel: formatInvoiceQuantity(stored.quantity),
+    unitPrice: entered,
+    lineAmount: gstInclusive ? enteredAmount : stored.amount,
+    originalAmount: gstInclusive
+      ? originalEntered
+      : roundMoney(stored.quantity * stored.rate),
+    stored,
+  };
+}
+
+export function editorInvoiceTotals(
+  items: Array<{
+    quantity?: unknown;
+    unitPrice?: unknown;
+    rate?: unknown;
+    discountPercent?: unknown;
+  }>,
+  discount: {
+    discountType?: unknown;
+    discountValue?: unknown;
+    discountAmount?: unknown;
+  },
+  gstInclusive: boolean,
+): { lines: EnteredInvoiceLine[]; totals: InvoiceMoneyTotals } {
+  const lines = items.map((item) => presentEnteredInvoiceLine(item, gstInclusive));
+  const totals = invoiceMoneyTotals({
+    items: lines.map((line) => ({
+      quantity: line.stored.quantity,
+      rate: line.stored.rate,
+      amount: line.stored.amount,
+      discountPercent: line.stored.discountPercent,
+    })),
+    discountType: discount.discountType,
+    discountValue: discount.discountValue,
+    discountAmount: discount.discountAmount,
+  });
+  return { lines, totals };
 }
 
 export function formatDiscountPercent(value: number): string {
@@ -255,6 +395,122 @@ export function invoiceMoneyTotals(input: DiscountCarrier | null | undefined): I
     gst,
     totalIncGst: roundMoney(afterDiscountExGst + gst),
   };
+}
+
+export interface NormalizedInvoiceWrite {
+  items: Array<Record<string, unknown>>;
+  totals: InvoiceMoneyTotals;
+  /** Ex-GST amount to store on invoices.amount. */
+  amount: string;
+  discountAmount: string | null;
+  discountType: InvoiceDiscountType | null;
+  discountValue: string | null;
+  /**
+   * False when the lines are an unpriced placeholder. invoices.amount may
+   * then hold the real total and must not be replaced with 0.00.
+   */
+  linesArePriced: boolean;
+}
+
+/** Rewrite each line so quantity, rate, and amount agree. Other fields stay. */
+export function normalizeInvoiceItems(items: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(items)) return [];
+  const normalized: Array<Record<string, unknown>> = [];
+  for (const item of items) {
+    if (!item || typeof item !== "object") continue;
+    const resolved = resolveInvoiceLine(item as InvoiceLineLike);
+    const next: Record<string, unknown> = {
+      ...(item as Record<string, unknown>),
+      quantity: resolved.quantity,
+      rate: resolved.rate,
+      amount: resolved.amount,
+    };
+    // Diary and older readers prefer `total` over `amount`. Keep them equal
+    // so a repaired line is not still read as $0 from a leftover total: 0.
+    if ("total" in (item as Record<string, unknown>)) next.total = resolved.amount;
+    if ("unitPrice" in (item as Record<string, unknown>)) next.unitPrice = resolved.rate;
+    if (resolved.discountPercent > 0) next.discountPercent = resolved.discountPercent;
+    normalized.push(next);
+  }
+  return normalized;
+}
+
+/**
+ * Line items and invoice amount to persist on create, update, or send.
+ * A priced line with quantity "0" and amount 0 is saved as quantity 1 and
+ * amount = rate, and invoices.amount follows that sum (after any discount).
+ */
+export function normalizedInvoiceWrite(
+  input: DiscountCarrier | null | undefined,
+): NormalizedInvoiceWrite {
+  const items = normalizeInvoiceItems(input?.items ?? input?.lineItems);
+  const discountType = input?.discountType ?? input?.discount_type;
+  const discountValue = input?.discountValue ?? input?.discount_value;
+  const discountAmount = input?.discountAmount ?? input?.discount_amount;
+  const totals = invoiceMoneyTotals({
+    items,
+    discountType,
+    discountValue,
+    discountAmount,
+  });
+  const columns = discountColumnsFromInput({
+    subtotalExGst: totals.subtotalExGst,
+    discountType,
+    discountValue,
+    discountAmount,
+  });
+  const linesArePriced =
+    totals.subtotalExGst !== 0 ||
+    totals.discountDollars > 0 ||
+    isIntentionalZeroInvoice({
+      items,
+      discountType: columns.discountType,
+      discountValue: columns.discountValue,
+      discountAmount: columns.discountAmount,
+    });
+  const kept = moneyNumber(input?.amount);
+  const amount = linesArePriced
+    ? totals.afterDiscountExGst.toFixed(2)
+    : kept > 0
+      ? kept.toFixed(2)
+      : totals.afterDiscountExGst.toFixed(2);
+  return {
+    items,
+    totals,
+    amount,
+    discountAmount: columns.discountAmount,
+    discountType: columns.discountType,
+    discountValue: columns.discountValue,
+    linesArePriced,
+  };
+}
+
+/**
+ * Persist payload when the stored lines or amount disagree with the resolved
+ * money. Null when nothing would change, and for an unpriced placeholder
+ * whose real total lives on invoices.amount.
+ */
+export function repairedInvoicePersistence(
+  invoice: DiscountCarrier | null | undefined,
+): NormalizedInvoiceWrite | null {
+  const priced = normalizedInvoiceWrite(invoice);
+  if (!priced.linesArePriced) return null;
+  const rawItems = invoiceItems(invoice);
+  const itemsDiffer =
+    priced.items.length !== rawItems.length ||
+    priced.items.some((item, index) => {
+      const raw = rawItems[index];
+      if (!raw) return true;
+      return (
+        moneyNumber(raw.quantity) !== moneyNumber(item.quantity) ||
+        moneyNumber(raw.rate ?? raw.unitPrice) !== moneyNumber(item.rate) ||
+        moneyNumber(raw.amount ?? raw.total) !== moneyNumber(item.amount)
+      );
+    });
+  const amountDiffers =
+    roundMoney(moneyNumber(invoice?.amount)) !== roundMoney(moneyNumber(priced.amount));
+  if (!itemsDiffer && !amountDiffers) return null;
+  return priced;
 }
 
 export function discountColumnsFromInput(input: {
@@ -359,7 +615,7 @@ export function countedInvoiceExGst(invoice: DiscountCarrier | null | undefined)
   let amount = moneyNumber(invoice?.amount);
   if (amount <= 0) {
     amount = invoiceItems(invoice).reduce(
-      (sum, item) => sum + moneyNumber(item.amount ?? item.total),
+      (sum, item) => sum + lineExGst(item).discounted,
       0,
     );
   }
@@ -398,9 +654,10 @@ export function xeroLinesForInvoice(
   const lines: XeroPushLine[] = [];
   for (const item of items) {
     if (column && isLegacyDiscountLine(item)) continue;
-    const quantity = moneyNumber(item.quantity) || 1;
-    const percent = lineDiscountPercent(item);
-    const rate = moneyNumber(item.rate ?? item.unitPrice);
+    const resolved = resolveInvoiceLine(item);
+    const quantity = resolved.quantity > 0 ? resolved.quantity : 1;
+    const percent = resolved.discountPercent;
+    const rate = resolved.rate;
     const pair = lineExGst(item);
     const description = String(item.description || "Tree Service");
     if (percent > 0 && rate > 0) {

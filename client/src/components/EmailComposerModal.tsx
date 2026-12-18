@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { orgOnlyBillingName } from "@shared/orgOnlyBilling";
+import { invoiceSubtotalExGst } from "@shared/invoiceDiscount";
 import DOMPurify from "dompurify";
 import {
   Dialog,
@@ -60,6 +61,31 @@ import { InvoiceTemplate } from "./InvoiceTemplate";
 import { QuoteTemplate } from "./QuoteTemplate";
 import { ProposalTemplate } from "./ProposalTemplate";
 import { proposalAcceptLink, invoiceViewLink } from "@shared/customerLinks";
+
+/** Inc-GST figure for the {invoiceAmount} token. Line totals win over a stored $0. */
+function invoiceAmountIncGst(invoice: {
+  items?: unknown;
+  lineItems?: unknown;
+  amount?: unknown;
+  totalAmount?: unknown;
+  discountType?: unknown;
+  discountValue?: unknown;
+  discountAmount?: unknown;
+} | null | undefined): number {
+  if (!invoice) return 0;
+  const ex = invoiceSubtotalExGst({
+    items: invoice.items ?? invoice.lineItems,
+    amount: invoice.amount,
+    discountType: invoice.discountType,
+    discountValue: invoice.discountValue,
+    discountAmount: invoice.discountAmount,
+  });
+  if (ex > 0) return Math.round(ex * 1.15 * 100) / 100;
+  const inc = typeof invoice.totalAmount === "number"
+    ? invoice.totalAmount
+    : parseFloat(String(invoice.totalAmount ?? ""));
+  return Number.isFinite(inc) ? inc : 0;
+}
 
 interface EmailComposerModalProps {
   isOpen: boolean;
@@ -438,16 +464,9 @@ export function EmailComposerModal({
       const template = getDefaultTemplate();
       const documentData = invoiceData || quoteData || proposalData;
 
-      // Calculate invoice total with GST (invoice.amount is ex-GST)
-      let invoiceTotalWithGST = 0;
-      if (invoiceData?.amount) {
-        const subtotal =
-          typeof invoiceData.amount === "string"
-            ? parseFloat(invoiceData.amount)
-            : invoiceData.amount;
-        const gst = subtotal * 0.15;
-        invoiceTotalWithGST = subtotal + gst;
-      }
+      // Inc GST. A stored amount of 0.00 with a priced line (quantity "0",
+      // rate 2500) uses the repaired line total instead of emailing $0.00.
+      const invoiceTotalWithGST = invoiceAmountIncGst(invoiceData);
 
       // Use current domain for links (works in both dev and production)
       const baseUrl = window.location.origin;
@@ -849,7 +868,7 @@ export function EmailComposerModal({
       .replace(/{invoiceNumber}/g, invoiceData?.invoiceNumber || "")
       .replace(
         /\$?{invoiceAmount}/g,
-        `$${formatAmount(invoiceData?.totalAmount || invoiceData?.amount)}`,
+        `$${formatAmount(invoiceAmountIncGst(invoiceData))}`,
       )
       .replace(/{quoteNumber}/g, quoteData?.quoteNumber || "")
       .replace(/\$?{quoteAmount}/g, `$${formatAmount(quoteData?.totalAmount)}`)
@@ -909,7 +928,7 @@ export function EmailComposerModal({
       )
       .replace(
         /\$?{invoiceAmount}/g,
-        `$${formatAmount(invoiceData?.totalAmount || invoiceData?.amount)}`,
+        `$${formatAmount(invoiceAmountIncGst(invoiceData))}`,
       )
       .replace(
         /{dueDate}/g,

@@ -8,7 +8,7 @@ import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { composeCustomerAddress } from "@shared/customerAddress";
 import { customerFacingInvoiceDescription } from "@/lib/invoiceJobDescription";
 import { jobShowsPaidBadge } from "@shared/jobPaymentDisplay";
-import { invoiceMoneyTotals, invoiceSubtotalExGst, lineExGst } from "@shared/invoiceDiscount";
+import { invoiceMoneyTotals, invoiceSubtotalExGst, lineExGst, resolveInvoiceLine } from "@shared/invoiceDiscount";
 import { PaidStatusBadge } from "@/components/PaidStatusBadge";
 import { StruckPrice } from "@/components/StruckPrice";
 
@@ -317,14 +317,15 @@ export default function InvoiceViewer({}: InvoiceViewerProps) {
                     <tbody>
                       {lineItems.map((item: any, index: number) => {
                         const pair = lineExGst(item);
-                        const qty = Number(item.quantity) || 1;
-                        const unitCurrent = pair.percent > 0 ? pair.discounted / qty : (pair.original / qty || 0);
-                        const unitOriginal = pair.percent > 0 ? pair.original / qty : unitCurrent;
+                        const qty = resolveInvoiceLine(item).quantity;
+                        const safeQty = qty > 0 ? qty : 1;
+                        const unitCurrent = pair.percent > 0 ? pair.discounted / safeQty : (pair.original / safeQty || 0);
+                        const unitOriginal = pair.percent > 0 ? pair.original / safeQty : unitCurrent;
                         const description = item.description || invoiceDescriptionText || 'Tree Service';
                         return (
                           <tr key={index}>
                             <td className="border border-gray-300 px-2 py-1 break-words">{description}</td>
-                            <td className="border border-gray-300 px-2 py-1 text-center">{item.quantity || 1}</td>
+                            <td className="border border-gray-300 px-2 py-1 text-center">{qty}</td>
                             <td className="border border-gray-300 px-2 py-1 text-center hidden sm:table-cell">{item.unit || 'each'}</td>
                             <td className="border border-gray-300 px-2 py-1 text-right hidden sm:table-cell">
                               <StruckPrice original={unitOriginal} current={unitCurrent} format={formatCurrency} />
