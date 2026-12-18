@@ -22,11 +22,12 @@ const EMAIL = "quotes@treemarkables.nz";
 const HOME = "/";
 
 const serviceLinks = [
-  { href: "/tree-removal", label: "Tree Removal" },
+  { href: "/tree-removal", label: "Tree removal Gisborne" },
   { href: "/emergency-tree-removal", label: "Emergency" },
   { href: "/tree-pruning", label: "Tree Pruning" },
   { href: "/stump-grinding", label: "Stump Grinding" },
   { href: "/hedge-trimming", label: "Hedge Trimming" },
+  { href: "/mulch", label: "Mulch" },
   { href: "/wairoa", label: "Wairoa" },
   { href: "/east-coast", label: "East Coast" },
 ];

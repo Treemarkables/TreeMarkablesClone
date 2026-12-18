@@ -15,12 +15,15 @@
  * self-serving rating markup can be penalised. Follow-up, not this change.
  */
 import { isTreemarkablesPublicPath, normalisePublicPath } from "@shared/treemarkablesMarketingPaths";
+import { pageHero } from "@shared/marketingPageHeroes";
 import {
+  CONTACT_FAQS,
   EAST_COAST_PAGE,
   EMERGENCY_PAGE,
   GISBORNE_SERVICE_AREA,
   HEDGE_PAGE,
   HOME_PAGE,
+  MARKETING_REVIEW_CLAIM,
   MULCH_PAGE,
   STUMP_PAGE,
   TREE_PRUNING_PAGE,
@@ -44,6 +47,7 @@ const NAV: Array<[string, string]> = [
   ["/tree-pruning", "Tree pruning"],
   ["/stump-grinding", "Stump grinding"],
   ["/hedge-trimming", "Hedge trimming"],
+  ["/mulch", "Mulch"],
   ["/wairoa", "Wairoa"],
   ["/east-coast", "East Coast"],
   ["/blog", "Blog"],
@@ -99,16 +103,17 @@ const PAGES: Record<string, PageCopy> = {
     extra: `
       <h2>Full-service tree care across Tairāwhiti</h2>
       <ul>
-        <li><a href="/tree-removal">Tree removal in Gisborne</a> — safe, controlled removals, from hazardous trees to tight-access sections. 24/7 emergency callouts.</li>
-        <li><a href="/emergency-tree-removal">Emergency tree removal</a> — storm damage and fallen trees, day or night.</li>
-        <li><a href="/tree-pruning">Tree pruning</a> — healthier structure, better light, and a tidier canopy.</li>
-        <li><a href="/stump-grinding">Stump grinding</a> — ground out below the surface so you can reclaim the space.</li>
-        <li><a href="/hedge-trimming">Hedge trimming</a> — crisp, healthy hedges shaped to last.</li>
-        <li><a href="/wairoa">Arborist in Wairoa</a> — homes and farms, travelling from Gisborne.</li>
-        <li><a href="/east-coast">East Coast arborist</a> — tree care along the Tairāwhiti East Coast.</li>
+        <li><a href="/tree-removal">tree removal Gisborne</a> — safe, controlled removals, from hazardous trees to tight-access sections. 24/7 emergency callouts.</li>
+        <li><a href="/emergency-tree-removal">emergency tree removal</a> — storm damage and fallen trees, day or night.</li>
+        <li><a href="/tree-pruning">tree pruning Gisborne</a> — healthier structure, better light, and a tidier canopy.</li>
+        <li><a href="/stump-grinding">stump grinding Gisborne</a> — ground out below the surface so you can reclaim the space.</li>
+        <li><a href="/hedge-trimming">hedge trimming Gisborne</a> — crisp, healthy hedges shaped to last.</li>
+        <li><a href="/mulch">arborist mulch delivery</a> — aged chip from our Gisborne tree work, delivered to your gate.</li>
+        <li><a href="/wairoa">arborist in Wairoa</a> — homes and farms, travelling from Gisborne.</li>
+        <li><a href="/east-coast">East Coast arborist</a> — tree services along the Tairāwhiti East Coast.</li>
       </ul>
       <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
-      <p>Free, no-obligation quotes. We visit, assess the job in person, and leave a clear itemised price before any work begins. Fully insured. Yard: ${ADDRESS_LINE}.</p>
+      <p>${escapeHtml(MARKETING_REVIEW_CLAIM)}. Free, no-obligation quotes. We visit, assess the job in person, and leave a clear itemised price before any work begins. Fully insured. Yard: ${ADDRESS_LINE}.</p>
       ${faqHtml(HOME_PAGE.faqs, HOME_PAGE.faqHeading)}
     `,
     faqs: HOME_PAGE.faqs,
@@ -117,10 +122,10 @@ const PAGES: Record<string, PageCopy> = {
     h1: TREE_REMOVAL_PAGE.h1,
     lede: `${TREE_REMOVAL_PAGE.lede} Homes and farms across Gisborne, Wairoa and the East Coast.`,
     extra: `
-      <p>We remove trees close to houses, powerlines and tight driveways, and we respond to storm damage day or night. You'll get a clear quote before we start, and the site is raked and blown down when we leave. For a tree that has already come down, see <a href="/emergency-tree-removal">emergency tree removal</a>.</p>
+      <p>We remove trees close to houses, power lines and tight driveways, and we respond to storm damage day or night. You'll get a clear quote before we start, and the site is raked and blown down when we leave. For a tree that has already come down, see <a href="/emergency-tree-removal">emergency tree removal</a>.</p>
+      ${landingHtml(TREE_REMOVAL_PAGE)}
       <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
-      <p>See also <a href="/tree-pruning">tree pruning</a>, <a href="/stump-grinding">stump grinding</a> and <a href="/hedge-trimming">hedge trimming</a>.</p>
-      ${faqHtml(TREE_REMOVAL_PAGE.faqs, TREE_REMOVAL_PAGE.faqHeading)}
+      <p>See also <a href="/tree-pruning">tree pruning Gisborne</a>, <a href="/stump-grinding">stump grinding Gisborne</a> and <a href="/hedge-trimming">hedge trimming Gisborne</a>.</p>
     `,
     faqs: TREE_REMOVAL_PAGE.faqs,
   },
@@ -130,7 +135,7 @@ const PAGES: Record<string, PageCopy> = {
     extra: `
       <p>We prune to preserve the tree. Crown reduction, shaping and deadwood removal keep weight off roofs and let light and air through the canopy. Removal only if it is truly needed.</p>
       <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
-      <p>See also <a href="/tree-removal">tree removal</a>, <a href="/hedge-trimming">hedge trimming</a>, <a href="/stump-grinding">stump grinding</a>, <a href="/wairoa">Wairoa</a>, the <a href="/east-coast">East Coast</a>, and our <a href="/blog/why-regular-tree-pruning-protects-your-home-gisborne">guide to regular pruning</a>.</p>
+      <p>See also <a href="/tree-removal">tree removal Gisborne</a>, <a href="/hedge-trimming">hedge trimming</a>, <a href="/stump-grinding">stump grinding</a>, <a href="/wairoa">Wairoa</a>, the <a href="/east-coast">East Coast</a>, and our <a href="/blog/why-regular-tree-pruning-protects-your-home-gisborne">guide to regular pruning</a>.</p>
       ${faqHtml(TREE_PRUNING_PAGE.faqs, TREE_PRUNING_PAGE.faqHeading)}
     `,
     faqs: TREE_PRUNING_PAGE.faqs,
@@ -140,7 +145,7 @@ const PAGES: Record<string, PageCopy> = {
     lede: STUMP_PAGE.lede,
     extra: `
       ${landingHtml(STUMP_PAGE)}
-      <p>See also <a href="/tree-removal">tree removal</a> and <a href="/hedge-trimming">hedge trimming</a>.</p>
+      <p>See also <a href="/tree-removal">tree removal Gisborne</a> and <a href="/hedge-trimming">hedge trimming</a>.</p>
     `,
     faqs: STUMP_PAGE.faqs,
   },
@@ -162,7 +167,7 @@ const PAGES: Record<string, PageCopy> = {
     extra: `
       <p>We trim, shape and maintain hedges for homes, lifestyle blocks and coastal properties in Gisborne. Big or small. Tall hedges and tight access are included, and the green waste is taken away. Most hedges do best with two trims a year, late spring and early autumn.</p>
       <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
-      <p>See also <a href="/tree-pruning">tree pruning</a> and <a href="/tree-removal">tree removal</a>.</p>
+      <p>See also <a href="/tree-pruning">tree pruning</a> and <a href="/tree-removal">tree removal Gisborne</a>.</p>
       ${faqHtml(HEDGE_PAGE.faqs, HEDGE_PAGE.faqHeading)}
     `,
   },
@@ -191,17 +196,21 @@ const PAGES: Record<string, PageCopy> = {
       "Ready to transform your outdoor space? Contact our qualified arborists for a free, no-obligation quote. We usually come back within 24 hours.",
     extra: `
       <p>Phone <a href="tel:${PHONE_TEL}">${PHONE_DISPLAY}</a>. Email <a href="mailto:quotes@treemarkables.nz">quotes@treemarkables.nz</a>.</p>
-      <p>Yard: ${ADDRESS_LINE}. We serve Gisborne, Tairāwhiti, Wairoa and the East Coast.</p>
+      <p>Yard: ${ADDRESS_LINE}. Yard hours are 6:00am to 6:00pm, seven days. Emergency tree removal is 24/7. We serve Gisborne, Tairāwhiti, Wairoa and the East Coast.</p>
+      <p>For a removal, see <a href="/tree-removal">tree removal Gisborne</a>. Mulch orders are on <a href="/mulch">arborist mulch delivery</a>.</p>
       <ul>
-        <li><a href="/tree-removal">Tree removal</a></li>
+        <li><a href="/tree-removal">tree removal Gisborne</a></li>
         <li><a href="/tree-pruning">Tree pruning</a></li>
         <li><a href="/stump-grinding">Stump grinding</a></li>
         <li><a href="/hedge-trimming">Hedge trimming</a></li>
         <li><a href="/emergency-tree-removal">Emergency tree removal</a></li>
+        <li><a href="/mulch">Arborist mulch</a></li>
         <li><a href="/wairoa">Arborist in Wairoa</a></li>
         <li><a href="/east-coast">East Coast arborist</a></li>
       </ul>
+      ${faqHtml(CONTACT_FAQS, "Contact questions")}
     `,
+    faqs: CONTACT_FAQS,
   },
   "/privacy-policy": {
     h1: "Privacy Policy",
@@ -251,7 +260,7 @@ const PAGES: Record<string, PageCopy> = {
         <li>There is no open ground under the tree at all.</li>
       </ul>
       <p>An open lawn under the tree usually does not need a line. A flying fox suits the job where the only clear ground is off to the side, so the branch has to travel sideways as well as down.</p>
-      <p>Keeping the tree, and only taking limbs, sits with our <a href="/tree-pruning">tree pruning</a>. Taking the whole tree out of a tight section is a <a href="/tree-removal">tree removal</a>, and the same line sends pieces to a landing zone instead of through the garden. If wind has already put a tree on a roof or across a drive, that is <a href="/emergency-tree-removal">emergency tree removal</a>.</p>
+      <p>Keeping the tree, and only taking limbs, sits with our <a href="/tree-pruning">tree pruning</a>. Taking the whole tree out of a tight section is <a href="/tree-removal">tree removal Gisborne</a>, and the same line sends pieces to a landing zone instead of through the garden. If wind has already put a tree on a roof or across a drive, that is <a href="/emergency-tree-removal">emergency tree removal</a>.</p>
       <h2>Why it looks after your property</h2>
       <p>A branch that looks light from the lawn can still crack tiles, bend a fence, or flatten a garden. The line carries that weight to the landing zone. The branch is tied in before the cut, so on a tree you are keeping, the wood comes away without tearing bark on the way down.</p>
       <h2>Why it keeps the crew safe</h2>
@@ -297,7 +306,7 @@ const PAGES: Record<string, PageCopy> = {
       <p>Limbs over a roof can smash tiles and start leaks. Limbs in power lines or rubbing a wall are a fire and outage risk. Reducing weight and wind sail makes a failure less likely. Norfolk pines and eucalyptus around Gisborne drop heavy wood without much warning.</p>
       <h2>When to prune, and who should do it</h2>
       <p>Most trees are best pruned in the late dormant season — in Gisborne, late winter to early spring (August to September) — before new growth. Large trees need a qualified crew: the wrong cut damages the tree, and the work is dangerous around lines and roofs. If you are unsure whether a tree is protected, check with Gisborne District Council before cutting. We can help with that.</p>
-      <p>Call ${PHONE_DISPLAY} or <a href="/contact">ask for a quote</a>. For a tree that should come out rather than be pruned, see <a href="/tree-removal">tree removal</a>.</p>
+      <p>Call ${PHONE_DISPLAY} or <a href="/contact">ask for a quote</a>. For a tree that should come out rather than be pruned, see <a href="/tree-removal">tree removal Gisborne</a>.</p>
     `,
   },
   "/emergency-tree-removal": {
@@ -348,6 +357,14 @@ function escapeAttr(value: string): string {
 const PRERENDER_START = "<!-- tm-prerender-start -->";
 const PRERENDER_END = "<!-- tm-prerender-end -->";
 
+function heroHtml(pathname: string): string {
+  const hero = pageHero(pathname);
+  if (!hero) return "";
+  const loading = hero.priority ? "eager" : "lazy";
+  const priority = hero.priority ? ` fetchpriority="high"` : "";
+  return `<picture><source type="image/avif" srcset="${escapeAttr(hero.photo.avifSrcSet)}" sizes="${escapeAttr(hero.sizes)}" /><source type="image/webp" srcset="${escapeAttr(hero.photo.webpSrcSet)}" sizes="${escapeAttr(hero.sizes)}" /><img src="${escapeAttr(hero.photo.src)}" srcset="${escapeAttr(hero.photo.jpegSrcSet)}" sizes="${escapeAttr(hero.sizes)}" alt="${escapeAttr(hero.alt)}" width="${hero.photo.width}" height="${hero.photo.height}" loading="${loading}" decoding="async"${priority} /></picture>`;
+}
+
 function pageHtml(pathname: string): string {
   const path = normalisePublicPath(pathname);
   const copy = pageCopy(path);
@@ -359,6 +376,7 @@ function pageHtml(pathname: string): string {
     #tm-prerender h2{font-size:1.25rem;margin:1.25rem 0 0.4rem}
     #tm-prerender nav a{margin-right:0.75rem}
     #tm-prerender .tm-cta{display:inline-block;margin-right:0.75rem;font-weight:700}
+    #tm-prerender img{display:block;width:100%;height:auto;border-radius:8px;margin:0.4rem 0 1rem}
     body:has(#root > *) #tm-prerender{display:none !important}
   </style>
   <div id="tm-prerender" data-tm-path="${escapeAttr(path)}">
@@ -368,6 +386,7 @@ function pageHtml(pathname: string): string {
     </header>
     <main>
       <h1>${escapeHtml(copy.h1)}</h1>
+      ${heroHtml(path === "/home" ? "/" : path)}
       <p>${escapeHtml(copy.lede)}${copy.ledeHtml || ""}</p>
       ${copy.extra || ""}
       <p>
@@ -521,6 +540,7 @@ function localBusiness(): Record<string, unknown> {
         ["Stump grinding", "/stump-grinding"],
         ["Hedge trimming", "/hedge-trimming"],
         ["Emergency tree removal", "/emergency-tree-removal"],
+        ["Arborist mulch delivery", "/mulch"],
         ["Arborist Wairoa", "/wairoa"],
         ["East Coast arborist", "/east-coast"],
       ].map(([name, path]) => ({

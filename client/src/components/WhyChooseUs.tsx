@@ -1,4 +1,5 @@
 import { Target, MessageSquare, ClipboardList, ScanSearch, ReceiptText, Axe, Sparkles, Check, Star } from "lucide-react";
+import { MARKETING_REVIEW_CLAIM } from "@shared/treemarkablesPageCopy";
 
 const whyCards = [
   {
@@ -101,7 +102,7 @@ export default function WhyChooseUs() {
                           <Star key={i} className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
                         ))}
                       </div>
-                      <span className="text-xs text-gray-500 font-medium">90+ Five-Star Reviews</span>
+                      <span className="text-xs text-gray-500 font-medium">{MARKETING_REVIEW_CLAIM}</span>
                     </div>
                   )}
                   {!card.showStars && (

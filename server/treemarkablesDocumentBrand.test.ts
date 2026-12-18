@@ -163,7 +163,7 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
   it("rewrites Inflow index.html to Treemarkables first-byte tags", () => {
     const branded = applyTreemarkablesDocumentHead(INFLOW_HTML, "/");
     assert.match(branded, /<title>Arborist Gisborne \| Tree Removal &amp; Pruning \| Treemarkables<\/title>/);
-    assert.match(branded, /meta name="description" content="Qualified arborists in Gisborne for tree removal, pruning, stump grinding and hedge trimming/);
+    assert.match(branded, /meta name="description" content="Tree surgeons in Gisborne for tree removal, pruning, stump grinding, hedges and other tree services/);
     assert.match(branded, /apple-mobile-web-app-title" content="Treemarkables"/);
     assert.match(branded, /rel="canonical" href="https:\/\/www\.treemarkables\.co\.nz\/"/);
     assert.match(branded, /property="og:title"/);

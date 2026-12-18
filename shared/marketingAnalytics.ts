@@ -36,17 +36,20 @@ export function googleAdsLeadSendTo(): string | null {
 
 /**
  * Inline snippet for Treemarkables marketing HTML only.
- * Loads the Ads tag beside the GA4 tag already in client/index.html, and
- * records a phone click from every tel: link (including the prerender,
- * which has no React onClick).
+ * Loads GA4 and the Ads tag. Injected only on marketing HTML, not on Inflow
+ * app routes. Records a phone click from every tel: link, including the
+ * prerender, which has no React onClick.
  */
 export function treemarkablesAdsSnippet(): string {
   const adsId = GOOGLE_ADS_ID;
   const ga4Id = GA4_MEASUREMENT_ID;
   const clickSendTo = googleAdsClickToCallSendTo();
-  return `<script>
+  return `<script async src="https://www.googletagmanager.com/gtag/js?id=${ga4Id}"></script>
+  <script>
     window.dataLayer = window.dataLayer || [];
     window.gtag = window.gtag || function(){window.dataLayer.push(arguments);};
+    gtag('js', new Date());
+    gtag('config', '${ga4Id}');
     gtag('config', '${adsId}');
     window.__tmReportPhone = function(url) {
       var now = Date.now();

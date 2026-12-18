@@ -38,6 +38,7 @@ import { trackGenerateLead } from "@/lib/marketingTracking";
 import TurnstileCaptcha, {
   useCaptchaConfig,
 } from "@/components/TurnstileCaptcha";
+import { CONTACT_FAQS } from "@shared/treemarkablesPageCopy";
 
 declare global {
   interface Window {
@@ -183,7 +184,20 @@ export default function Contact() {
               </h1>
               <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
                 Ready to transform your outdoor space? Contact our qualified
-                arborists for a free, no-obligation quote
+                arborists and tree surgeons for a free, no-obligation quote.
+                The yard is 26 Cochrane Street, Gisborne. Hours are 6:00am to
+                6:00pm, seven days. Emergency tree removal is 24/7.
+              </p>
+              <p className="text-muted-foreground mt-4">
+                For a removal, see{" "}
+                <a href="/tree-removal" className="text-foreground font-medium underline">
+                  tree removal Gisborne
+                </a>
+                . Mulch is on{" "}
+                <a href="/mulch" className="text-foreground font-medium underline">
+                  arborist mulch delivery
+                </a>
+                .
               </p>
             </div>
           </div>
@@ -558,6 +572,20 @@ export default function Contact() {
                   </CardContent>
                 </Card>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="pb-16">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6">
+            <h2 className="text-2xl font-bold text-foreground mb-6">Contact questions</h2>
+            <div className="space-y-4">
+              {CONTACT_FAQS.map((item) => (
+                <div key={item.q}>
+                  <h3 className="font-semibold text-foreground">{item.q}</h3>
+                  <p className="text-muted-foreground mt-1">{item.a}</p>
+                </div>
+              ))}
             </div>
           </div>
         </section>

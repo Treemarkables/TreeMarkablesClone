@@ -5,7 +5,8 @@ import RedesignReviews from "@/components/RedesignReviews";
 import SEO from "@/components/SEO";
 import InquiryForm from "@/components/InquiryForm";
 import ContactFormModal from "@/components/ContactFormModal";
-import { GISBORNE_SERVICE_AREA, HEDGE_PAGE } from "@shared/treemarkablesPageCopy";
+import { GISBORNE_SERVICE_AREA, HEDGE_PAGE, MARKETING_REVIEW_CLAIM } from "@shared/treemarkablesPageCopy";
+import MarketingPicture from "@/components/MarketingPicture";
 import {
   Phone,
   Mail,
@@ -103,7 +104,7 @@ export default function HedgeTrimming() {
 
       {/* Hero */}
       <section id="top" className="relative min-h-[100svh] flex items-end overflow-hidden bg-ink">
-        <img src={heroBackground} alt="Neatly trimmed hedge in Gisborne" className="absolute inset-0 w-full h-full object-cover object-center" />
+        <MarketingPicture src={heroBackground} alt="Neatly trimmed hedge in Gisborne" sizes="100vw" priority className="absolute inset-0 block h-full w-full" imgClassName="h-full w-full object-cover object-center" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/50 to-ink/10" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink/70 via-transparent to-transparent" />
         <div className="relative z-10 w-full max-w-7xl mx-auto px-5 sm:px-8 pb-16 pt-32">
@@ -129,7 +130,7 @@ export default function HedgeTrimming() {
             <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
               <div className="flex items-center gap-2">
                 <div className="flex">{[...Array(5)].map((_, i) => <Star key={i} className="h-4 w-4 fill-neon text-neon" />)}</div>
-                <span className="text-sm text-white/80"><strong className="text-white">5.0</strong> · 130+ reviews</span>
+                <span className="text-sm text-white/80">{MARKETING_REVIEW_CLAIM}</span>
               </div>
               <div className="flex items-center gap-2 text-white/70 text-sm"><Scissors className="h-4 w-4 text-neon" /> Big or small — we've got you sorted</div>
             </div>
@@ -172,7 +173,7 @@ export default function HedgeTrimming() {
         <div className="max-w-7xl mx-auto px-5 sm:px-8 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           <div className="relative order-1 lg:order-none">
             <div className="absolute -inset-3 rounded-[2rem] bg-neon/15 -z-10" />
-            <img src="/hedge-trimming.jpg" alt="Crisp hedge lines" className="rounded-[1.5rem] w-full h-[440px] object-cover shadow-xl" />
+            <MarketingPicture src="/hedge-trimming.jpg" alt="Crisp hedge lines" sizes="(min-width: 1024px) 50vw, 100vw" imgClassName="rounded-[1.5rem] w-full h-[440px] object-cover shadow-xl" />
           </div>
           <div>
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-forest/70 mb-3">Big or small</div>

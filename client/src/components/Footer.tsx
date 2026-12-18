@@ -41,9 +41,7 @@ export default function Footer() {
           {/* Company Info */}
           <div className="lg:col-span-2">
             <p className="text-gray-300 mb-6 leading-relaxed">
-              Professional tree removal services in Gisborne. Our certified arborists 
-              are dedicated to ensuring the well-being of your property and the safety 
-              of its occupants.
+              Qualified arborists and tree surgeons in Gisborne. Tree services for removal, pruning, stump grinding, hedge trimming and mulch.
             </p>
             
             {/* Key Features */}
@@ -69,7 +67,7 @@ export default function Footer() {
             <ul className="space-y-2">
               <li>
                 <Link href="/tree-removal" className="text-gray-300 hover:text-orange-400 transition-colors" data-testid="link-footer-tree-removal">
-                  Tree Removal
+                  Tree removal Gisborne
                 </Link>
               </li>
               <li>
@@ -90,6 +88,11 @@ export default function Footer() {
               <li>
                 <Link href="/emergency-tree-removal" className="text-gray-300 hover:text-orange-400 transition-colors">
                   Emergency Tree Removal
+                </Link>
+              </li>
+              <li>
+                <Link href="/mulch" className="text-gray-300 hover:text-orange-400 transition-colors">
+                  Arborist mulch
                 </Link>
               </li>
               <li>

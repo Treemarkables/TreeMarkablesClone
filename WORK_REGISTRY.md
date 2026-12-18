@@ -18,6 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
+- On-site SEO fixes — branch `cursor/onsite-seo-fixes-861a` — 2026-12-18 — Compress marketing images and hero videos, responsive AVIF/WebP, first-byte heroes and contact FAQ, tree-removal ranking copy, one review claim, mulch links, treemarkables.nz 301, marketing GA4 off app routes. No schema. Do not merge — main autodeploys.
 - Marketing SEO visibility — branch `cursor/marketing-seo-visibility-729d` — 2026-12-18 — First-byte service copy and FAQs, one LocalBusiness/ProfessionalService at 26 Cochrane Street, real 404s for unknown marketing URLs, retire /summer-offer, flying fox in the sitemap. No schema. Do not merge — main autodeploys. [PR #690]
 - New job customer search — branch `cursor/new-job-customer-search-560f` — 2026-12-18 — New Work Order customer search finds existing customers by name words, email, address, and 027/+64 phone, instead of requiring the whole typed string to be inside the name of a fully downloaded customer list. No schema. Do not merge — main autodeploys. [PR #689]
 - Daily Crews previous dates — branch `cursor/crews-previous-dates-4fe9` — 2026-12-18 — /crews shows crews and jobs for a date that was never saved as crew_days, using that day's job_staff_assignments (then the job's own staff). Dates with saved crew_days stay as saved. "Not on a crew yet" is only jobs on that NZ date with nobody booked. No schema. Do not merge — main autodeploys. [PR #688]

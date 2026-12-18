@@ -19,10 +19,18 @@ describe("treemarkables apex redirect", () => {
       "https://www.treemarkables.co.nz/blog/why-regular-tree-pruning-protects-your-home-gisborne?utm=ad",
     );
     assert.equal(apexRedirectLocation("treemarkables.co.nz", "/"), "https://www.treemarkables.co.nz/");
+    assert.equal(
+      apexRedirectLocation("treemarkables.nz", "/tree-removal"),
+      "https://www.treemarkables.co.nz/tree-removal",
+    );
+    assert.equal(
+      apexRedirectLocation("www.treemarkables.nz", "/"),
+      "https://www.treemarkables.co.nz/",
+    );
   });
 
   it("does not redirect www, the app host, or Inflow", () => {
-    for (const host of ["www.treemarkables.co.nz", "app.treemarkables.co.nz", "app.inflowapp.co.nz", "localhost"]) {
+    for (const host of ["www.treemarkables.co.nz", "app.treemarkables.co.nz", "app.inflowapp.co.nz", "www.inflowapp.co.nz", "localhost"]) {
       assert.equal(apexRedirectLocation(host, "/tree-removal"), null, host);
     }
   });
@@ -126,7 +134,7 @@ describe("public marketing first byte", () => {
     assert.match(fox, /<h1>How We Lower Big Branches Over Tight Spaces with a Flying Fox<\/h1>/);
     assert.match(fox, /tensioned line from the tree to a safe landing zone/);
     assert.match(fox, /<a href="\/tree-pruning">tree pruning<\/a>/);
-    assert.match(fox, /<a href="\/tree-removal">tree removal<\/a>/);
+    assert.match(fox, /<a href="\/tree-removal">tree removal Gisborne<\/a>/);
     assert.match(fox, /<a href="\/emergency-tree-removal">emergency tree removal<\/a>/);
     assert.match(fox, /<a href="\/wairoa">Wairoa<\/a> page/);
     assert.match(fox, /<a href="\/east-coast">East Coast<\/a> page/);

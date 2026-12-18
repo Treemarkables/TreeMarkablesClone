@@ -22,7 +22,8 @@ import sliderPhoto1 from "@assets/generated_images/E0AAF8BC-CFB4-4F84-ABE2-2B149
 import sliderPhoto2 from "@assets/generated_images/C145D020-049C-4424-9E2F-A852B84FCA59_1_102_o.jpeg";
 import sliderPhoto3 from "@assets/generated_images/59A2C278-76AD-4BB7-A475-408D758C5760_1_102_a.jpeg";
 import worriedTreeImage from "@assets/generated_images/DCF3191F-E513-401F-AC8B-FF6F329C4A83_1_102_o.jpeg";
-import { GISBORNE_REMOVAL_FAQS, GISBORNE_SERVICE_AREA, TREE_REMOVAL_PAGE } from "@shared/treemarkablesPageCopy";
+import { GISBORNE_REMOVAL_FAQS, GISBORNE_SERVICE_AREA, MARKETING_REVIEW_CLAIM, TREE_REMOVAL_PAGE } from "@shared/treemarkablesPageCopy";
+import MarketingPicture from "@/components/MarketingPicture";
 
 declare global {
   interface Window {
@@ -116,10 +117,10 @@ export default function TreeRemoval() {
           autoPlay
           loop
           playsInline
-          poster={worriedTreeImage}
+          preload="metadata"
+          poster="/media/hazardous-tree-removal-768.jpg"
         >
-          <source src="/tree-removal-hero.mov" type="video/quicktime" />
-          <source src="/tree-removal-hero.mov" type="video/mp4" />
+          <source src="/tree-removal-hero.mp4" type="video/mp4" />
         </video>
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/50 to-ink/10" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink/70 via-transparent to-transparent" />
@@ -148,7 +149,7 @@ export default function TreeRemoval() {
                 <div className="flex">
                   {[...Array(5)].map((_, i) => <Star key={i} className="h-4 w-4 fill-neon text-neon" />)}
                 </div>
-                <span className="text-sm text-white/80"><strong className="text-white">5.0</strong> · 130+ reviews</span>
+                <span className="text-sm text-white/80">{MARKETING_REVIEW_CLAIM}</span>
               </div>
               <div className="flex items-center gap-2 text-white/70 text-sm"><Zap className="h-4 w-4 text-neon" /> 24/7 emergency callouts</div>
             </div>
@@ -191,7 +192,7 @@ export default function TreeRemoval() {
         <div className="max-w-7xl mx-auto px-5 sm:px-8 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           <div className="relative order-1 lg:order-none">
             <div className="absolute -inset-3 rounded-[2rem] bg-neon/15 -z-10" />
-            <img src={worriedTreeImage} alt="Tree leaning over a Gisborne home" className="rounded-[1.5rem] w-full h-[440px] object-cover shadow-xl" />
+            <img src={worriedTreeImage} alt="Tree leaning over a Gisborne home" loading="lazy" decoding="async" className="rounded-[1.5rem] w-full h-[440px] object-cover shadow-xl" />
           </div>
           <div>
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-forest/70 mb-3">Should it stay or go?</div>
@@ -247,7 +248,7 @@ export default function TreeRemoval() {
       <section className="relative overflow-hidden bg-[#0b1d0b]">
         <div className="flex flex-col md:flex-row min-h-[360px] md:min-h-[460px]">
           <div className="relative w-full min-h-[260px] md:min-h-0 md:w-[48%] flex-shrink-0" style={{ clipPath: "polygon(0 0,93% 0,100% 100%,0 100%)" }}>
-            <img src="/cta-drone.jpg" alt="Treemarkables arborist climbing high in a tree" loading="lazy" className="absolute inset-0 w-full h-full object-cover object-center" />
+            <MarketingPicture src="/cta-drone.jpg" alt="Treemarkables arborist climbing high in a tree" sizes="(min-width: 768px) 48vw, 100vw" className="absolute inset-0 block h-full w-full" imgClassName="h-full w-full object-cover object-center" />
             <div className="absolute inset-0 bg-black/20" />
           </div>
           <div className="flex-1 flex flex-col justify-center px-8 py-14 md:py-0 md:pl-10 md:pr-16 lg:pl-14 lg:pr-24">
@@ -321,6 +322,21 @@ export default function TreeRemoval() {
           </p>
         </div>
       </section>
+
+      {(TREE_REMOVAL_PAGE.sections || []).map((section) => (
+        <section key={section.heading} className="bg-paper pb-16 md:pb-20">
+          <div className="max-w-3xl mx-auto px-5 sm:px-8">
+            <h2 className="font-display font-bold text-ink leading-tight tracking-tight" style={{ fontSize: "clamp(28px,3.6vw,44px)" }}>
+              {section.heading}
+            </h2>
+            <div className="mt-5 space-y-4 text-lg text-mute leading-relaxed">
+              {section.paragraphs.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+          </div>
+        </section>
+      ))}
 
       {/* FAQ */}
       <section id="faq" className="bg-paper pb-20 md:pb-28">
