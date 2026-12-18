@@ -22,14 +22,18 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { MapPin, ChevronDown, Mic, MicOff, Lock, UserPlus, Pencil, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import {
-  draftOverridesServer,
   publishJobDescriptionDraft,
   readJobDescriptionDraft,
 } from "@/lib/jobDescriptionDraft";
+import { resolveClearedPlainText, resolveJobDescriptionField } from "@/lib/jobDescriptionEditor";
 import {
-  appendMissingWatchLines,
-  descriptionWithoutWatchLines,
-} from "@shared/videoJobDescription";
+  jobUpdatedAtMs,
+  markJobFieldCleared,
+  readJobFieldClearedAt,
+  unmarkJobFieldCleared,
+} from "@/lib/jobFieldClear";
+import { jobTextPatch } from "@/lib/jobTextPatch";
+import { appendMissingWatchLines, descriptionWithoutWatchLines } from "@shared/videoJobDescription";
 import { getJobStatusChip } from "@/lib/jobStatusColors";
 import { useToast } from "@/hooks/use-toast";
 import { useSpeechToText } from "@/hooks/useSpeechToText";
@@ -66,6 +70,7 @@ interface JobShape {
   jobNumber?: number;
   description?: string | null;
   internalNotes?: string | null;
+  updatedAt?: string | Date | null;
   status?: string | null;
   leadSource?: string | null;
   laneId?: string | null;
@@ -177,7 +182,9 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
       if (!res.ok) throw new Error(`Failed to load proposals (HTTP ${res.status})`);
       return res.json();
     },
-    enabled: !!jobId && !job?.description,
+    // A deliberate clear is stored as an empty description. Don't fetch the
+    // proposal section in that case — its scope is what the user just removed.
+    enabled: !!jobId && !job?.description && readJobFieldClearedAt(jobId, "description") == null,
     staleTime: 60_000,
   });
   const proposalDescription = useMemo(() => {
@@ -209,42 +216,37 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
   // True while the field holds text the server does not have yet. A refetch
   // of the shorter saved value must not wipe a paragraph the user just added.
   const descriptionDirtyRef = useRef(false);
+  const internalNotesDirtyRef = useRef(false);
   useEffect(() => {
     if (!job) return;
-    const server = job.description ?? "";
-    const existing = readJobDescriptionDraft(jobId);
-    // Tab changes unmount this panel. Only text the user typed (dirty) is
-    // ahead of the job row. An empty mirror published when the box was blank
-    // must not hide a walkthrough link added after a video upload.
-    if (existing && draftOverridesServer(existing, server)) {
-      const shown = appendMissingWatchLines(existing.text, server);
-      descriptionDirtyRef.current = true;
-      setDescription(shown);
-      setDescriptionFromProposal(false);
-      if (shown !== existing.text) publishJobDescriptionDraft(jobId, shown, true);
-      return;
-    }
-    if (descriptionDirtyRef.current) return;
-    const serverBody = descriptionWithoutWatchLines(server);
-    if (!serverBody && proposalDescription.trim()) {
-      // The box is showing the proposal's scope because the job row was
-      // empty. A video link on the job row is appended; the proposal text
-      // stays until the user saves.
-      const merged = appendMissingWatchLines(proposalDescription, server);
-      setDescription(merged);
-      setDescriptionFromProposal(true);
-      publishJobDescriptionDraft(jobId, merged, false);
-    } else if (server.trim()) {
-      setDescription(server);
-      setDescriptionFromProposal(false);
-      publishJobDescriptionDraft(jobId, server, false);
-    } else {
-      setDescription("");
-      setDescriptionFromProposal(false);
-      publishJobDescriptionDraft(jobId, "", false);
-    }
-  }, [job?.description, proposalDescription, jobId]);
-  useEffect(() => { if (job) setInternalNotes(job.internalNotes ?? ""); }, [job?.internalNotes]);
+    const resolved = resolveJobDescriptionField({
+      serverDescription: job.description,
+      serverUpdatedAt: job.updatedAt,
+      proposalDescription,
+      draft: readJobDescriptionDraft(jobId),
+      locallyDirty: descriptionDirtyRef.current,
+      clearedAt: readJobFieldClearedAt(jobId, "description"),
+    });
+    if (resolved.action === "keep") return;
+    if (resolved.markDirty) descriptionDirtyRef.current = true;
+    if (resolved.dropClear) unmarkJobFieldCleared(jobId, "description");
+    setDescription(resolved.text);
+    setDescriptionFromProposal(resolved.fromProposal);
+    if (resolved.republishDirty) publishJobDescriptionDraft(jobId, resolved.text, true);
+    else if (!resolved.markDirty) publishJobDescriptionDraft(jobId, resolved.text, false);
+  }, [job?.description, job?.updatedAt, proposalDescription, jobId]);
+  useEffect(() => {
+    if (!job) return;
+    const resolved = resolveClearedPlainText({
+      serverText: job.internalNotes,
+      serverUpdatedAt: job.updatedAt,
+      clearedAt: readJobFieldClearedAt(jobId, "internalNotes"),
+      locallyDirty: internalNotesDirtyRef.current,
+    });
+    if (resolved.action === "keep") return;
+    if (resolved.dropClear) unmarkJobFieldCleared(jobId, "internalNotes");
+    setInternalNotes(resolved.text);
+  }, [job?.internalNotes, job?.updatedAt, jobId]);
   // Auto-size both textareas to their content (min height comes from rows=3).
   // scrollHeight is the exact browser measurement — same pattern as the
   // desktop card's description popup in GlobalJobCard.
@@ -285,47 +287,159 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
 
   // ── Save mutation ───────────────────────────────────────────────────────────
   const saveField = useMutation({
-    mutationFn: async (patch: Partial<JobShape>) => {
+    mutationFn: async (patch: Partial<JobShape> & { _clearFields?: string[] }) => {
       const res = await apiRequest("PUT", `/api/jobs/${jobId}`, patch);
-      return res.json();
+      return res.json() as Promise<{ data?: JobShape }>;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/jobs", jobId] });
     },
   });
 
+  const cacheJobText = (field: "description" | "internalNotes", value: string, updatedAt: unknown) => {
+    queryClient.setQueryData(["/api/jobs", jobId], (old: unknown) => {
+      if (!old || typeof old !== "object") return old;
+      if (!("data" in old) || !old.data || typeof old.data !== "object") return old;
+      return {
+        ...old,
+        data: {
+          ...(old.data as Record<string, unknown>),
+          [field]: value,
+          ...(updatedAt != null ? { updatedAt } : {}),
+        },
+      };
+    });
+  };
+
   // Publish every keystroke so Invoice can read it on the same click as blur.
   // Blur reads the DOM value, not the React state from the previous render,
   // so the last character typed before the click is included. If an earlier
   // save completes after a newer one, write the newest text again.
   const persistDescription = (sent: string) => {
-    saveField.mutate(
-      { description: sent },
-      {
-        onSuccess: (data: { data?: { description?: string | null } }) => {
-          const current = descriptionRef.current?.value;
-          if (current != null && current !== sent) {
-            persistDescription(current);
+    const normalized = sent.trim() === "" ? "" : sent;
+    saveField.mutate(jobTextPatch("description", normalized), {
+      onSuccess: (data) => {
+        const currentRaw = descriptionRef.current?.value;
+        const current = currentRaw == null ? null : currentRaw.trim() === "" ? "" : currentRaw;
+        if (current != null && current !== normalized) {
+          persistDescription(current);
+          return;
+        }
+        const returned = typeof data?.data?.description === "string" ? data.data.description : normalized;
+        if (normalized === "") {
+          const returnedBody = descriptionWithoutWatchLines(returned);
+          if (returnedBody.trim()) {
+            // The server kept the paragraph. Show it again so the box
+            // matches what was stored.
+            unmarkJobFieldCleared(jobId, "description");
+            descriptionDirtyRef.current = false;
+            publishJobDescriptionDraft(jobId, returned, false);
+            setDescription(returned);
+            toast({
+              title: "Couldn't clear the job description",
+              description: "The previous text is still saved.",
+              variant: "destructive",
+            });
             return;
           }
-          // The server keeps a customer video link in the description even
-          // when this save did not include it. Show that text.
-          const saved = typeof data?.data?.description === "string" ? data.data.description : sent;
+          const at = jobUpdatedAtMs(data?.data?.updatedAt) ?? jobUpdatedAtMs(job?.updatedAt) ?? Date.now();
+          markJobFieldCleared(jobId, "description", at);
+          const shown = appendMissingWatchLines("", returned);
           descriptionDirtyRef.current = false;
-          publishJobDescriptionDraft(jobId, saved, false);
-          if (saved !== sent) setDescription(saved);
-        },
+          publishJobDescriptionDraft(jobId, shown, false);
+          setDescription(shown);
+          setDescriptionFromProposal(false);
+          cacheJobText("description", shown, data?.data?.updatedAt ?? at);
+          return;
+        }
+        unmarkJobFieldCleared(jobId, "description");
+        descriptionDirtyRef.current = false;
+        publishJobDescriptionDraft(jobId, returned, false);
+        if (returned !== normalized) setDescription(returned);
       },
-    );
+      onError: () => {
+        if (normalized !== "") return;
+        unmarkJobFieldCleared(jobId, "description");
+        descriptionDirtyRef.current = false;
+        const previous = job?.description ?? "";
+        publishJobDescriptionDraft(jobId, previous, false);
+        setDescription(previous);
+        toast({
+          title: "Couldn't clear the job description",
+          description: "The previous text is still saved.",
+          variant: "destructive",
+        });
+      },
+    });
   };
   const applyDescription = (next: string, save: boolean) => {
+    const normalized = next.trim() === "" ? "" : next;
     const server = job?.description ?? "";
-    const dirty = next !== server;
-    publishJobDescriptionDraft(jobId, next, dirty);
-    setDescription(next);
+    const dirty = normalized !== server;
+    if (normalized === "") {
+      // Anchor to the row the user is looking at, not the browser clock.
+      // A refetch of that same row must not look "newer" and put the
+      // paragraph back. A later save has a greater updatedAt.
+      const baseline = jobUpdatedAtMs(job?.updatedAt) ?? Date.now();
+      markJobFieldCleared(jobId, "description", baseline);
+    } else {
+      unmarkJobFieldCleared(jobId, "description");
+    }
+    publishJobDescriptionDraft(jobId, normalized, dirty);
+    setDescription(normalized);
+    setDescriptionFromProposal(false);
     descriptionDirtyRef.current = dirty;
     if (!dirty) return;
-    if (save) persistDescription(next);
+    if (save) persistDescription(normalized);
+  };
+
+  const saveInternalNotes = (next: string) => {
+    const normalized = next.trim() === "" ? "" : next;
+    setInternalNotes(normalized);
+    const server = job?.internalNotes ?? "";
+    if (normalized === server) {
+      internalNotesDirtyRef.current = false;
+      if (normalized === "") {
+        markJobFieldCleared(jobId, "internalNotes", jobUpdatedAtMs(job?.updatedAt) ?? Date.now());
+      }
+      return;
+    }
+    internalNotesDirtyRef.current = true;
+    if (normalized === "") {
+      markJobFieldCleared(jobId, "internalNotes", jobUpdatedAtMs(job?.updatedAt) ?? Date.now());
+    }
+    else unmarkJobFieldCleared(jobId, "internalNotes");
+    saveField.mutate(jobTextPatch("internalNotes", normalized), {
+      onSuccess: (data) => {
+        internalNotesDirtyRef.current = false;
+        if (normalized !== "") return;
+        const returned = typeof data?.data?.internalNotes === "string" ? data.data.internalNotes : "";
+        if (returned.trim()) {
+          unmarkJobFieldCleared(jobId, "internalNotes");
+          setInternalNotes(returned);
+          toast({
+            title: "Couldn't clear the internal notes",
+            description: "The previous notes are still saved.",
+            variant: "destructive",
+          });
+          return;
+        }
+        const at = jobUpdatedAtMs(data?.data?.updatedAt) ?? jobUpdatedAtMs(job?.updatedAt) ?? Date.now();
+        markJobFieldCleared(jobId, "internalNotes", at);
+        cacheJobText("internalNotes", "", data?.data?.updatedAt ?? at);
+      },
+      onError: () => {
+        internalNotesDirtyRef.current = false;
+        if (normalized !== "") return;
+        unmarkJobFieldCleared(jobId, "internalNotes");
+        setInternalNotes(job?.internalNotes ?? "");
+        toast({
+          title: "Couldn't clear the internal notes",
+          description: "The previous notes are still saved.",
+          variant: "destructive",
+        });
+      },
+    });
   };
 
   // Lanes — custom buckets a job can sit in (orthogonal to status). Assigning goes through the
@@ -891,16 +1005,14 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
                 // already fired when the menu took focus). No refocus on
                 // mobile — keeps the keyboard down between picks.
                 const { next } = insertAtCaret(internalNotes, name, internalNotesRef.current);
-                setInternalNotes(next);
-                saveField.mutate({ internalNotes: next });
+                saveInternalNotes(next);
               }}
             />
             <VoiceButton
               context="internal-notes"
               onTranscript={(text) => {
                 const next = internalNotes ? `${internalNotes} ${text}` : text;
-                setInternalNotes(next);
-                saveField.mutate({ internalNotes: next });
+                saveInternalNotes(next);
               }}
             />
           </div>
@@ -911,10 +1023,15 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
         <textarea
           ref={internalNotesRef}
           value={internalNotes}
-          onChange={(e) => setInternalNotes(e.target.value)}
-          onBlur={() => {
-            if ((job?.internalNotes ?? "") !== internalNotes) saveField.mutate({ internalNotes });
+          onChange={(e) => {
+            internalNotesDirtyRef.current = true;
+            setInternalNotes(e.target.value);
+            if (e.target.value.trim() === "") {
+              markJobFieldCleared(jobId, "internalNotes", jobUpdatedAtMs(job?.updatedAt) ?? Date.now());
+            }
+            else unmarkJobFieldCleared(jobId, "internalNotes");
           }}
+          onBlur={(e) => saveInternalNotes(e.target.value)}
           placeholder="Add internal notes..."
           rows={3}
           className="w-full bg-card border border-orange/25 rounded-xl px-3.5 py-3 text-[15px] text-foreground placeholder:text-muted-foreground/70 outline-none focus:ring-2 focus:ring-orange/60 resize-none overflow-hidden"
