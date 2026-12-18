@@ -257,10 +257,12 @@ import { emailService } from "./services/emailService";
 import { buildPhotoEmailParts, type DiaryFileAttachment } from "./emailPhotoAttachments";
 import { renderBrandedEmail, renderInvoiceEmail, invoiceBankTransferNote } from "./emailTemplates";
 import {
-  discountColumnsFromInput,
   invoiceMoneyTotals,
   invoiceSubtotalExGst as sharedInvoiceSubtotalExGst,
   lineExGst,
+  normalizedInvoiceWrite,
+  repairedInvoicePersistence,
+  resolveInvoiceLine,
 } from "@shared/invoiceDiscount";
 import { manHoursService } from "./manHoursService";
 import { PhotoStorageService, objectStorageClient, composeBeforeAfter, type BeforeAfterBranding } from "./photoStorage";
@@ -2083,8 +2085,9 @@ async function generateInvoicePDFBuffer(
             doc.moveDown(0.2);
             lineItems.forEach((item: any) => {
               const pair = lineExGst(item);
-              const qty = item.quantity || 1;
-              const rate = item.unitPrice || item.rate || 0;
+              const resolved = resolveInvoiceLine(item);
+              const qty = resolved.quantity;
+              const rate = resolved.rate;
               const rowY = doc.y;
               doc.fontSize(8).font('Helvetica').fillColor('#000000')
                 .text(item.description || '', startX, rowY, { width: descW });
@@ -11186,34 +11189,37 @@ Return only the rewritten description, nothing else.`,
         dueDate.setDate(dueDate.getDate() + defaultDueDays);
       }
 
-      // Transform line items - use custom line items if provided, otherwise use job line items
-      let transformedLineItems;
-      if (customData.lineItems && customData.lineItems.length > 0) {
-        transformedLineItems = customData.lineItems;
-      } else {
-        transformedLineItems = job.lineItems ? job.lineItems.map((item: any) => ({
+      // Transform line items - use custom line items if provided, otherwise use job line items.
+      // Normalize before save so quantity "0" with a rate is stored as quantity 1
+      // and amount = quantity × rate, and the invoice amount matches that sum.
+      const rawLineItems = (customData.lineItems && customData.lineItems.length > 0)
+        ? customData.lineItems
+        : (job.lineItems ? job.lineItems.map((item: any) => ({
           description: item.description,
           quantity: item.quantity,
           rate: item.unitPrice || item.rate || 0,
-          amount: item.total || item.amount || (item.quantity * (item.unitPrice || item.rate || 0))
-        })) : [];
-      }
-
-      // Line amounts are ex GST and already include per-line discounts.
-      // The invoice discount is applied next. amount is the ex-GST total
-      // after that discount — the figure the job card, checkout, and Xero use.
-      const lineSum = (transformedLineItems || []).reduce((sum: number, item: any) => {
-        const itemAmount = typeof item.amount === 'string' ? parseFloat(item.amount) : (item.amount || 0);
-        return sum + (Number.isFinite(itemAmount) ? itemAmount : 0);
-      }, 0);
-      const discountColumns = discountColumnsFromInput({
-        subtotalExGst: lineSum,
+          amount: item.total || item.amount || (item.quantity * (item.unitPrice || item.rate || 0)),
+          priceIncludesTax: item.priceIncludesTax,
+        })) : []);
+      const pricedWrite = normalizedInvoiceWrite({
+        items: rawLineItems,
         discountType: customData.discountType,
         discountValue: customData.discountValue,
         discountAmount: customData.discountAmount,
       });
-      let amount = transformedLineItems && transformedLineItems.length > 0
-        ? Math.max(0, lineSum - discountColumns.dollars)
+      let transformedLineItems = pricedWrite.items;
+      const discountColumns = {
+        discountAmount: pricedWrite.discountAmount,
+        discountType: pricedWrite.discountType,
+        discountValue: pricedWrite.discountValue,
+        dollars: pricedWrite.totals.discountDollars,
+      };
+      // Line amounts are ex GST and already include per-line discounts.
+      // The invoice discount is applied next. amount is the ex-GST total
+      // after that discount — the figure the job card, checkout, and Xero use.
+      // No lines at all still falls back to the job total.
+      let amount = rawLineItems.length > 0
+        ? parseFloat(pricedWrite.amount)
         : (job.totalAmount ? parseFloat(job.totalAmount) : 0);
 
       // Apply partial percentage if specified
@@ -11270,10 +11276,7 @@ Return only the rewritten description, nothing else.`,
       const taxRate = parseFloat(job.taxRate ?? '15') / 100 || 0.15;
       let exGstTotal = 0;
       let incGstTotal = 0;
-      const sourceItems: DiaryLineItem[] =
-        (customData.lineItems && customData.lineItems.length > 0)
-          ? (customData.lineItems as DiaryLineItem[])
-          : ((job.lineItems as DiaryLineItem[] | null) ?? []);
+      const sourceItems: DiaryLineItem[] = transformedLineItems as DiaryLineItem[];
       if (sourceItems.length > 0) {
         for (const item of sourceItems) {
           const rawTotal = item.total ?? item.amount;
@@ -12202,18 +12205,25 @@ Return only the rewritten description, nothing else.`,
             const incGst = parseFloat(validatedInvoiceData.totalAmount?.toString() || '');
             return Number.isFinite(incGst) ? Math.round((incGst / 1.15) * 100) / 100 : 0;
           })();
+          const createdMoney = normalizedInvoiceWrite({
+            items: validatedInvoiceData.lineItems || validatedInvoiceData.items || [],
+            amount: exGstAmount,
+            discountType: validatedInvoiceData.discountType,
+            discountValue: validatedInvoiceData.discountValue,
+            discountAmount: validatedInvoiceData.discountAmount,
+          });
           const newInvoice = await storage.createInvoice({
             jobId: validatedInvoiceData.jobId || jobId,
             customerId: validatedInvoiceData.customerId || customerId,
             invoiceNumber: validatedInvoiceData.invoiceNumber,
-            amount: exGstAmount.toString(),
-            discountAmount: validatedInvoiceData.discountAmount != null ? String(validatedInvoiceData.discountAmount) : null,
-            discountType: validatedInvoiceData.discountType ?? null,
-            discountValue: validatedInvoiceData.discountValue != null ? String(validatedInvoiceData.discountValue) : null,
+            amount: createdMoney.linesArePriced ? createdMoney.amount : exGstAmount.toString(),
+            discountAmount: createdMoney.discountAmount,
+            discountType: createdMoney.discountType,
+            discountValue: createdMoney.discountValue,
             dueDate: validatedInvoiceData.dueDate ? new Date(validatedInvoiceData.dueDate) : undefined,
             issueDate: validatedInvoiceData.issueDate ? new Date(validatedInvoiceData.issueDate) : undefined,
             status: 'sent', // Mark as sent since we're sending it now
-            items: validatedInvoiceData.lineItems || [],
+            items: createdMoney.items,
             description: validatedInvoiceData.description,
             notes: validatedInvoiceData.notes || '',
             jobTitle: job?.title || job?.description || 'Service'
@@ -12327,6 +12337,23 @@ Return only the rewritten description, nothing else.`,
         return formatCalendarDateInTimeZone(date, timeZone, options);
       };
       
+      if (invoice?.id) {
+        const repair = repairedInvoicePersistence(invoice);
+        if (repair) {
+          try {
+            invoice = await storage.updateInvoice(invoice.id, {
+              items: repair.items as any,
+              amount: repair.amount,
+              discountAmount: repair.discountAmount,
+              discountType: repair.discountType,
+              discountValue: repair.discountValue,
+            });
+          } catch (repairErr) {
+            console.error('Failed to persist repaired invoice totals before email:', repairErr);
+          }
+        }
+      }
+
       if (invoice || validatedInvoiceData) {
         const invoiceDetails = invoice || validatedInvoiceData;
         const lineItems = invoiceDetails.items || validatedInvoiceData?.lineItems || [];
@@ -12361,9 +12388,10 @@ Return only the rewritten description, nothing else.`,
         const templateLineItems = (lineItems && lineItems.length > 0)
           ? lineItems.map((item: any) => {
               const pair = lineExGst(item);
+              const resolved = resolveInvoiceLine(item);
               return {
                 description: item.description || '',
-                quantity: item.quantity || 1,
+                quantity: resolved.quantity,
                 price: pair.discounted,
                 originalPrice: pair.percent > 0 ? pair.original : undefined,
               };
@@ -14899,8 +14927,9 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
         Object.prototype.hasOwnProperty.call(processedBody, "discountType") ||
         Object.prototype.hasOwnProperty.call(processedBody, "discountValue");
       if (touchesMoney) {
-        const totals = invoiceMoneyTotals({
+        const priced = normalizedInvoiceWrite({
           items: updateData.items ?? invoice.items,
+          amount: updateData.amount ?? invoice.amount,
           discountType: Object.prototype.hasOwnProperty.call(processedBody, "discountType")
             ? updateData.discountType
             : invoice.discountType,
@@ -14911,7 +14940,20 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
             ? updateData.discountAmount
             : invoice.discountAmount,
         });
-        updateData.amount = totals.afterDiscountExGst.toFixed(2);
+        // A priced line (including quantity "0" with a rate) rewrites the
+        // stored quantity, amount, and invoice total together. An unpriced
+        // placeholder keeps whatever amount was already stored.
+        if (priced.linesArePriced) {
+          if (Object.prototype.hasOwnProperty.call(processedBody, "items")) {
+            updateData.items = priced.items as typeof updateData.items;
+          }
+          updateData.amount = priced.amount;
+          updateData.discountAmount = priced.discountAmount;
+          updateData.discountType = priced.discountType;
+          updateData.discountValue = priced.discountValue;
+        } else if (!updateData.amount) {
+          updateData.amount = invoice.amount;
+        }
       }
 
       // Update invoice using proper updateInvoice method
@@ -15333,6 +15375,22 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
         invoice.customerId ? storage.getCustomer(invoice.customerId) : Promise.resolve(null),
         invoice.jobId ? storage.getJob(invoice.jobId) : Promise.resolve(null),
       ]);
+
+      const repair = repairedInvoicePersistence(invoice);
+      if (repair) {
+        const saved = await storage.updateInvoice(invoiceId, {
+          items: repair.items as any,
+          amount: repair.amount,
+          discountAmount: repair.discountAmount,
+          discountType: repair.discountType,
+          discountValue: repair.discountValue,
+        });
+        invoice.items = saved.items;
+        invoice.amount = saved.amount;
+        invoice.discountAmount = saved.discountAmount;
+        invoice.discountType = saved.discountType;
+        invoice.discountValue = saved.discountValue;
+      }
 
       const baseUrl = APP_URL;
       const customerName = customer?.name || 'Valued Customer';

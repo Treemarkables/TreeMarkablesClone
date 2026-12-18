@@ -83,4 +83,27 @@ describe("invoice import from a quote or proposal", () => {
     assert.equal(fromQuote.discount, null);
     assert.equal(fromQuote.items[0]?.description, "Quote line");
   });
+
+  it("repairs a quote or job line saved as quantity 0 with a rate and a zero amount", () => {
+    const fromQuote = extractInvoiceSource({
+      quotes: [
+        {
+          status: "accepted",
+          lineItems: [{ description: "Tree", quantity: "0", rate: 2500, amount: 0 }],
+        },
+      ],
+    });
+    assert.equal(fromQuote.items.length, 1);
+    assert.equal(fromQuote.items[0].quantity, 1);
+    assert.equal(fromQuote.items[0].unitPrice, 2500);
+    assert.equal(fromQuote.items[0].total, 2500);
+
+    const fromJob = extractInvoiceSource({
+      jobLineItems: [{ id: "job-line", description: "Tree", quantity: "0", unitPrice: 2500, total: 0 }],
+    });
+    assert.equal(fromJob.items[0].id, "job-line");
+    assert.equal(fromJob.items[0].quantity, 1);
+    assert.equal(fromJob.items[0].unitPrice, 2500);
+    assert.equal(fromJob.items[0].total, 2500);
+  });
 });

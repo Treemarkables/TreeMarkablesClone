@@ -7,9 +7,13 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   countedInvoiceExGst,
+  editorInvoiceTotals,
   invoiceMoneyTotals,
   invoiceSubtotalExGst,
   isIntentionalZeroInvoice,
+  normalizedInvoiceWrite,
+  repairedInvoicePersistence,
+  resolveInvoiceLine,
   storedLineFromEntered,
   xeroLinesForInvoice,
 } from "./invoiceDiscount.ts";
@@ -145,6 +149,229 @@ describe("100% discount fallback", () => {
     assert.equal(totals.subtotalExGst, 900);
     assert.equal(invoiceSubtotalExGst(invoice), 900);
     assert.equal(countedInvoiceExGst(invoice), 900);
+  });
+});
+
+describe("priced line saved with quantity 0", () => {
+  const corrupt = {
+    description: "Tree",
+    rate: 2500,
+    quantity: "0",
+    amount: 0,
+  };
+
+  it("shows qty 1.00 and $2500 with a matching ex-GST subtotal, GST, and total", () => {
+    const resolved = resolveInvoiceLine(corrupt);
+    assert.equal(resolved.quantity, 1);
+    assert.equal(resolved.rate, 2500);
+    assert.equal(resolved.amount, 2500);
+
+    const view = editorInvoiceTotals([corrupt], { discountType: "fixed", discountValue: 0 }, false);
+    assert.equal(view.lines[0].quantityLabel, "1.00");
+    assert.equal(view.lines[0].lineAmount, 2500);
+    assert.equal(view.lines[0].stored.quantity, 1);
+    assert.equal(view.lines[0].stored.amount, 2500);
+    assert.equal(view.totals.subtotalExGst, 2500);
+    assert.equal(view.totals.gst, 375);
+    assert.equal(view.totals.totalIncGst, 2875);
+    assert.equal(view.lines[0].lineAmount, view.totals.subtotalExGst);
+  });
+
+  it("keeps a string quantity and recomputes a zero amount from quantity × rate", () => {
+    const resolved = resolveInvoiceLine({
+      description: "Chip",
+      quantity: "2",
+      rate: "100",
+      amount: "0",
+    });
+    assert.equal(resolved.quantity, 2);
+    assert.equal(resolved.amount, 200);
+    const totals = invoiceMoneyTotals({
+      items: [{ quantity: "2", rate: "100", amount: "0" }],
+    });
+    assert.equal(totals.subtotalExGst, 200);
+    assert.equal(totals.gst, 30);
+    assert.equal(totals.totalIncGst, 230);
+  });
+
+  it("parses a numeric-string quantity instead of treating it as zero", () => {
+    const stored = storedLineFromEntered(
+      { quantity: "1.00" as unknown as number, unitPrice: 2500 },
+      false,
+    );
+    assert.equal(stored.quantity, 1);
+    assert.equal(stored.amount, 2500);
+  });
+
+  it("applies a fixed invoice discount and GST on the repaired ex-GST subtotal", () => {
+    const view = editorInvoiceTotals(
+      [corrupt],
+      { discountType: "fixed", discountValue: 100 },
+      false,
+    );
+    assert.equal(view.lines[0].lineAmount, 2500);
+    assert.equal(view.totals.subtotalExGst, 2500);
+    assert.equal(view.totals.discountDollars, 100);
+    assert.equal(view.totals.afterDiscountExGst, 2400);
+    assert.equal(view.totals.gst, 360);
+    assert.equal(view.totals.totalIncGst, 2760);
+  });
+
+  it("applies a percent invoice discount on the repaired ex-GST subtotal", () => {
+    const view = editorInvoiceTotals(
+      [corrupt],
+      { discountType: "percentage", discountValue: 10 },
+      false,
+    );
+    assert.equal(view.totals.subtotalExGst, 2500);
+    assert.equal(view.totals.discountDollars, 250);
+    assert.equal(view.totals.afterDiscountExGst, 2250);
+    assert.equal(view.totals.gst, 337.5);
+    assert.equal(view.totals.totalIncGst, 2587.5);
+  });
+
+  it("strips GST from an inclusive price and still repairs quantity 0", () => {
+    const view = editorInvoiceTotals(
+      [{ description: "Tree", quantity: "0", unitPrice: 2875, amount: 0 }],
+      { discountType: null, discountValue: 0 },
+      true,
+    );
+    assert.equal(view.lines[0].quantityLabel, "1.00");
+    assert.equal(view.lines[0].lineAmount, 2875);
+    assert.equal(view.lines[0].stored.rate, 2500);
+    assert.equal(view.lines[0].stored.amount, 2500);
+    assert.equal(view.totals.subtotalExGst, 2500);
+    assert.equal(view.totals.gst, 375);
+    assert.equal(view.totals.totalIncGst, 2875);
+    assert.equal(view.totals.totalIncGst, view.lines[0].lineAmount);
+  });
+
+  it("applies a per-line percent before GST in both tax modes", () => {
+    const exclusive = editorInvoiceTotals(
+      [{ description: "Tree", quantity: 1, unitPrice: 2500, discountPercent: 10 }],
+      {},
+      false,
+    );
+    assert.equal(exclusive.lines[0].lineAmount, 2250);
+    assert.equal(exclusive.totals.subtotalExGst, 2250);
+    assert.equal(exclusive.totals.gst, 337.5);
+    assert.equal(exclusive.totals.totalIncGst, 2587.5);
+
+    const inclusive = editorInvoiceTotals(
+      [{ description: "Tree", quantity: "0", unitPrice: 2875, discountPercent: 10 }],
+      {},
+      true,
+    );
+    assert.equal(inclusive.lines[0].quantity, 1);
+    assert.equal(inclusive.lines[0].lineAmount, 2587.5);
+    assert.equal(inclusive.lines[0].stored.amount, 2250);
+    assert.equal(inclusive.totals.subtotalExGst, 2250);
+    assert.equal(inclusive.totals.gst, 337.5);
+    assert.equal(inclusive.totals.totalIncGst, 2587.5);
+  });
+
+  it("leaves a 100% line discount at zero and an unpriced placeholder unchanged", () => {
+    const free = resolveInvoiceLine({
+      description: "Tree",
+      quantity: 1,
+      rate: 2500,
+      amount: 0,
+      discountPercent: 100,
+    });
+    assert.equal(free.amount, 0);
+    assert.equal(free.discountPercent, 100);
+    const invoice = {
+      items: [{ description: "Tree", quantity: 1, rate: 2500, amount: 0, discountPercent: 100 }],
+      amount: "2500.00",
+    };
+    assert.equal(isIntentionalZeroInvoice(invoice), true);
+    assert.equal(invoiceSubtotalExGst(invoice), 0);
+
+    const placeholder = resolveInvoiceLine({
+      description: "Tree care",
+      quantity: 1,
+      rate: 0,
+      amount: 0,
+    });
+    assert.equal(placeholder.quantity, 1);
+    assert.equal(placeholder.amount, 0);
+  });
+
+  it("persists quantity, rate, amount, and the ex-GST invoice amount together", () => {
+    const invoice = {
+      invoiceNumber: "4394",
+      amount: "0.00",
+      items: [corrupt],
+      discountType: "fixed",
+      discountValue: "0",
+    };
+    const repair = repairedInvoicePersistence(invoice);
+    assert.ok(repair);
+    assert.equal(repair.amount, "2500.00");
+    assert.equal(repair.items[0].quantity, 1);
+    assert.equal(repair.items[0].rate, 2500);
+    assert.equal(repair.items[0].amount, 2500);
+    assert.equal(repair.totals.gst, 375);
+    assert.equal(repair.totals.totalIncGst, 2875);
+    assert.equal(repair.items[0].description, "Tree");
+
+    const again = repairedInvoicePersistence({
+      amount: repair.amount,
+      items: repair.items,
+    });
+    assert.equal(again, null);
+
+    const emailed = invoiceSubtotalExGst({
+      items: repair.items,
+      amount: repair.amount,
+    });
+    assert.equal(emailed, 2500);
+    assert.equal(countedInvoiceExGst({ items: [corrupt], amount: "0.00" }), 2500);
+  });
+
+  it("persists a discounted repaired invoice and does not wipe an unpriced amount", () => {
+    const discounted = normalizedInvoiceWrite({
+      items: [corrupt],
+      discountType: "percentage",
+      discountValue: 10,
+    });
+    assert.equal(discounted.amount, "2250.00");
+    assert.equal(discounted.items[0].quantity, 1);
+    assert.equal(discounted.items[0].amount, 2500);
+    assert.equal(discounted.discountAmount, "250.00");
+    assert.equal(discounted.totals.totalIncGst, 2587.5);
+
+    const inclusive = normalizedInvoiceWrite({
+      items: [{ description: "Tree", quantity: 1, rate: 2500, amount: 2500 }],
+      discountType: "fixed",
+      discountValue: 0,
+      amount: "2500.00",
+    });
+    assert.equal(inclusive.linesArePriced, true);
+    assert.equal(repairedInvoicePersistence({
+      items: inclusive.items,
+      amount: inclusive.amount,
+    }), null);
+
+    const placeholder = repairedInvoicePersistence({
+      items: [{ description: "Tree care", quantity: 1, rate: 0, amount: 0 }],
+      amount: "250.00",
+    });
+    assert.equal(placeholder, null);
+    const kept = normalizedInvoiceWrite({
+      items: [{ description: "Tree care", quantity: "0", rate: 0, amount: 0 }],
+      amount: "250.00",
+    });
+    assert.equal(kept.linesArePriced, false);
+    assert.equal(kept.amount, "250.00");
+  });
+
+  it("sends the repaired quantity and rate when the invoice is pushed", () => {
+    const lines = xeroLinesForInvoice({ items: [corrupt], amount: "0.00" }, "200", "OUTPUT2");
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0].quantity, 1);
+    assert.equal(lines[0].unitAmount, 2500);
+    assert.equal(lines[0].description, "Tree");
   });
 });
 
