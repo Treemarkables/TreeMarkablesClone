@@ -19,6 +19,13 @@ describe("public video captions owner path", () => {
     assert.equal(isOwnerPath("/api/assistant/chat"), false);
   });
 
+  it("lets the marketing library read run with an API key and no browser session", () => {
+    assert.equal(isOwnerPath("/api/ops/marketing-library"), true);
+    assert.equal(isOwnerPath("/api/ops/unscheduled"), false);
+    assert.equal(isOwnerPath("/api/marketing-library/item-1"), false);
+    assert.equal(isOwnerPath("/api/jobs/job-1/photo-role"), false);
+  });
+
   it("lets the GDC email job action run without a browser session", () => {
     assert.equal(isOwnerPath("/api/integrations/email-jobs"), true);
     assert.equal(isOwnerPath("/api/integrations"), false);

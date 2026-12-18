@@ -130,6 +130,8 @@ import OpenAI, { toFile } from "openai";
 import { registerXeroRoutes } from "./xeroRoutes";
 import { registerBugReportRoutes } from "./bugReports";
 import { registerOpsRoutes } from "./opsRoutes";
+import { registerMarketingLibraryRoutes } from "./marketingLibraryRoutes";
+import { createMarketingHttpDeps, ensureMarketingLibraryForJob, ingestMarketingPairUploads } from "./marketingLibraryStore";
 import { registerCrewBoardRoutes } from "./crewBoardRoutes";
 import { invokeJobCreate, registerAssistantJobRoutes } from "./assistantJobRoutes";
 import { registerEmailJobRoutes } from "./emailJobRoutes";
@@ -2417,6 +2419,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // In-app bug / feedback reports (text + voice + photos + video) — server/bugReports.ts
   registerBugReportRoutes(app, { requireSession, requirePlatformAdmin, imageUpload, videoUpload, audioUpload });
   registerOpsRoutes(app);
+  registerMarketingLibraryRoutes(app, createMarketingHttpDeps());
   registerCrewBoardRoutes(app);
   registerQuoteFollowUpRoutes(app);
   registerInvoiceXeroRoutes(app);
@@ -8812,6 +8815,16 @@ Reply ONLY as JSON: {"before": 0|1, "after": 0|1} where the value is the image i
           })));
         } catch (photoRowError) {
           console.error('⚠️ Failed to insert photos table row for before/after composite:', photoRowError);
+        }
+
+        try {
+          await ingestMarketingPairUploads({
+            jobId,
+            before: { buffer: beforeFile.buffer, filename: beforeFile.originalname },
+            after: { buffer: afterFile.buffer, filename: afterFile.originalname },
+          });
+        } catch (marketingError) {
+          console.error("Marketing library before/after skipped:", marketingError instanceof Error ? marketingError.message : marketingError);
         }
 
         res.json({ success: true, data: { entry: diaryEntry } });
@@ -18419,6 +18432,12 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
         : { afterPhotos: updatedPhotos };
 
       await storage.updateJob(jobId, updateData);
+
+      try {
+        await ensureMarketingLibraryForJob(jobId);
+      } catch (marketingError) {
+        console.error("Marketing library generation skipped:", marketingError instanceof Error ? marketingError.message : marketingError);
+      }
 
       res.json({
         success: true,

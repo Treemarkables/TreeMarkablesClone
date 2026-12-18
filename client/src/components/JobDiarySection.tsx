@@ -1534,9 +1534,9 @@ export function JobDiarySection({
   // index on click. Expand multi-photo entries so each photo gets its own
   // tile in the grid.
   const photoEntries = React.useMemo<
-    Array<{ url: string; timestamp: string; author: string; id: string }>
+    Array<{ url: string; timestamp: string; author: string; id: string; composite: boolean }>
   >(() => {
-    const out: Array<{ url: string; timestamp: string; author: string; id: string }> = [];
+    const out: Array<{ url: string; timestamp: string; author: string; id: string; composite: boolean }> = [];
     diaryEntries.forEach((entry: DiaryEntry) => {
       const urls =
         entry.photos && entry.photos.length > 0
@@ -1544,17 +1544,55 @@ export function JobDiarySection({
           : entry.photoUrl
             ? [entry.photoUrl]
             : [];
+      const composite = entry.tags?.includes("composite") === true;
       urls.forEach((url, i) => {
         out.push({
           url,
           timestamp: entry.timestamp,
           author: entry.author,
           id: urls.length > 1 ? `${entry.id}-${i}` : entry.id,
+          composite,
         });
       });
     });
     return out;
   }, [diaryEntries]);
+
+  const jobPhotoRoles = useQuery({
+    queryKey: ["/api/jobs", jobId, "photos"],
+    enabled: !!jobId,
+    queryFn: async () => {
+      const response = await fetch(`/api/jobs/${jobId}/photos`, { credentials: "include" });
+      if (!response.ok) throw new Error("Could not load photo tags");
+      return response.json() as Promise<{ beforePhotos?: string[]; afterPhotos?: string[] }>;
+    },
+  });
+  const beforePhotoUrls = jobPhotoRoles.data?.beforePhotos ?? [];
+  const afterPhotoUrls = jobPhotoRoles.data?.afterPhotos ?? [];
+  const photoRoleMutation = useMutation({
+    mutationFn: async ({ photoUrl, role }: { photoUrl: string; role: "before" | "after" | "none" }) => {
+      const response = await apiRequest("POST", `/api/jobs/${jobId}/photo-role`, { photoUrl, role });
+      return response.json() as Promise<{ marketing?: { status?: string; message?: string } }>;
+    },
+    onSuccess: (body) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/jobs", jobId, "photos"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ops/marketing-library"] });
+      if (body.marketing?.status === "failed") {
+        toast({
+          title: "Could not build the marketing image",
+          description: body.marketing.message || "The photo tag was saved.",
+          variant: "destructive",
+        });
+      }
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Could not update the photo",
+        description: error.message || "Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
 
   // Group consecutive photo entries for compact display, and stitch
   // sent emails together with the replies they received into a single
@@ -2367,6 +2405,9 @@ export function JobDiarySection({
             tile to open the existing fullscreen viewer (with swipe navigation). */}
         {diaryTab === "photos" && (
           <TabScrollContainer embedded={embedded}>
+            <p className="px-2 pt-2 text-xs text-muted-foreground" data-testid="text-before-after-hint">
+              Mark one photo Before and one After. Inflow saves a branded image in the Marketing Library, captioned with the work type and suburb.
+            </p>
             {isError && diaryEntries.length === 0 ? (
               <DiaryLoadError onRetry={() => refetch()} error={diaryError} jobId={jobId} />
             ) : isLoading ? (
@@ -2411,31 +2452,74 @@ export function JobDiarySection({
                 )}
                 {photoEntries.map((photo, idx) => {
                   const galleryIdx = allPhotos.indexOf(photo.url);
+                  const role = beforePhotoUrls.includes(photo.url)
+                    ? "before"
+                    : afterPhotoUrls.includes(photo.url)
+                      ? "after"
+                      : null;
+                  const rolePending = photoRoleMutation.isPending && photoRoleMutation.variables?.photoUrl === photo.url;
                   return (
-                    <button
-                      key={photo.id ?? `${photo.url}-${idx}`}
-                      type="button"
-                      onClick={() =>
-                        setViewingPhotoIndex(galleryIdx >= 0 ? galleryIdx : 0)
-                      }
-                      className="group relative aspect-square min-w-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover-elevate active-elevate-2"
-                      data-testid={`photo-tile-${photo.id ?? idx}`}
-                    >
-                      <img
-                        src={resolveDisplayUrl(photo.url)}
-                        alt={`Diary photo ${idx + 1}`}
-                        loading="lazy"
-                        className="absolute inset-0 w-full h-full object-cover"
-                        onError={(e) =>
-                          (e.currentTarget.style.display = "none")
+                    <div key={photo.id ?? `${photo.url}-${idx}`} className="min-w-0" data-testid={`photo-tile-${photo.id ?? idx}`}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViewingPhotoIndex(galleryIdx >= 0 ? galleryIdx : 0)
                         }
-                      />
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <div className="text-[10px] text-white whitespace-nowrap truncate">
-                          {formatDiaryTimestamp(photo.timestamp, "MMM d, h:mm a")}
+                        className="group relative aspect-square w-full min-w-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover-elevate active-elevate-2"
+                      >
+                        <img
+                          src={resolveDisplayUrl(photo.url)}
+                          alt={`Diary photo ${idx + 1}`}
+                          loading="lazy"
+                          className="absolute inset-0 w-full h-full object-cover"
+                          onError={(e) =>
+                            (e.currentTarget.style.display = "none")
+                          }
+                        />
+                        {role && (
+                          <span className="absolute left-1 top-1 rounded-full bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+                            {role === "before" ? "Before" : "After"}
+                          </span>
+                        )}
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="text-[10px] text-white whitespace-nowrap truncate">
+                            {formatDiaryTimestamp(photo.timestamp, "MMM d, h:mm a")}
+                          </div>
                         </div>
-                      </div>
-                    </button>
+                      </button>
+                      {photo.composite ? null : (
+                        <div className="mt-1 grid grid-cols-2 gap-1">
+                          <Button
+                            type="button"
+                            variant={role === "before" ? "default" : "outline"}
+                            className="h-11 px-1 text-xs"
+                            disabled={rolePending}
+                            aria-pressed={role === "before"}
+                            data-testid={`button-photo-before-${photo.id ?? idx}`}
+                            onClick={() => photoRoleMutation.mutate({
+                              photoUrl: photo.url,
+                              role: role === "before" ? "none" : "before",
+                            })}
+                          >
+                            Before
+                          </Button>
+                          <Button
+                            type="button"
+                            variant={role === "after" ? "default" : "outline"}
+                            className="h-11 px-1 text-xs"
+                            disabled={rolePending}
+                            aria-pressed={role === "after"}
+                            data-testid={`button-photo-after-${photo.id ?? idx}`}
+                            onClick={() => photoRoleMutation.mutate({
+                              photoUrl: photo.url,
+                              role: role === "after" ? "none" : "after",
+                            })}
+                          >
+                            After
+                          </Button>
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
