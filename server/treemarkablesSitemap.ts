@@ -23,24 +23,31 @@ interface StaticPage {
   path: string;
   changefreq: "weekly" | "monthly" | "yearly";
   priority: string;
+  /** YYYY-MM-DD. The day this page's public copy last changed. */
+  lastmod: string;
 }
 
-const STATIC_LASTMOD = "2026-10-10";
+/**
+ * Services and places changed with the December 2026 copy pass (FAQs in the
+ * first HTML byte, yard hours on every page). Blog posts keep their publish
+ * dates. The expired /summer-offer is a 301, not a sitemap URL.
+ */
+const CONTENT_LASTMOD = "2026-12-18";
 
-/** Order matches the historical sitemap: services, places, offer, blog, then legal. */
+/** Order: services, places, mulch, blog, then legal. */
 const STATIC_PAGES: readonly StaticPage[] = [
-  { path: "/", changefreq: "weekly", priority: "1.0" },
-  { path: "/tree-removal", changefreq: "monthly", priority: "0.9" },
-  { path: "/tree-pruning", changefreq: "monthly", priority: "0.9" },
-  { path: "/stump-grinding", changefreq: "monthly", priority: "0.9" },
-  { path: "/hedge-trimming", changefreq: "monthly", priority: "0.9" },
-  { path: "/emergency-tree-removal", changefreq: "monthly", priority: "0.9" },
-  { path: "/wairoa", changefreq: "monthly", priority: "0.8" },
-  { path: "/east-coast", changefreq: "monthly", priority: "0.8" },
-  { path: "/summer-offer", changefreq: "monthly", priority: "0.8" },
-  { path: "/blog", changefreq: "weekly", priority: "0.8" },
-  { path: "/contact", changefreq: "monthly", priority: "0.6" },
-  { path: "/privacy-policy", changefreq: "yearly", priority: "0.3" },
+  { path: "/", changefreq: "weekly", priority: "1.0", lastmod: CONTENT_LASTMOD },
+  { path: "/tree-removal", changefreq: "monthly", priority: "0.9", lastmod: CONTENT_LASTMOD },
+  { path: "/tree-pruning", changefreq: "monthly", priority: "0.9", lastmod: CONTENT_LASTMOD },
+  { path: "/stump-grinding", changefreq: "monthly", priority: "0.9", lastmod: CONTENT_LASTMOD },
+  { path: "/hedge-trimming", changefreq: "monthly", priority: "0.9", lastmod: CONTENT_LASTMOD },
+  { path: "/emergency-tree-removal", changefreq: "monthly", priority: "0.9", lastmod: CONTENT_LASTMOD },
+  { path: "/wairoa", changefreq: "monthly", priority: "0.8", lastmod: CONTENT_LASTMOD },
+  { path: "/east-coast", changefreq: "monthly", priority: "0.8", lastmod: CONTENT_LASTMOD },
+  { path: "/mulch", changefreq: "monthly", priority: "0.6", lastmod: CONTENT_LASTMOD },
+  { path: "/blog", changefreq: "weekly", priority: "0.8", lastmod: CONTENT_LASTMOD },
+  { path: "/contact", changefreq: "monthly", priority: "0.6", lastmod: CONTENT_LASTMOD },
+  { path: "/privacy-policy", changefreq: "yearly", priority: "0.3", lastmod: CONTENT_LASTMOD },
 ];
 
 /**
@@ -48,6 +55,10 @@ const STATIC_PAGES: readonly StaticPage[] = [
  * and the prerender catalog in treemarkablesPublicHtml.ts. There is no blog table.
  */
 const PUBLISHED_BLOG_POSTS: readonly TreemarkablesBlogPost[] = [
+  {
+    slug: "flying-fox-branch-lowering-gisborne",
+    lastmod: "2026-11-23",
+  },
   {
     slug: "hazardous-tree-removal-gisborne-5-signs-dangerous-tree",
     lastmod: "2026-02-25",
@@ -57,6 +68,10 @@ const PUBLISHED_BLOG_POSTS: readonly TreemarkablesBlogPost[] = [
     lastmod: "2025-09-14",
   },
 ];
+
+export function isPublishedBlogSlug(slug: string): boolean {
+  return PUBLISHED_BLOG_POSTS.some((post) => post.slug === slug);
+}
 
 const BLOG_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LASTMOD = /^\d{4}-\d{2}-\d{2}$/;
@@ -92,7 +107,7 @@ function urlEntry(path: string, lastmod: string, changefreq: string, priority: s
 /** Static pages plus any blog posts that have a safe slug. Never throws. */
 export function renderTreemarkablesSitemap(posts: readonly TreemarkablesBlogPost[]): string {
   const staticEntries = STATIC_PAGES.map((page) =>
-    urlEntry(page.path, STATIC_LASTMOD, page.changefreq, page.priority),
+    urlEntry(page.path, page.lastmod, page.changefreq, page.priority),
   );
   const seen = new Set<string>();
   const blogEntries: string[] = [];

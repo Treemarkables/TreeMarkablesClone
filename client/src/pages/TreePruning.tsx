@@ -50,14 +50,7 @@ const areas: [string, string][] = [
   ["Makorori", "Coastal properties"],
 ];
 
-const faqs: [string, string][] = [
-  ...GISBORNE_PRUNING_FAQS.map((item) => [item.q, item.a] as [string, string]),
-  ["When is the best time to prune?", "It depends on the species and goal. Structural pruning suits late winter to early spring, deadwooding can be done year-round, and flowering trees are best pruned just after they finish flowering."],
-  ["Will pruning hurt my tree?", "Done correctly, no — proper pruning improves health, structure and safety. We make clean cuts in the right places and never over-prune."],
-  ["Can you reduce a tree's height without removing it?", "Yes — crown reduction lowers height or spread while keeping the natural shape, ideal for trees that have outgrown their space."],
-  ["Do you provide free quotes?", "Yes — free, no-obligation on-site assessments across Gisborne and the East Coast."],
-  ["Are you insured and qualified?", "Yes — NZ-qualified arborists with $5M public liability cover. Certificate of currency available on request."],
-];
+const faqs: [string, string][] = GISBORNE_PRUNING_FAQS.map((item) => [item.q, item.a]);
 
 export default function TreePruning() {
   const [isQuoteOpen, setIsQuoteOpen] = useState(false);
@@ -84,22 +77,6 @@ export default function TreePruning() {
     setTimeout(() => { window.location.href = `tel:${PHONE}`; }, 100);
   };
 
-  const structuredData = {
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    "@id": "https://www.treemarkables.co.nz/tree-pruning#business",
-    name: "Treemarkables Tree Pruning Services",
-    description: "Professional tree pruning and care services in Gisborne, New Zealand. Expert arborists specializing in structural pruning, crown thinning, deadwooding, and tree health maintenance.",
-    url: "https://www.treemarkables.co.nz/tree-pruning",
-    telephone: "+64272166882",
-    address: { "@type": "PostalAddress", addressLocality: "Gisborne", addressRegion: "Gisborne Region", addressCountry: "NZ" },
-    geo: { "@type": "GeoCoordinates", latitude: -38.6623, longitude: 178.0176 },
-    areaServed: ["Gisborne", "Kaiti", "Te Hapara", "Mangapapa", "Wainui Beach", "Makaraka", "Elgin"],
-    serviceType: "Tree Pruning Service",
-    priceRange: "$$",
-    openingHours: "Mo-Su 07:00-18:00",
-  };
-
   return (
     <div className="scroll-smooth bg-paper text-ink antialiased selection:bg-neon selection:text-black">
       <SEO
@@ -110,7 +87,6 @@ export default function TreePruning() {
         ogDescription={TREE_PRUNING_PAGE.description}
         ogImage="https://www.treemarkables.co.nz/tree-pruning.jpg"
         canonicalUrl="https://www.treemarkables.co.nz/tree-pruning"
-        structuredData={structuredData}
       />
       <HeaderV2 />
 

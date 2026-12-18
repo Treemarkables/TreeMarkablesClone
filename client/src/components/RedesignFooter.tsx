@@ -53,7 +53,8 @@ export default function RedesignFooter() {
               <li><a href="mailto:quotes@treemarkables.nz" className="hover:text-neon transition-colors">quotes@treemarkables.nz</a></li>
               <li>26 Cochrane Street, Gisborne, NZ</li>
               <li>Gisborne, Tairāwhiti, Wairoa &amp; the East Coast</li>
-              <li className="flex items-center gap-1.5 pt-1 text-neon/90"><Clock className="h-3.5 w-3.5" />24/7 emergency</li>
+              <li className="flex items-center gap-1.5 pt-1"><Clock className="h-3.5 w-3.5" />7:00am to 6:00pm, seven days</li>
+              <li className="text-neon/90">24/7 emergency tree removal</li>
             </ul>
           </div>
         </div>

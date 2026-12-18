@@ -28,8 +28,8 @@ const blogPosts: Record<string, MarketingBlogPost> = {
     title: "How We Lower Big Branches Over Tight Spaces with a Flying Fox",
     seoTitle: "Flying Fox Branch Lowering in Gisborne | Treemarkables",
     excerpt: "Need a big branch lowered past a house, fence or garden in Gisborne? See how a flying fox keeps the drop controlled. Call 027 216 6882 for a free quote.",
-    date: "October 11, 2026",
-    datePublished: "2026-10-11",
+    date: "23 November 2026",
+    datePublished: "2026-11-23",
     author: "Treemarkables",
     readTime: "5 min read",
     seoKeywords: "flying fox branch lowering, Gisborne arborist, zip-line tree work, tree pruning Gisborne, tree removal",
@@ -69,12 +69,6 @@ const blogPosts: Record<string, MarketingBlogPost> = {
       <p>We visit, look at the tree, and agree where the wood can land. You get a free quote before the job is booked. On the day, a good part of the time is setup. If the line has to cross a boundary, we talk it through with you and the neighbour before we tension anything. The line runs from the tree to a solid anchor at the far end.</p>
 
       <p>Crew roles stay simple. One person is in the tree, rigging each piece and making the cut. Another manages the line. Another receives the wood at the landing zone and helps break it down. Branches come down one at a time. We then cut the wood up there, move it out as agreed, and rake and blow the work area so the site is left tidy. If gear has to come through the garden, we protect that path before the first cut.</p>
-
-      <h2>Video of a flying fox lower</h2>
-      <div id="flying-fox-video" data-video-embed="pending">
-        <!-- TODO: Jullian, add the Facebook video URL for the flying fox branch-lowering clip here. Do not embed a guessed or example URL. -->
-        <p>This slot is for a Facebook video of a branch coming down on a flying fox. The clip is not on the page yet.</p>
-      </div>
 
       <h2>Questions we get asked</h2>
 

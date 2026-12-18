@@ -23,16 +23,18 @@ import type { IncomingHttpHeaders } from "http";
 import type { Request, RequestHandler, Response } from "express";
 import fs from "fs";
 import { injectTreemarkablesPublicHtml, removeTreemarkablesPublicHtml, treemarkablesJsonLd } from "./treemarkablesPublicHtml";
+import { marketingHostAction, renderTreemarkablesNotFoundHtml } from "./treemarkablesMarketingStatus";
 import { treemarkablesAdsSnippet } from "@shared/marketingAnalytics";
 import { isTreemarkablesPublicPath, normalisePublicPath } from "@shared/treemarkablesMarketingPaths";
+import { TREEMARKABLES_YARD_LATITUDE, TREEMARKABLES_YARD_LONGITUDE } from "@shared/treemarkablesYard";
 import { applyHtmlCacheHeaders } from "./staticAssetPolicy";
 import {
   EAST_COAST_PAGE,
   EMERGENCY_PAGE,
   HEDGE_PAGE,
   HOME_PAGE,
+  MULCH_PAGE,
   STUMP_PAGE,
-  SUMMER_PAGE,
   TREE_PRUNING_PAGE,
   TREE_REMOVAL_PAGE,
   WAIROA_PAGE,
@@ -191,23 +193,17 @@ const PAGE_META: Record<string, DocumentBrandMeta> = {
     ogImage: `${TREEMARKABLES_CANONICAL_ORIGIN}/team-photo.jpg`,
   },
   "/mulch": {
-    title: "Order Mulch — Treemarkables",
-    description: "Aged arborist mulch delivered across Gisborne. $35/m³ + GST plus $80 delivery, minimum 4 m³.",
+    title: MULCH_PAGE.title,
+    description: MULCH_PAGE.description,
     canonicalPath: "/mulch",
-    ogImage: `${TREEMARKABLES_CANONICAL_ORIGIN}/team-photo.jpg`,
+    ogTitle: MULCH_PAGE.title,
+    ogDescription: MULCH_PAGE.description,
+    ogImage: `${TREEMARKABLES_CANONICAL_ORIGIN}${MULCH_PAGE.ogImage}`,
   },
   "/mulch/thanks": {
     title: "Mulch order received — Treemarkables",
     description: "Thanks for your mulch order. We'll be in touch to confirm delivery.",
     canonicalPath: "/mulch/thanks",
-    ogImage: `${TREEMARKABLES_CANONICAL_ORIGIN}/team-photo.jpg`,
-  },
-  "/summer-offer": {
-    title: SUMMER_PAGE.title,
-    description: SUMMER_PAGE.description,
-    canonicalPath: "/summer-offer",
-    ogTitle: SUMMER_PAGE.title,
-    ogDescription: SUMMER_PAGE.description,
     ogImage: `${TREEMARKABLES_CANONICAL_ORIGIN}/team-photo.jpg`,
   },
 };
@@ -355,6 +351,14 @@ function shouldLoadMarketingAds(pathname: string): boolean {
   return path === "/mulch" || path.startsWith("/mulch/");
 }
 
+const YARD_GEO = `${TREEMARKABLES_YARD_LATITUDE}, ${TREEMARKABLES_YARD_LONGITUDE}`;
+
+function robotsForMarketingPath(pathname: string): "index, follow" | "noindex, follow" {
+  const path = normalisePublicPath(pathname);
+  if (path === "/mulch/thanks") return "noindex, follow";
+  return "index, follow";
+}
+
 function brandHeadBlock(meta: DocumentBrandMeta, pathname: string): string {
   const canonical = canonicalUrl(meta.canonicalPath);
   const ogTitle = meta.ogTitle || meta.title;
@@ -377,8 +381,12 @@ function brandHeadBlock(meta: DocumentBrandMeta, pathname: string): string {
     <meta name="twitter:title" content="${escapeAttr(ogTitle)}" />
     <meta name="twitter:description" content="${escapeAttr(ogDescription)}" />
     <meta name="twitter:image" content="${escapeAttr(meta.ogImage)}" />
+    <meta name="geo.region" content="NZ-GIS" />
+    <meta name="geo.placename" content="Gisborne" />
+    <meta name="geo.position" content="${YARD_GEO}" />
+    <meta name="ICBM" content="${YARD_GEO}" />
     <meta name="author" content="Treemarkables" />
-    <meta name="robots" content="index, follow" />${schema}${ads}
+    <meta name="robots" content="${robotsForMarketingPath(pathname)}" />${schema}${ads}
     ${BRAND_END}`;
 }
 
@@ -517,6 +525,19 @@ export function createTreemarkablesDocumentBrandMiddleware(): RequestHandler {
     }
 
     const pathname = requestDocumentPath(req);
+    const action = marketingHostAction(req.method || "GET", pathname, req.originalUrl);
+    if (action.action === "redirect") {
+      res.redirect(301, action.location);
+      return;
+    }
+    if (action.action === "not-found") {
+      res.status(404);
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("X-Robots-Tag", "noindex, follow");
+      res.setHeader("Cache-Control", "no-store");
+      res.send(renderTreemarkablesNotFoundHtml());
+      return;
+    }
 
     if (isWebManifestPath(pathname)) {
       res.status(200);

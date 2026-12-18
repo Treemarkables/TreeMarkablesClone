@@ -88,22 +88,6 @@ export default function HedgeTrimming() {
     setTimeout(() => { window.location.href = `tel:${PHONE}`; }, 100);
   };
 
-  const structuredData = {
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    "@id": "https://www.treemarkables.co.nz/hedge-trimming#business",
-    name: "Treemarkables Hedge Trimming Services",
-    description: "Professional hedge trimming and maintenance services in Gisborne, New Zealand. Expert shaping, pruning, and regular maintenance for residential and commercial hedges.",
-    url: "https://www.treemarkables.co.nz/hedge-trimming",
-    telephone: "+64272166882",
-    address: { "@type": "PostalAddress", addressLocality: "Gisborne", addressRegion: "Gisborne Region", addressCountry: "NZ" },
-    geo: { "@type": "GeoCoordinates", latitude: -38.6623, longitude: 178.0176 },
-    areaServed: ["Gisborne", "Kaiti", "Te Hapara", "Mangapapa", "Wainui Beach", "Makaraka", "Elgin"],
-    serviceType: "Hedge Trimming Service",
-    priceRange: "$$",
-    openingHours: "Mo-Su 07:00-18:00",
-  };
-
   return (
     <div className="scroll-smooth bg-paper text-ink antialiased selection:bg-neon selection:text-black">
       <SEO
@@ -114,7 +98,6 @@ export default function HedgeTrimming() {
         ogDescription={HEDGE_PAGE.description}
         ogImage="https://www.treemarkables.co.nz/hedge-trimming.jpg"
         canonicalUrl="https://www.treemarkables.co.nz/hedge-trimming"
-        structuredData={structuredData}
       />
       <HeaderV2 />
 

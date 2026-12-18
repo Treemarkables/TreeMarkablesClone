@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
+import { MULCH_PAGE } from "@shared/treemarkablesPageCopy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AddressAutocomplete } from "@/components/AddressAutocomplete";
@@ -162,8 +163,9 @@ export default function Mulch() {
   return (
     <div className="min-h-screen bg-background pt-20">
       <SEO
-        title="Order Mulch — Treemarkables"
-        description="Aged arborist mulch delivered across Gisborne. $35/m³ + GST plus $80 delivery, minimum 4 m³."
+        title={MULCH_PAGE.title}
+        description={MULCH_PAGE.description}
+        canonicalUrl="https://www.treemarkables.co.nz/mulch"
       />
       <Header />
 

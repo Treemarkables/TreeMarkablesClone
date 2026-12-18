@@ -56,6 +56,22 @@ export const GISBORNE_SERVICE_AREA =
 
 export const GISBORNE_REMOVAL_FAQS: FaqItem[] = [
   {
+    q: "Who removes the tree?",
+    a: "Treemarkables, a residential arborist crew based at 26 Cochrane Street, Gisborne. Qualified arborists do the work. We are fully insured, with $5 million public liability cover, and we can send a certificate of currency if you ask.",
+  },
+  {
+    q: "Where do you remove trees?",
+    a: "Across Gisborne, including Gisborne Central, Kaiti, Whataupoko, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui, Ormond and Makorori. We also travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882.",
+  },
+  {
+    q: "What affects the cost of tree removal?",
+    a: "Size, where the tree stands, its condition, access, and whether stump grinding or debris removal is included. A small tree in the open is quicker than a large tree beside a house or power lines. You get a clear, itemised quote before any work begins.",
+  },
+  {
+    q: "How does a tree removal job run?",
+    a: "We visit and look at access, the house and the lines. You get a free quote. On the day the crew takes the tree down in a controlled way, clears the branches, and rakes and blows the site before we leave.",
+  },
+  {
     q: "Do I need council consent to remove a tree in Gisborne?",
     a: "Check with Gisborne District Council for protected or notable trees before any work is booked. The rules depend on the tree and where it stands. We can help you work out what to ask.",
   },
@@ -67,9 +83,33 @@ export const GISBORNE_REMOVAL_FAQS: FaqItem[] = [
     q: "Is cleanup included with tree removal?",
     a: "Yes. Branches and debris are cleared, and the site is raked and blown down before we leave.",
   },
+  {
+    q: "Do you handle emergencies and storm damage?",
+    a: "Yes. Emergency tree removal is 24/7. If a tree has come down or is threatening a home, call 027 216 6882. We respond across Tairāwhiti.",
+  },
+  {
+    q: "Is stump grinding included?",
+    a: "It can be. Tell us when you book the quote. We price removal with or without stump grinding, and with the debris cleared, so there are no surprises.",
+  },
 ];
 
 export const GISBORNE_PRUNING_FAQS: FaqItem[] = [
+  {
+    q: "Who prunes the trees?",
+    a: "Treemarkables, qualified arborists based at 26 Cochrane Street, Gisborne. We are fully insured, with $5 million public liability cover.",
+  },
+  {
+    q: "Where do you prune?",
+    a: "Across Gisborne and the surrounding suburbs, and we travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882.",
+  },
+  {
+    q: "What affects the cost of tree pruning?",
+    a: "The size of the tree, the work (deadwood, crown reduction or shaping), access, and how close it is to the house or lines. The free on-site assessment includes a clear price before we start.",
+  },
+  {
+    q: "How does a pruning job run?",
+    a: "We visit, look at the tree, and quote. On the day we prune to keep the tree: deadwood out, and the crown reduced or shaped as agreed. Clippings are cleared and the site is left tidy.",
+  },
   {
     q: "Do I need council consent to prune a tree in Gisborne?",
     a: "Check with Gisborne District Council for protected or notable trees before cutting. If you are unsure, ask us when you book the free assessment.",
@@ -82,6 +122,18 @@ export const GISBORNE_PRUNING_FAQS: FaqItem[] = [
     q: "Is cleanup included with pruning?",
     a: "Yes. Clippings and green waste are cleared and the site is left tidy.",
   },
+  {
+    q: "When is the best time to prune?",
+    a: "It depends on the species and the goal. Structural pruning suits late winter to early spring. Deadwood can come out year-round. Flowering trees are best pruned just after they finish flowering.",
+  },
+  {
+    q: "Will pruning hurt my tree?",
+    a: "Done correctly, no. Proper pruning improves health, structure and safety. We make clean cuts in the right places and do not over-prune.",
+  },
+  {
+    q: "Can you reduce a tree's height without removing it?",
+    a: "Yes. Crown reduction lowers the height or the spread and keeps the natural shape. It suits a tree that has outgrown its space.",
+  },
 ];
 
 export const HOME_PAGE: MarketingPage = {
@@ -93,6 +145,37 @@ export const HOME_PAGE: MarketingPage = {
   lede:
     "Qualified arborists in Gisborne for tree removal, pruning, stump grinding and hedge trimming. Fully insured, with 18+ years and 130+ five-star reviews. Free quotes and short wait times.",
   ogImage: "/team-photo.jpg",
+  faqHeading: "Questions about tree care in Gisborne",
+  faqs: [
+    {
+      q: "How much does it cost to remove a tree?",
+      a: "Costs vary with size, location, condition and access, and whether stump grinding or debris removal is included. Small trees in open areas are quick and affordable. Large trees near buildings or power lines need more time, gear and care. You get a clear, itemised quote before any work begins.",
+    },
+    {
+      q: "Do you provide free quotes?",
+      a: "Yes. All quotes are free and there is no obligation. We visit your property, assess the job in person, and walk you through our recommendations.",
+    },
+    {
+      q: "Do I need council permission to remove a tree?",
+      a: "Sometimes. Gisborne District Council has rules around notable, heritage or protected trees and certain zones. We can help you check whether a resource consent is needed.",
+    },
+    {
+      q: "Are you fully insured?",
+      a: "Yes. We carry full public liability insurance for every job, and we are happy to provide a certificate of currency on request.",
+    },
+    {
+      q: "Are your arborists qualified?",
+      a: "Yes. Treemarkables is a residential arborist crew based at 26 Cochrane Street, Gisborne. The team holds recognised arboricultural qualifications and keeps those skills current.",
+    },
+    {
+      q: "What if something gets damaged?",
+      a: "We plan the rigging, the drop zone and ground protection before the saw starts. If something is damaged, our insurance covers it and we put it right.",
+    },
+    {
+      q: "Where are you based, and where do you work?",
+      a: "The yard is 26 Cochrane Street, Gisborne. We work across Gisborne, including Kaiti, Whataupoko, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui and Ormond, and we travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882. Yard hours are 7:00am to 6:00pm, seven days. Emergency tree removal is 24/7.",
+    },
+  ],
 };
 
 export const TREE_REMOVAL_PAGE: MarketingPage = {
@@ -146,6 +229,22 @@ export const HEDGE_FAQS: FaqItem[] = [
     q: "Are you insured and qualified?",
     a: "Yes. Qualified arborists, fully insured, with $5M public liability cover.",
   },
+  {
+    q: "Who trims the hedges?",
+    a: "Treemarkables, a residential arborist crew based at 26 Cochrane Street, Gisborne. Qualified arborists do the work. We are fully insured, with $5 million public liability cover.",
+  },
+  {
+    q: "Where do you trim hedges?",
+    a: "Across Gisborne, including Kaiti, Whataupoko, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui and Ormond, and we travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882.",
+  },
+  {
+    q: "What affects the cost of hedge trimming?",
+    a: "Height, length, how overgrown the hedge is, and access. A tall shelter belt takes longer than a front-boundary hedge. The quote is free and itemised before we start.",
+  },
+  {
+    q: "How does a hedge trim run?",
+    a: "We look at the hedge on site, agree the height and shape, then trim, clear the clippings and leave the section tidy. Most hedges do best with two trims a year, late spring and early autumn.",
+  },
 ];
 
 export const HEDGE_PAGE: MarketingPage = {
@@ -161,6 +260,33 @@ export const HEDGE_PAGE: MarketingPage = {
   faqHeading: "Hedge trimming questions",
 };
 
+export const STUMP_FAQS: FaqItem[] = [
+  {
+    q: "Who grinds the stumps?",
+    a: "Treemarkables, a residential arborist crew based at 26 Cochrane Street, Gisborne. Qualified arborists and trained operators run the grinders. We are fully insured, with $5 million public liability cover.",
+  },
+  {
+    q: "Where do you grind stumps?",
+    a: "Across Gisborne, including Gisborne Central, Kaiti, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui Beach, Ormond and Makorori. We also travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882 if you are not sure we cover your place.",
+  },
+  {
+    q: "What affects the cost of stump grinding?",
+    a: "Diameter, how deep you want the stump ground, access, and how many stumps. A stump beside a house or through a side gate takes longer than one in an open paddock. The quote is free. Send photos, or we will come and look.",
+  },
+  {
+    q: "How does stump grinding work?",
+    a: "A grinding wheel chews the stump 150 to 300 mm below ground and turns the stump and the surface roots into chips. No chemicals, and no large hole. You can have the chips raked back as backfill, or taken away so you can pave, plant or build.",
+  },
+  {
+    q: "Can you reach stumps in tight spots?",
+    a: "Yes. The narrow-access grinder fits through a standard side gate and along tight paths.",
+  },
+  {
+    q: "Can you handle big rural stumps?",
+    a: "Yes. We run the biggest stump grinder in Gisborne for shelter belts, old gums and paddock clearing.",
+  },
+];
+
 export const STUMP_PAGE: MarketingPage = {
   path: "/stump-grinding",
   title: "Stump Grinding & Stump Removal Gisborne | Treemarkables",
@@ -170,6 +296,63 @@ export const STUMP_PAGE: MarketingPage = {
   lede:
     "Remove unsightly stumps safely and fast. Two grinders: a narrow-access machine for tight spots and the biggest in Gisborne for the heavy stuff.",
   ogImage: "/stump-grinding.jpg",
+  faqHeading: "Gisborne stump grinding questions",
+  faqs: STUMP_FAQS,
+  sections: [
+    {
+      heading: "Two grinders for Gisborne stumps",
+      paragraphs: [
+        "Got a stump that needs to go? Treemarkables grinds stumps in Gisborne with two machines. A compact narrow-access grinder fits through a standard side gate and tight paths. The other is the biggest stump grinder in Gisborne, for shelter belts, old gum stumps and paddock clearing.",
+        "One fruit-tree stump beside the house, or a line of pine stumps on a lifestyle block: we grind it below the surface, tidy the chips, and leave the section ready to mow, plant or build on. The quote is free. The crew is fully insured and locally owned. The yard is 26 Cochrane Street, Gisborne.",
+      ],
+    },
+    {
+      heading: "Why grind it out",
+      paragraphs: [
+        "A stump left in the lawn is a trip hazard for children and guests, and it can wreck a mower. A damp Gisborne stump attracts borer and rot. Willow, poplar, gum and wattle send up new shoots for years if the stump stays.",
+        "The chips can stay in the hole as backfill, or we can take them away.",
+      ],
+    },
+  ],
+};
+
+export const MULCH_PAGE: MarketingPage = {
+  path: "/mulch",
+  title: "Arborist Mulch Delivery Gisborne | Treemarkables",
+  description:
+    "Aged arborist mulch delivered across Gisborne. $35 per cubic metre plus GST and $80 delivery, minimum 4 cubic metres. Call 027 216 6882.",
+  h1: "Arborist mulch delivery in Gisborne",
+  lede:
+    "Aged arborist mulch from our chippers, delivered across Gisborne. $35 per cubic metre plus GST, plus $80 delivery. The minimum order is 4 cubic metres.",
+  ogImage: "/team-photo.jpg",
+  faqHeading: "Mulch delivery questions",
+  sections: [
+    {
+      heading: "What you are ordering",
+      paragraphs: [
+        "This is arborist mulch from tree work in Gisborne, not bagged garden-centre bark. A few centimetres on a garden bed holds moisture and keeps weeds down.",
+        "The yard is 26 Cochrane Street, Gisborne. We deliver across Gisborne. Call 027 216 6882 or use the order form on this page. Yard hours are 7:00am to 6:00pm, seven days.",
+      ],
+    },
+  ],
+  faqs: [
+    {
+      q: "Who delivers the mulch?",
+      a: "Treemarkables, the arborist crew at 26 Cochrane Street, Gisborne. Call 027 216 6882.",
+    },
+    {
+      q: "Where do you deliver mulch?",
+      a: "Across Gisborne. Tell us the address when you order and we will confirm the truck can get in.",
+    },
+    {
+      q: "What does mulch delivery cost?",
+      a: "$35 per cubic metre plus GST, and $80 delivery. The minimum order is 4 cubic metres. The order form shows the total, including GST, before you send it.",
+    },
+    {
+      q: "How does a mulch order run?",
+      a: "You tell us how many cubic metres and where to drop them. We call within one working day to confirm the delivery time.",
+    },
+  ],
 };
 
 export const SUMMER_PAGE: MarketingPage = {
@@ -375,7 +558,7 @@ export const MARKETING_PAGES: Record<string, MarketingPage> = {
   "/tree-pruning": TREE_PRUNING_PAGE,
   "/hedge-trimming": HEDGE_PAGE,
   "/stump-grinding": STUMP_PAGE,
-  "/summer-offer": SUMMER_PAGE,
+  "/mulch": MULCH_PAGE,
   "/emergency-tree-removal": EMERGENCY_PAGE,
   "/wairoa": WAIROA_PAGE,
   "/east-coast": EAST_COAST_PAGE,

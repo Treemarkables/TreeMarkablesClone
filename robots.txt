@@ -15,7 +15,7 @@ Allow: /wairoa$
 Allow: /east-coast$
 Allow: /blog$
 Allow: /blog/
-Allow: /summer-offer$
+Allow: /mulch$
 Allow: /contact$
 Allow: /privacy-policy$
 Allow: /sitemap.xml

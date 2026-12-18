@@ -86,7 +86,7 @@ describe("public marketing first byte", () => {
     "/tree-pruning",
     "/stump-grinding",
     "/hedge-trimming",
-    "/summer-offer",
+    "/mulch",
     "/blog",
     "/blog/hazardous-tree-removal-gisborne-5-signs-dangerous-tree",
     "/blog/why-regular-tree-pruning-protects-your-home-gisborne",
@@ -104,7 +104,7 @@ describe("public marketing first byte", () => {
       assert.doesNotMatch(branded, /Stanley Road/);
       assert.doesNotMatch(branded, /"postalCode"/);
       assert.match(branded, /Tairāwhiti/);
-      assert.match(branded, /"@type":"HomeAndConstructionBusiness"/);
+      assert.match(branded, /"@type":\["LocalBusiness","ProfessionalService"\]/);
       assert.match(branded, /\+64 27 216 6882/);
       assert.match(branded, /href="\/tree-removal"/);
       assert.match(branded, /Get a free quote/);
@@ -132,9 +132,10 @@ describe("public marketing first byte", () => {
     assert.match(fox, /<a href="\/east-coast">East Coast<\/a> page/);
     assert.match(fox, /<a href="\/contact">request a free quote<\/a>/);
     assert.match(fox, /"@type":"BlogPosting"/);
-    assert.match(fox, /"datePublished":"2026-10-11"/);
+    assert.match(fox, /"datePublished":"2026-11-23"/);
     assert.match(fox, /"name":"Treemarkables"/);
-    assert.match(fox, /TODO: Jullian, add the Facebook video URL/);
+    assert.doesNotMatch(fox, /data-video-embed="pending"/);
+    assert.doesNotMatch(fox, /not on the page yet/);
     assert.doesNotMatch(fox, /facebook\.com|youtube\.com|youtu\.be/);
     const home = applyTreemarkablesDocumentHead(html, "/");
     assert.doesNotMatch(home, /BlogPosting/);

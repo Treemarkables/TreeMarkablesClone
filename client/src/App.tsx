@@ -67,7 +67,6 @@ const Mulch = lazy(() => import("@/pages/Mulch"));
 const MulchThanks = lazy(() => import("@/pages/MulchThanks"));
 const Blog = lazy(() => import("@/pages/Blog"));
 const BlogPost = lazy(() => import("@/pages/BlogPost"));
-const SummerOffer = lazy(() => import("@/pages/SummerOffer"));
 const EmergencyTreeRemoval = lazy(() => import("@/pages/EmergencyTreeRemoval"));
 const Wairoa = lazy(() => import("@/pages/Wairoa"));
 const EastCoast = lazy(() => import("@/pages/EastCoast"));
@@ -273,7 +272,6 @@ const PublicMulch = withPublicBoot(Mulch);
 const PublicMulchThanks = withPublicBoot(MulchThanks);
 const PublicBlog = withPublicBoot(Blog);
 const PublicBlogPost = withPublicBoot(BlogPost);
-const PublicSummerOffer = withPublicBoot(SummerOffer);
 const PublicEmergencyTreeRemoval = withPublicBoot(EmergencyTreeRemoval);
 const PublicWairoa = withPublicBoot(Wairoa);
 const PublicEastCoast = withPublicBoot(EastCoast);
@@ -1369,7 +1367,9 @@ function Router() {
       <Route path="/mulch/thanks" component={PublicMulchThanks}/>
       <Route path="/blog" component={PublicBlog}/>
       <Route path="/blog/:slug" component={PublicBlogPost}/>
-      <Route path="/summer-offer" component={PublicSummerOffer}/>
+      <Route path="/summer-offer">
+        {() => <Redirect to="/contact" />}
+      </Route>
       <Route path="/contact" component={PublicContact}/>
       <Route path="/privacy-policy" component={PublicPrivacyPolicy}/>
       

@@ -178,7 +178,7 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.match(branded, /<h1>Qualified Arborists in Gisborne<\/h1>/);
     assert.match(branded, /027 216 6882/);
     assert.match(branded, /26 Cochrane Street, Gisborne, NZ/);
-    assert.match(branded, /HomeAndConstructionBusiness/);
+    assert.match(branded, /"@type":\["LocalBusiness","ProfessionalService"\]/);
     assert.doesNotMatch(branded, /aggregateRating/);
     assert.doesNotMatch(branded, /id="inflow-boot"/);
     assert.match(branded, /<div id="root">/);
@@ -195,17 +195,25 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.match(once, /FAQPage/);
     assert.doesNotMatch(once, /aggregateRating/);
     assert.equal((once.match(/<h1>/g) || []).length, 1);
-    assert.equal((once.match(/application\/ld\+json/g) || []).length, 2);
+    assert.equal((once.match(/application\/ld\+json/g) || []).length, 3);
     assert.equal((once.match(/treemarkables-document-brand/g) || []).length, 2);
   });
 
   it("keeps titles and descriptions inside the length budget", () => {
+    const titles = new Set<string>();
+    const descriptions = new Set<string>();
     for (const page of Object.values(MARKETING_PAGES)) {
       assert.ok(page.title.length <= 60, `${page.path} title ${page.title.length}: ${page.title}`);
+      assert.ok(page.title.length >= 30, `${page.path} title is too short: ${page.title}`);
       assert.ok(
         page.description.length <= 155,
         `${page.path} description ${page.description.length}: ${page.description}`,
       );
+      assert.equal(titles.has(page.title), false, page.title);
+      assert.equal(descriptions.has(page.description), false, page.description);
+      titles.add(page.title);
+      descriptions.add(page.description);
+      assert.match(page.title + " " + page.description, /Gisborne|Wairoa|East Coast|Tairāwhiti/);
       const phoneInDescription = new Set(["/", "/tree-removal", "/tree-pruning", "/hedge-trimming"]);
       if (!phoneInDescription.has(page.path)) {
         assert.match(page.description, /027 216 6882/);
@@ -281,8 +289,8 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.match(hedge, /Whataupoko/);
 
     const summer = applyTreemarkablesDocumentHead(INFLOW_HTML, "/summer-offer");
-    assert.match(summer, /<title>Win up to \$1000 Back \| Gisborne Tree Care<\/title>/);
-    assert.match(summer, /<h1>Win up to \$1000 back on your tree care<\/h1>/);
+    assert.doesNotMatch(summer, /Win up to \$1000/);
+    assert.doesNotMatch(summer, /id="tm-prerender"/);
 
     const sitemap = fs.readFileSync(path.resolve("sitemap.xml"), "utf8");
     for (const urlPath of ["/emergency-tree-removal", "/wairoa", "/east-coast"]) {
@@ -292,6 +300,119 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.match(robots, /Allow: \/emergency-tree-removal\$/);
     assert.match(robots, /Allow: \/wairoa\$/);
     assert.match(robots, /Allow: \/east-coast\$/);
+  });
+
+  it("returns 404 for unknown marketing URLs and 301s the expired offer", async () => {
+    const missing = await run("GET", "/this-page-is-not-real", "www.treemarkables.co.nz");
+    assert.equal(missing.next, false);
+    assert.equal(missing.status, 404);
+    assert.match(missing.headers["x-robots-tag"] || "", /noindex/);
+    assert.match(missing.body, /name="robots" content="noindex, follow"/);
+    assert.match(missing.body, /<h1>Page not found<\/h1>/);
+    assert.doesNotMatch(missing.body, /Opening Inflow/);
+    assert.doesNotMatch(missing.body, /id="root"/);
+
+    const unknownPost = await run("GET", "/blog/not-a-real-post", "www.treemarkables.co.nz");
+    assert.equal(unknownPost.status, 404);
+
+    const offer = await run("GET", "/summer-offer?utm=old", "www.treemarkables.co.nz");
+    assert.equal(offer.status, 301);
+    assert.equal(offer.location, "https://www.treemarkables.co.nz/contact?utm=old");
+
+    const dispatch = await run("GET", "/dispatch", "www.treemarkables.co.nz");
+    assert.equal(dispatch.next, true);
+
+    const login = await run("GET", "/login", "www.treemarkables.co.nz");
+    assert.equal(login.next, true);
+
+    const jobs = await run("GET", "/jobs/job-123", "www.treemarkables.co.nz");
+    assert.equal(jobs.next, true);
+
+    const appUnknown = await run("GET", "/this-page-is-not-real", "app.inflowapp.co.nz");
+    assert.equal(appUnknown.next, true);
+
+    const legacyUnknown = await run("GET", "/not-a-page", "app.treemarkables.co.nz");
+    assert.equal(legacyUnknown.next, true);
+  });
+
+  it("puts service copy and one business entity in the first HTML byte", () => {
+    const html = fs.readFileSync(path.resolve("client/index.html"), "utf8");
+    const mainWords = (page: string) => {
+      const start = page.indexOf("<main>");
+      const end = page.indexOf("</main>");
+      const text = page
+        .slice(start, end)
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&amp;/g, "&")
+        .replace(/&#39;/g, "'")
+        .replace(/\s+/g, " ")
+        .trim();
+      return text ? text.split(" ").length : 0;
+    };
+    const blocks = (page: string) => {
+      const found: Array<Record<string, unknown>> = [];
+      const re = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g;
+      let match: RegExpExecArray | null;
+      while ((match = re.exec(page))) found.push(JSON.parse(match[1]) as Record<string, unknown>);
+      return found;
+    };
+    const typesOf = (node: Record<string, unknown>) => {
+      const value = node["@type"];
+      return Array.isArray(value) ? value.map(String) : [String(value)];
+    };
+
+    const home = applyTreemarkablesDocumentHead(html, "/");
+    assert.ok(mainWords(home) >= 250, `homepage main words ${mainWords(home)}`);
+    assert.match(home, /How much does it cost to remove a tree\?/);
+    assert.match(home, /Where are you based, and where do you work\?/);
+    assert.match(home, /FAQPage/);
+    assert.match(home, /rel="canonical" href="https:\/\/www\.treemarkables\.co\.nz\/"/);
+
+    const stump = applyTreemarkablesDocumentHead(html, "/stump-grinding");
+    assert.ok(mainWords(stump) >= 400, `stump main words ${mainWords(stump)}`);
+    assert.match(stump, /Who grinds the stumps\?/);
+    assert.match(stump, /What affects the cost of stump grinding\?/);
+    assert.match(stump, /How does stump grinding work\?/);
+    assert.doesNotMatch(stump, /hire/i);
+    assert.doesNotMatch(stump, /Whataupoko/);
+
+    for (const urlPath of ["/", "/tree-removal", "/tree-pruning", "/hedge-trimming", "/stump-grinding"]) {
+      const page = applyTreemarkablesDocumentHead(html, urlPath);
+      const data = blocks(page);
+      const businesses = data.filter((node) => typesOf(node).includes("LocalBusiness"));
+      assert.equal(businesses.length, 1, urlPath);
+      const business = businesses[0];
+      assert.deepEqual(typesOf(business), ["LocalBusiness", "ProfessionalService"]);
+      assert.equal(business["@id"], "https://www.treemarkables.co.nz/#business");
+      const address = business.address as Record<string, string>;
+      assert.equal(address.streetAddress, "26 Cochrane Street");
+      assert.equal(address.addressLocality, "Gisborne");
+      const geo = business.geo as Record<string, number>;
+      assert.equal(geo.latitude, -38.657133);
+      assert.equal(geo.longitude, 177.9878278);
+      assert.equal(business.telephone, "+64 27 216 6882");
+      const areas = business.areaServed as Array<Record<string, string>>;
+      assert.ok(areas.some((area) => area.name === "Gisborne"));
+      const hours = business.openingHoursSpecification as Array<Record<string, unknown>>;
+      assert.equal(hours[0].opens, "07:00");
+      assert.equal(hours[0].closes, "18:00");
+      assert.equal(JSON.stringify(data).includes("aggregateRating"), false);
+      assert.match(page, new RegExp(`rel="canonical" href="https://www\\.treemarkables\\.co\\.nz${urlPath === "/" ? "/" : urlPath}"`));
+
+      const faq = data.find((node) => node["@type"] === "FAQPage");
+      assert.ok(faq, urlPath);
+      const questions = (faq.mainEntity as Array<Record<string, string>>).map((item) => item.name);
+      const visible = [...page.matchAll(/<h3>([^<]*)<\/h3>/g)].map((item) => item[1]);
+      assert.deepEqual(visible, questions, urlPath);
+
+      if (urlPath !== "/") {
+        const service = data.find((node) => node["@type"] === "Service");
+        assert.ok(service, urlPath);
+        assert.deepEqual(service.provider, { "@id": "https://www.treemarkables.co.nz/#business" });
+        const served = service.areaServed as Record<string, string>;
+        assert.equal(served.name, "Gisborne");
+      }
+    }
   });
 
   it("is a no-op on Inflow and legacy app hosts", async () => {
@@ -479,7 +600,7 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.doesNotMatch(branded, /Stanley Road/);
     assert.doesNotMatch(branded, /Awapuni Road/);
     assert.doesNotMatch(branded, /"postalCode"/);
-    assert.match(branded, /"@type":"HomeAndConstructionBusiness"/);
+    assert.match(branded, /"@type":\["LocalBusiness","ProfessionalService"\]/);
     assert.doesNotMatch(branded, /aggregateRating/);
     assert.doesNotMatch(branded, /<p class="boot-title">Opening Inflow<\/p>/);
     assert.doesNotMatch(branded, /id="inflow-boot"/);

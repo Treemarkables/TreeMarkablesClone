@@ -40,7 +40,9 @@ const MARKETING_CASES: Array<{ path: string; location: string }> = [
   { path: "/emergency-tree-removal", location: `${WWW}/emergency-tree-removal` },
   { path: "/wairoa", location: `${WWW}/wairoa` },
   { path: "/east-coast", location: `${WWW}/east-coast` },
-  { path: "/summer-offer", location: `${WWW}/summer-offer` },
+  { path: "/summer-offer", location: `${WWW}/contact` },
+  { path: "/summer-offer?utm=old", location: `${WWW}/contact?utm=old` },
+  { path: "/mulch", location: `${WWW}/mulch` },
   { path: "/blog", location: `${WWW}/blog` },
   {
     path: "/blog/why-regular-tree-pruning-protects-your-home-gisborne?utm=ad",
