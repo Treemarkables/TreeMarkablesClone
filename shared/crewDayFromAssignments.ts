@@ -238,7 +238,7 @@ export function deriveCrewsFromJobs(
     }
   }
 
-  const keys = [...earliest.keys()].sort((a, b) => {
+  const keys = Array.from(earliest.keys()).sort((a, b) => {
     const byStart = (earliest.get(a) ?? 0) - (earliest.get(b) ?? 0);
     return byStart || a.localeCompare(b);
   });
@@ -257,7 +257,7 @@ export function deriveCrewsFromJobs(
     });
   });
 
-  for (const events of placements.values()) {
+  for (const events of Array.from(placements.values())) {
     for (const segment of segmentsFor(events)) {
       const crewDayId = crewIdByKey.get(segment.crewKey);
       const employeeId = events[0]?.employeeId;

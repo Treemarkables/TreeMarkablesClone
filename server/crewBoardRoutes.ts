@@ -247,7 +247,7 @@ async function rowsTouchingDate(
     );
 
   const have = new Set(scheduled.map((row) => row.id));
-  const missing = [...new Set(assignments.map((row) => row.jobId))].filter((id) => !have.has(id));
+  const missing = Array.from(new Set(assignments.map((row) => row.jobId))).filter((id) => !have.has(id));
   const extras =
     missing.length === 0
       ? []
