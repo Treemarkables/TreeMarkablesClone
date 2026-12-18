@@ -44,11 +44,10 @@ import { InvoiceTemplate } from "@/components/InvoiceTemplate";
 import { EmailComposerModal } from "@/components/EmailComposerModal";
 import { extractInvoiceLineItems, extractInvoiceSource } from "@/lib/invoiceLineItemSources";
 import {
-  invoiceMoneyTotals,
+  editorInvoiceTotals,
   isIntentionalZeroInvoice,
-  lineDiscountPercent,
   readStoredDiscount,
-  storedLineFromEntered,
+  resolveInvoiceLine,
 } from "@shared/invoiceDiscount";
 import { StruckPrice } from "@/components/StruckPrice";
 import {
@@ -398,19 +397,22 @@ export function InvoiceBuilder({
       // Populate line items from existing invoice
       if (existingInvoice.items && Array.isArray(existingInvoice.items)) {
         const convertedItems = existingInvoice.items.map(
-          (item: any, index: number) => ({
-            id: item.id || `item-${index}`,
-            description: item.description || "",
-            quantity: parseFloat(item.quantity || "1"),
-            unitPrice: parseFloat(item.rate || item.unitPrice || "0"),
-            total: parseFloat(item.amount || item.total || "0"),
-            unit: item.unit || "each",
-            category: item.category,
-            serviceId: item.serviceId,
-            materialId: item.materialId,
-            unitCost: item.unitCost ? parseFloat(item.unitCost) : undefined,
-            discountPercent: lineDiscountPercent(item) || undefined,
-          }),
+          (item: any, index: number) => {
+            const resolved = resolveInvoiceLine(item);
+            return {
+              id: item.id || `item-${index}`,
+              description: item.description || "",
+              quantity: resolved.quantity,
+              unitPrice: resolved.rate,
+              total: resolved.amount,
+              unit: item.unit || "each",
+              category: item.category,
+              serviceId: item.serviceId,
+              materialId: item.materialId,
+              unitCost: item.unitCost ? parseFloat(item.unitCost) : undefined,
+              discountPercent: resolved.discountPercent > 0 ? resolved.discountPercent : undefined,
+            };
+          },
         );
         setLineItems(convertedItems);
       }
@@ -540,8 +542,7 @@ export function InvoiceBuilder({
     // A 100% discount also sums to $0 (a negative Discount line, or every line
     // at 100% off). That zero is the price, not a placeholder.
     const existingItemsTotal = (existingInvoices[0]?.items || []).reduce(
-      (sum: number, it: any) =>
-        sum + (parseFloat(it.amount || it.total || 0) || 0),
+      (sum: number, it: any) => sum + resolveInvoiceLine(it).amount,
       0,
     );
     const extractedTotal = extractedItems.reduce(
@@ -644,41 +645,16 @@ export function InvoiceBuilder({
     }
   }, [isOpen]);
 
-  // Entered prices may include GST. Strip that first, then apply the line
-  // percent. The invoice discount is applied to the ex-GST subtotal.
-  const toStoredExGst = (item: InvoiceLineItem): InvoiceLineItem => {
-    const stored = storedLineFromEntered(
-      {
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        discountPercent: item.discountPercent,
-      },
-      gstInclusive,
-    );
-    return {
-      ...item,
-      quantity: stored.quantity,
-      unitPrice: stored.rate,
-      total: stored.amount,
-      discountPercent: stored.discountPercent,
-    };
-  };
-
   // Subtotal is the lines before the invoice discount. invoice.amount is the
   // ex-GST amount after that discount. GST is 15% of the after-discount amount.
-  const calculateTotals = () => {
-    const stored = lineItems.map(toStoredExGst);
-    return invoiceMoneyTotals({
-      items: stored.map((item) => ({
-        quantity: item.quantity,
-        rate: item.unitPrice,
-        amount: item.total,
-        discountPercent: item.discountPercent,
-      })),
-      discountType: discountValue > 0 ? discountType : null,
-      discountValue: discountValue > 0 ? discountValue : null,
-    });
+  // Row quantity, row amount, and these totals all come from editorInvoiceTotals
+  // so a stored quantity of "0" cannot show a price on the row and $0.00 below.
+  const editorDiscount = {
+    discountType: discountValue > 0 ? discountType : null,
+    discountValue: discountValue > 0 ? discountValue : null,
   };
+  const priceLines = (items: InvoiceLineItem[]) =>
+    editorInvoiceTotals(items, editorDiscount, gstInclusive);
 
   // Update line item
   const updateLineItem = (
@@ -790,27 +766,18 @@ export function InvoiceBuilder({
     setIsCreating(true);
 
     try {
-      const storedForCreate = filledLineItems.map(toStoredExGst);
-      const createTotals = invoiceMoneyTotals({
-        items: storedForCreate.map((item) => ({
-          quantity: item.quantity,
-          rate: item.unitPrice,
-          amount: item.total,
-          discountPercent: item.discountPercent,
-        })),
-        discountType: discountValue > 0 ? discountType : null,
-        discountValue: discountValue > 0 ? discountValue : null,
-      });
-      const formattedLineItems = storedForCreate.map((item) => ({
-        description: item.description,
-        quantity: item.quantity,
-        rate: item.unitPrice,
-        amount: item.total,
-        discountPercent: item.discountPercent,
-        category: item.category || "other",
-        materialId: item.materialId,
-        serviceId: item.serviceId,
-        unitCost: item.unitCost,
+      const created = priceLines(filledLineItems);
+      const createTotals = created.totals;
+      const formattedLineItems = created.lines.map((line, index) => ({
+        description: filledLineItems[index].description,
+        quantity: line.stored.quantity,
+        rate: line.stored.rate,
+        amount: line.stored.amount,
+        discountPercent: line.stored.discountPercent,
+        category: filledLineItems[index].category || "other",
+        materialId: filledLineItems[index].materialId,
+        serviceId: filledLineItems[index].serviceId,
+        unitCost: filledLineItems[index].unitCost,
       }));
 
       const res = await apiRequest(
@@ -920,24 +887,16 @@ export function InvoiceBuilder({
     try {
       console.log("🔄 Updating invoice:", existingInvoiceId);
 
-      // Format line items for database (using rate/amount instead of unitPrice/total)
-      const storedItems = filledItems.map(toStoredExGst);
-      const updateTotals = invoiceMoneyTotals({
-        items: storedItems.map((item) => ({
-          quantity: item.quantity,
-          rate: item.unitPrice,
-          amount: item.total,
-          discountPercent: item.discountPercent,
-        })),
-        discountType: discountValue > 0 ? discountType : null,
-        discountValue: discountValue > 0 ? discountValue : null,
-      });
-      const formattedLineItems = storedItems.map((item) => ({
-        description: item.description,
-        quantity: item.quantity.toString(),
-        rate: item.unitPrice,
-        amount: item.total,
-        discountPercent: item.discountPercent,
+      // Format line items for database (using rate/amount instead of unitPrice/total).
+      // quantity is the repaired number, never the string "0".
+      const updated = priceLines(filledItems);
+      const updateTotals = updated.totals;
+      const formattedLineItems = updated.lines.map((line, index) => ({
+        description: filledItems[index].description,
+        quantity: line.stored.quantity,
+        rate: line.stored.rate,
+        amount: line.stored.amount,
+        discountPercent: line.stored.discountPercent,
       }));
 
       const updateData = {
@@ -1335,7 +1294,8 @@ export function InvoiceBuilder({
     onClose();
   };
 
-  const totals = calculateTotals();
+  const priced = priceLines(lineItems);
+  const totals = priced.totals;
   const showInvoiceDiscount = totals.discountDollars > 0.004;
   const isLoading = loadingProposals || loadingQuotes;
   const previewDates = invoicePreviewDates({
@@ -1615,6 +1575,7 @@ export function InvoiceBuilder({
 
                   <div>
                     {lineItems.map((item, index) => {
+                      const shown = priced.lines[index];
                       const isEditing = editingInvoiceItemId === item.id;
                       const categoryDot =
                         item.category === "labor_fixed"
@@ -1652,12 +1613,12 @@ export function InvoiceBuilder({
                             </div>
                             <div className="flex items-center gap-3 flex-shrink-0">
                               <span className="text-sm text-gray-500 tabular-nums">
-                                Qty: {item.quantity}
+                                Qty: {shown.quantityLabel}
                               </span>
                               <span className="text-[15px] font-semibold text-gray-900">
                                 <StruckPrice
-                                  original={(item.discountPercent || 0) > 0 ? item.quantity * item.unitPrice : item.total}
-                                  current={item.total}
+                                  original={shown.originalAmount}
+                                  current={shown.lineAmount}
                                   format={(amount) => `$${amount.toFixed(2)}`}
                                 />
                               </span>
@@ -1857,10 +1818,10 @@ export function InvoiceBuilder({
                                                       material.name ||
                                                       `Item #${material.itemNumber}`,
                                                     unitPrice: price,
-                                                    quantity: li.quantity || 1,
+                                                    quantity: Number(li.quantity) > 0 ? Number(li.quantity) : 1,
                                                     discountPercent: li.discountPercent,
                                                     total:
-                                                      (li.quantity || 1) *
+                                                      (Number(li.quantity) > 0 ? Number(li.quantity) : 1) *
                                                       price *
                                                       (1 - (Math.min(100, Math.max(0, li.discountPercent || 0)) / 100)),
                                                     category:
@@ -1957,7 +1918,12 @@ export function InvoiceBuilder({
                                   parseFloat(e.target.value) || 0,
                                 )
                               }
-                              placeholder="0"
+                              onBlur={() => {
+                                if (!(Number(item.quantity) > 0) && Number(item.unitPrice) !== 0) {
+                                  updateLineItem(item.id, "quantity", 1);
+                                }
+                              }}
+                              placeholder="1"
                               className="text-sm"
                               data-testid={`input-item-quantity-${index}`}
                             />
@@ -2013,8 +1979,8 @@ export function InvoiceBuilder({
                             </Label>
                             <div className="h-9 flex items-center px-3 bg-muted rounded-md text-sm font-semibold">
                               <StruckPrice
-                                original={(item.discountPercent || 0) > 0 ? item.quantity * item.unitPrice : item.total}
-                                current={item.total}
+                                original={shown.originalAmount}
+                                current={shown.lineAmount}
                                 format={(amount) => `$${amount.toFixed(2)}`}
                               />
                             </div>
@@ -2431,13 +2397,13 @@ export function InvoiceBuilder({
                       status: "draft" as const,
                       dueDate: previewDates.dueDate,
                       issueDate: previewDates.issueDate,
-                      items: lineItems.map(toStoredExGst).map((item) => ({
-                        description: item.description,
-                        quantity: item.quantity,
-                        rate: item.unitPrice,
-                        amount: item.total,
-                        discountPercent: item.discountPercent,
-                        category: item.category || "other",
+                      items: priced.lines.map((line, index) => ({
+                        description: lineItems[index]?.description,
+                        quantity: line.stored.quantity,
+                        rate: line.stored.rate,
+                        amount: line.stored.amount,
+                        discountPercent: line.stored.discountPercent,
+                        category: lineItems[index]?.category || "other",
                       })),
                       address: editableAddress,
                       customer,
@@ -2450,10 +2416,16 @@ export function InvoiceBuilder({
                     contactName={editableContactName}
                     contactEmail={editableEmail}
                     template={invoiceTemplate}
-                    lineItems={lineItems.map(toStoredExGst).map((item) => ({
-                      ...item,
-                      rate: item.unitPrice,
-                      amount: item.total,
+                    lineItems={priced.lines.map((line, index) => ({
+                      id: lineItems[index]?.id || `line-${index}`,
+                      description: lineItems[index]?.description || "",
+                      quantity: line.stored.quantity,
+                      unitPrice: line.stored.rate,
+                      total: line.stored.amount,
+                      rate: line.stored.rate,
+                      amount: line.stored.amount,
+                      discountPercent: line.stored.discountPercent,
+                      category: lineItems[index]?.category,
                     }))}
                     description={editableDescription}
                     sectionConfig={Array.isArray(invoiceTemplate.sectionConfig) ? invoiceTemplate.sectionConfig as InvoiceSectionConfig[] : undefined}

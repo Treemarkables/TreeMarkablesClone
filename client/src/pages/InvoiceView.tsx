@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { resolveBillingName } from "@shared/orgOnlyBilling";
-import { invoiceMoneyTotals, invoiceSubtotalExGst, lineExGst } from "@shared/invoiceDiscount";
+import { invoiceMoneyTotals, invoiceSubtotalExGst, lineExGst, resolveInvoiceLine } from "@shared/invoiceDiscount";
 import { StruckPrice } from "@/components/StruckPrice";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
@@ -525,9 +525,10 @@ export default function InvoiceView() {
                     <tbody>
                       {lineItems.map((item, idx) => {
                         const pair = lineExGst(item);
-                        const qty = Number(item.quantity) || 1;
-                        const unitCurrent = pair.percent > 0 ? pair.discounted / qty : (pair.original / qty || 0);
-                        const unitOriginal = pair.percent > 0 ? pair.original / qty : unitCurrent;
+                        const qty = resolveInvoiceLine(item).quantity;
+                        const safeQty = qty > 0 ? qty : 1;
+                        const unitCurrent = pair.percent > 0 ? pair.discounted / safeQty : (pair.original / safeQty || 0);
+                        const unitOriginal = pair.percent > 0 ? pair.original / safeQty : unitCurrent;
                         return (
                           <tr
                             key={idx}
@@ -537,7 +538,7 @@ export default function InvoiceView() {
                               {item.description || "Tree Service"}
                             </td>
                             <td className="text-center py-3">
-                              {item.quantity || 1}
+                              {qty}
                             </td>
                             <td className="text-right py-3 hidden sm:table-cell">
                               <StruckPrice

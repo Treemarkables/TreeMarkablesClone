@@ -26,7 +26,7 @@ import type {
   DocumentBlockConfigGoogleReview,
 } from '@shared/schema';
 import type { CompanyInfo } from '@shared/documentBlockDefaults';
-import { lineExGst } from '@shared/invoiceDiscount';
+import { lineExGst, resolveInvoiceLine } from '@shared/invoiceDiscount';
 import { LinkifiedText } from '@/utils/linkify';
 import { StruckPrice } from '@/components/StruckPrice';
 import { ProposalReviewsWidget } from '@/components/ProposalReviewsWidget';
@@ -480,10 +480,11 @@ export function renderDocumentBlock(
               </thead>
               <tbody>
                 {ctx.lineItems.map((item, i) => {
-                  const qty = item.quantity || 1;
+                  const qty = resolveInvoiceLine(item).quantity;
                   const pair = lineExGst(item);
-                  const unitCurrent = pair.percent > 0 ? pair.discounted / qty : (pair.original / qty || 0);
-                  const unitOriginal = pair.percent > 0 ? pair.original / qty : unitCurrent;
+                  const safeQty = qty > 0 ? qty : 1;
+                  const unitCurrent = pair.percent > 0 ? pair.discounted / safeQty : (pair.original / safeQty || 0);
+                  const unitOriginal = pair.percent > 0 ? pair.original / safeQty : unitCurrent;
                   return (
                     <tr key={item.id} className="even:bg-gray-50">
                       <td className="border border-gray-200 px-2 py-2 text-xs text-gray-900"><LinkifiedText text={item.description} /></td>
