@@ -1,13 +1,16 @@
 /**
  * Dispatch crew board API.
  *
- * Crew rows are per NZ date. Assigning a job writes the same fields the rest
- * of the app already reads: jobs.assigned_to, assigned_team, assigned_staff_ids,
- * and one job_staff_assignments row per person. No customer email is sent.
+ * Crew rows are per NZ date. A date with no saved crew_days is shown from the
+ * bookings already on that date (job_staff_assignments, then the job's own
+ * staff fields). The first edit stores those crews so later moves stick.
+ * Assigning a job writes the same fields the rest of the app already reads:
+ * jobs.assigned_to, assigned_team, assigned_staff_ids, and one
+ * job_staff_assignments row per person. No customer email is sent.
  */
 import { randomUUID } from "crypto";
 import type { Express, Request, Response } from "express";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import {
   addHours,
   assigneesAt,
@@ -27,7 +30,9 @@ import {
   type AllocJob,
   type CrewTemplateCrew,
 } from "@shared/crewAllocation";
-import { getNZDateString, jobRunsOnNZDate, nzTimeToUTC, utcToNZTime } from "@shared/dateUtils";
+import { buildCrewBoardDay } from "@shared/crewDayFromAssignments";
+import { sanitizeJobEquipment } from "@shared/jobEquipmentCatalogue";
+import { getNZDateString, nzTimeToUTC, utcToNZTime } from "@shared/dateUtils";
 import { statusAfterBooking } from "@shared/jobStatus";
 import * as schema from "@shared/schema";
 import { db } from "./db";
@@ -49,6 +54,38 @@ interface DayJob {
   scheduledDate: Date | null;
   scheduledEndDate: Date | null;
   scheduledDates: string[] | null;
+}
+
+interface DayRow extends DayJob {
+  jobNumber: string | null;
+  title: string | null;
+  description: string | null;
+  address: string | null;
+  customerName: string | null;
+  equipment: string[] | null;
+}
+
+interface BoardViewJob {
+  id: string;
+  jobNumber: string | null;
+  title: string;
+  summary: string | null;
+  customerName: string | null;
+  address: string;
+  equipment: string[];
+  startTime: string | null;
+  estimatedHours: number;
+  assignedEmployeeIds: string[];
+  status: string | null;
+}
+
+interface LoadedDay {
+  state: AllocationState;
+  derived: boolean;
+  rows: DayRow[];
+  staffByJob: Map<string, string[]>;
+  startByJob: Map<string, string | null>;
+  viewJobs: BoardViewJob[];
 }
 
 interface JobPatch {
@@ -92,7 +129,7 @@ function fail(res: Response, error: unknown, status = 500): void {
   res.status(status).json({ success: false, message: "Could not update crews." });
 }
 
-async function loadState(businessId: string, nzDate: string): Promise<AllocationState> {
+async function loadSavedState(businessId: string, nzDate: string): Promise<AllocationState> {
   const crews = await db
     .select()
     .from(schema.crewDays)
@@ -144,42 +181,196 @@ async function hasDefault(businessId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+const dayRowColumns = {
+  id: schema.jobs.id,
+  status: schema.jobs.status,
+  jobNumber: schema.jobs.jobNumber,
+  title: schema.jobs.title,
+  description: schema.jobs.description,
+  address: schema.jobs.address,
+  equipment: schema.jobs.equipment,
+  scheduledStartTime: schema.jobs.scheduledStartTime,
+  scheduledEndTime: schema.jobs.scheduledEndTime,
+  estimatedDuration: schema.jobs.estimatedDuration,
+  assignedTo: schema.jobs.assignedTo,
+  assignedTeam: schema.jobs.assignedTeam,
+  assignedStaffIds: schema.jobs.assignedStaffIds,
+  scheduledDate: schema.jobs.scheduledDate,
+  scheduledEndDate: schema.jobs.scheduledEndDate,
+  scheduledDates: schema.jobs.scheduledDates,
+  customerName: schema.customers.name,
+};
+
+async function rowsTouchingDate(
+  businessId: string,
+  nzDate: string,
+): Promise<{ rows: DayRow[]; assignments: { jobId: string; employeeId: string; startTime: Date; status: string | null }[] }> {
+  const dayBefore = new Date(`${nzDate}T00:00:00Z`);
+  dayBefore.setUTCDate(dayBefore.getUTCDate() - 1);
+  const dayAfter = new Date(`${nzDate}T23:59:59Z`);
+  dayAfter.setUTCDate(dayAfter.getUTCDate() + 1);
+  const windowStart = nzTimeToUTC(nzDate, "00:00");
+  const windowEnd = nzTimeToUTC(shiftDate(nzDate, 1), "00:00");
+
+  const scheduled = await db
+    .select(dayRowColumns)
+    .from(schema.jobs)
+    .leftJoin(schema.customers, eq(schema.jobs.customerId, schema.customers.id))
+    .where(
+      and(
+        eq(schema.jobs.businessId, businessId),
+        ne(schema.jobs.status, "archived"),
+        or(
+          and(
+            lte(schema.jobs.scheduledDate, dayAfter),
+            gte(sql`COALESCE(${schema.jobs.scheduledEndDate}, ${schema.jobs.scheduledDate})`, dayBefore),
+          ),
+          sql`${schema.jobs.scheduledDates} @> ${JSON.stringify([nzDate])}::jsonb`,
+        ),
+      ),
+    );
+
+  const assignments = await db
+    .select({
+      jobId: schema.jobStaffAssignments.jobId,
+      employeeId: schema.jobStaffAssignments.employeeId,
+      startTime: schema.jobStaffAssignments.startTime,
+      status: schema.jobStaffAssignments.status,
+    })
+    .from(schema.jobStaffAssignments)
+    .where(
+      and(
+        eq(schema.jobStaffAssignments.businessId, businessId),
+        gte(schema.jobStaffAssignments.startTime, windowStart),
+        lt(schema.jobStaffAssignments.startTime, windowEnd),
+      ),
+    );
+
+  const have = new Set(scheduled.map((row) => row.id));
+  const missing = [...new Set(assignments.map((row) => row.jobId))].filter((id) => !have.has(id));
+  const extras =
+    missing.length === 0
+      ? []
+      : await db
+          .select(dayRowColumns)
+          .from(schema.jobs)
+          .leftJoin(schema.customers, eq(schema.jobs.customerId, schema.customers.id))
+          .where(
+            and(
+              eq(schema.jobs.businessId, businessId),
+              ne(schema.jobs.status, "archived"),
+              inArray(schema.jobs.id, missing),
+            ),
+          );
+
+  return { rows: [...scheduled, ...extras], assignments };
+}
+
+function toViewJob(row: DayRow, employeeIds: string[], startTime: string | null): BoardViewJob {
+  const title = row.title?.trim() || (row.jobNumber?.trim() ? `Job ${row.jobNumber.trim()}` : "Job");
+  const summaryLine = row.description?.trim().split("\n")[0]?.trim() ?? "";
+  const hours = Number(row.estimatedDuration);
+  return {
+    id: row.id,
+    jobNumber: row.jobNumber?.trim() || null,
+    title,
+    summary: summaryLine && summaryLine !== title ? summaryLine.slice(0, 140) : null,
+    customerName: row.customerName?.trim() || null,
+    address: row.address?.trim() || "No address",
+    equipment: sanitizeJobEquipment(row.equipment ?? []),
+    startTime,
+    estimatedHours: hours > 0 ? hours : 2,
+    assignedEmployeeIds: employeeIds,
+    status: row.status,
+  };
+}
+
+async function loadDay(businessId: string, nzDate: string): Promise<LoadedDay> {
+  const [saved, fetched] = await Promise.all([
+    loadSavedState(businessId, nzDate),
+    rowsTouchingDate(businessId, nzDate),
+  ]);
+  const built = buildCrewBoardDay({
+    nzDate,
+    saved,
+    jobs: fetched.rows.map((row) => ({
+      id: row.id,
+      startTime: row.scheduledStartTime,
+      fallbackEmployeeIds: jobAssigneeIds(row),
+      scheduledDate: row.scheduledDate,
+      scheduledEndDate: row.scheduledEndDate,
+      scheduledDates: row.scheduledDates,
+      status: row.status,
+    })),
+    assignments: fetched.assignments,
+  });
+  const byId = new Map(fetched.rows.map((row) => [row.id, row]));
+  const staffByJob = new Map(built.jobs.map((job) => [job.id, job.employeeIds]));
+  const startByJob = new Map(built.jobs.map((job) => [job.id, job.startTime]));
+  const rows = built.jobs
+    .map((job) => byId.get(job.id))
+    .filter((row): row is DayRow => row != null);
+  return {
+    state: built.state,
+    derived: built.derived,
+    rows,
+    staffByJob,
+    startByJob,
+    viewJobs: rows.map((row) => toViewJob(row, staffByJob.get(row.id) ?? [], startByJob.get(row.id) ?? null)),
+  };
+}
+
+/** First edit of an inferred day stores the crews so the ids the board is showing stay valid. */
+async function ensureStored(businessId: string, nzDate: string): Promise<AllocationState> {
+  const day = await loadDay(businessId, nzDate);
+  if (!day.derived || day.state.crews.length === 0) return day.state;
+  await db.insert(schema.crewDays).values(
+    day.state.crews.map((crew) =>
+      withTenant({
+        id: crew.id,
+        businessId,
+        nzDate: crew.nzDate,
+        name: crew.name,
+        color: crew.color,
+        sortOrder: crew.sortOrder,
+      }),
+    ),
+  );
+  if (day.state.members.length > 0) {
+    await db.insert(schema.crewMembers).values(
+      day.state.members.map((member) =>
+        withTenant({
+          id: member.id,
+          businessId,
+          crewDayId: member.crewDayId,
+          employeeId: member.employeeId,
+          fromTime: member.fromTime,
+          toTime: member.toTime,
+        }),
+      ),
+    );
+  }
+  return day.state;
+}
+
 async function boardPayload(businessId: string, nzDate: string) {
-  const state = await loadState(businessId, nzDate);
+  const day = await loadDay(businessId, nzDate);
   return {
     date: nzDate,
-    ...state,
+    ...day.state,
+    derived: day.derived,
+    jobs: day.viewJobs,
     hasDefault: await hasDefault(businessId),
   };
 }
 
-async function jobsOnDate(businessId: string, nzDate: string): Promise<DayJob[]> {
-  const rows = await db
-    .select({
-      id: schema.jobs.id,
-      status: schema.jobs.status,
-      scheduledStartTime: schema.jobs.scheduledStartTime,
-      scheduledEndTime: schema.jobs.scheduledEndTime,
-      estimatedDuration: schema.jobs.estimatedDuration,
-      assignedTo: schema.jobs.assignedTo,
-      assignedTeam: schema.jobs.assignedTeam,
-      assignedStaffIds: schema.jobs.assignedStaffIds,
-      scheduledDate: schema.jobs.scheduledDate,
-      scheduledEndDate: schema.jobs.scheduledEndDate,
-      scheduledDates: schema.jobs.scheduledDates,
-    })
-    .from(schema.jobs)
-    .where(eq(schema.jobs.businessId, businessId));
-  return rows.filter((row) => jobRunsOnNZDate(row, nzDate));
-}
-
-function toAlloc(job: DayJob): AllocJob {
+function toAlloc(job: DayJob, employeeIds: string[], startTime: string | null): AllocJob {
   const hours = Number(job.estimatedDuration);
   return {
     id: job.id,
-    startTime: job.scheduledStartTime || "07:30",
+    startTime: startTime || job.scheduledStartTime || "07:30",
     estimatedHours: hours > 0 ? hours : 2,
-    assignedEmployeeIds: jobAssigneeIds(job),
+    assignedEmployeeIds: employeeIds,
   };
 }
 
@@ -351,11 +542,15 @@ async function applyReassignments(
   before: AllocationState,
   after: AllocationState,
 ): Promise<JobPatch[]> {
-  const jobs = await jobsOnDate(businessId, nzDate);
-  const updates = planJobReassignments(before, after, jobs.map(toAlloc));
+  const day = await loadDay(businessId, nzDate);
+  const updates = planJobReassignments(
+    before,
+    after,
+    day.rows.map((row) => toAlloc(row, day.staffByJob.get(row.id) ?? [], day.startByJob.get(row.id) ?? null)),
+  );
   const patches: JobPatch[] = [];
   for (const update of updates) {
-    const job = jobs.find((row) => row.id === update.jobId);
+    const job = day.rows.find((row) => row.id === update.jobId);
     if (!job) continue;
     patches.push(await writeAssignees(job, update.employeeIds, nzDate, null));
   }
@@ -383,7 +578,7 @@ export function registerCrewBoardRoutes(app: Express): void {
         res.status(400).json({ success: false, message: "Pick a day first." });
         return;
       }
-      const state = await loadState(businessId, nzDate);
+      const state = await ensureStored(businessId, nzDate);
       if (state.crews.length >= 12) {
         res.status(400).json({ success: false, message: "Twelve crews is the limit for one day." });
         return;
@@ -415,6 +610,8 @@ export function registerCrewBoardRoutes(app: Express): void {
         res.status(400).json({ success: false, message: "A crew needs a name." });
         return;
       }
+      const nzDate = readDate(req.body?.date);
+      if (nzDate) await ensureStored(businessId, nzDate);
       const [row] = await db
         .update(schema.crewDays)
         .set({ name, updatedAt: new Date() })
@@ -434,6 +631,8 @@ export function registerCrewBoardRoutes(app: Express): void {
     try {
       const businessId = requireOffice(req, res);
       if (!businessId) return;
+      const nzDate = readDate(req.query.date);
+      if (nzDate) await ensureStored(businessId, nzDate);
       const [row] = await db
         .delete(schema.crewDays)
         .where(and(eq(schema.crewDays.id, req.params.id), eq(schema.crewDays.businessId, businessId)))
@@ -469,7 +668,7 @@ export function registerCrewBoardRoutes(app: Express): void {
         res.status(400).json({ success: false, message: "That person is not on the staff list." });
         return;
       }
-      const before = await loadState(businessId, nzDate);
+      const before = await ensureStored(businessId, nzDate);
       const moved = movePerson(before, {
         employeeId,
         toCrewDayId,
@@ -500,7 +699,7 @@ export function registerCrewBoardRoutes(app: Express): void {
         res.status(400).json({ success: false, message: "Pick a day first." });
         return;
       }
-      const before = await loadState(businessId, nzDate);
+      const before = await ensureStored(businessId, nzDate);
       const joined = joinCrews(before, {
         fromCrewDayId,
         intoCrewDayId,
@@ -532,7 +731,7 @@ export function registerCrewBoardRoutes(app: Express): void {
         res.status(404).json({ success: false, message: "That join is already gone." });
         return;
       }
-      const before = await loadState(businessId, row.nzDate);
+      const before = await ensureStored(businessId, row.nzDate);
       const after = removeMerge(before, row.id);
       await replaceMembersAndMerges(businessId, after);
       const jobPatches = await applyReassignments(businessId, row.nzDate, before, after);
@@ -551,8 +750,8 @@ export function registerCrewBoardRoutes(app: Express): void {
         res.status(400).json({ success: false, message: "Pick a day first." });
         return;
       }
-      const yesterday = await loadState(businessId, shiftDate(nzDate, -1));
-      const template = morningTemplate(yesterday);
+      const yesterday = await loadDay(businessId, shiftDate(nzDate, -1));
+      const template = morningTemplate(yesterday.state);
       if (template.length === 0) {
         res.status(409).json({ success: false, message: "Yesterday has no crews to copy." });
         return;
@@ -573,12 +772,12 @@ export function registerCrewBoardRoutes(app: Express): void {
         res.status(400).json({ success: false, message: "Pick a day first." });
         return;
       }
-      const state = await loadState(businessId, nzDate);
-      if (state.crews.length === 0) {
+      const day = await loadDay(businessId, nzDate);
+      const crews = morningTemplate(day.state);
+      if (crews.length === 0) {
         res.status(400).json({ success: false, message: "Add a crew before saving a usual setup." });
         return;
       }
-      const crews = morningTemplate(state);
       await db
         .insert(schema.crewDefaultSetups)
         .values(withTenant({ businessId, name: "Usual crews", crews }))
@@ -630,7 +829,7 @@ export function registerCrewBoardRoutes(app: Express): void {
         res.status(400).json({ success: false, message: "Pick a crew and a start time." });
         return;
       }
-      const state = await loadState(businessId, nzDate);
+      const state = await ensureStored(businessId, nzDate);
       if (!state.crews.some((crew) => crew.id === crewDayId)) {
         res.status(404).json({ success: false, message: "That crew is not on this day." });
         return;
