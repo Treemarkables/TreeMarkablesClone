@@ -49,6 +49,7 @@ import { JobSiteMapSection } from "@/components/JobSiteMapSection";
 import { AiPolishDescription } from "@/components/AiPolishDescription";
 import { JobTimerControl } from "@/components/JobTimerControl";
 import { patchDispatchJobInCache } from "@/lib/dispatchJobsCache";
+import { customerPickerUrl } from "@shared/customerSearch";
 import { EquipmentQuickPick, insertAtCaret } from "@/components/EquipmentQuickPick";
 import { JobEquipmentChips } from "@/components/JobEquipmentChips";
 
@@ -121,6 +122,52 @@ interface CustomerShape {
   mobile?: string | null;
 }
 
+function useDebounced(value: string, ms: number): string {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return debounced;
+}
+
+function withCustomerId(
+  rows: CustomerShape[] | undefined,
+  excludeId?: string,
+): Array<CustomerShape & { id: string }> {
+  return (rows ?? []).filter(
+    (row): row is CustomerShape & { id: string } => !!row.id && row.id !== excludeId,
+  );
+}
+
+function customerDetail(customer: CustomerShape): string {
+  return customer.address || customer.phone || customer.mobile || customer.email || "";
+}
+
+/**
+ * Customers for the New Work Order picker and the Change popover.
+ * Does not use the shared ["/api/customers"] cache: that key is the entire
+ * customer book, and a full-string filter of it hid existing people.
+ */
+function useCustomerPickerResults(search: string, enabled: boolean) {
+  const debounced = useDebounced(search, 250);
+  const url = customerPickerUrl(debounced);
+  return useQuery({
+    queryKey: ["customer-picker", url],
+    enabled,
+    // Don't keep the A–Z page on screen while a typed search is in flight.
+    // An explicit function overrides the app-wide keepPreviousData default.
+    placeholderData: () => undefined,
+    staleTime: 30_000,
+    queryFn: async (): Promise<CustomerShape[]> => {
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error(`Could not load customers (${res.status})`);
+      const json = await res.json();
+      return Array.isArray(json?.data) ? (json.data as CustomerShape[]) : [];
+    },
+  });
+}
+
 export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -140,23 +187,6 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
     staleTime: 60_000,
   });
   const customer = custResp?.data;
-
-  // All customers — used in two places: (a) the empty-state picker when the
-  // job has no customer linked yet, and (b) the "✎ Change" popover on a
-  // linked-customer card so the user can re-link to a different record
-  // without leaving the panel. The list is small + cached for 60s; React
-  // Query shares the cache with the Clients page and dispatch board.
-  const { data: allCustomersResp } = useQuery<{ success?: boolean; data?: CustomerShape[] }>({
-    queryKey: ["/api/customers"],
-    staleTime: 60_000,
-  });
-  const allCustomers = useMemo(
-    () =>
-      [...(allCustomersResp?.data ?? [])].sort((a, b) =>
-        (a.name ?? "").localeCompare(b.name ?? ""),
-      ),
-    [allCustomersResp],
-  );
 
   // ── Proposal-description fallback ───────────────────────────────────────────
   // Many jobs (especially those that came via accept-proposal → work_order)
@@ -474,31 +504,17 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
   // card re-renders with the new name/address.
   const [isChangingCustomer, setIsChangingCustomer] = useState(false);
   const [changeCustomerSearch, setChangeCustomerSearch] = useState("");
-  const filteredChangeCustomers = useMemo(() => {
-    const q = changeCustomerSearch.trim().toLowerCase();
-    const base = allCustomers.filter((c) => c.id !== customerId);
-    if (!q) return base.slice(0, 50);
-    return base
-      .filter((c) => (c.name ?? "").toLowerCase().includes(q))
-      .slice(0, 50);
-  }, [allCustomers, changeCustomerSearch, customerId]);
-
-  // ── Pick-a-customer search (no-customer state) ─────────────────────────
-  // Replaces the native <select> with a text input + filtered list so the
-  // user sees what they're typing. Native macOS <select> didn't surface the
-  // search string at all — typing just jumped to the first prefix match.
   const [pickCustomerSearch, setPickCustomerSearch] = useState("");
-  const filteredPickCustomers = useMemo(() => {
-    const q = pickCustomerSearch.trim().toLowerCase();
-    if (!q) return allCustomers.slice(0, 50);
-    return allCustomers
-      .filter(
-        (c) =>
-          (c.name ?? "").toLowerCase().includes(q) ||
-          (c.address ?? "").toLowerCase().includes(q),
-      )
-      .slice(0, 50);
-  }, [allCustomers, pickCustomerSearch]);
+  // Server search (name words, email, address, 027/+64 phone). The old
+  // filter required the entire typed string to sit inside the name, so
+  // "Mark Karalus" missed the customer stored as "Mark".
+  const pickCustomerQuery = useCustomerPickerResults(pickCustomerSearch, !customerId);
+  const changeCustomerQuery = useCustomerPickerResults(
+    changeCustomerSearch,
+    Boolean(customerId) && isChangingCustomer,
+  );
+  const filteredPickCustomers = withCustomerId(pickCustomerQuery.data);
+  const filteredChangeCustomers = withCustomerId(changeCustomerQuery.data, customerId);
 
   // ── New-customer inline form (picker UI) ───────────────────────────────
   // Toggled open from the "+ New customer" button under the picker. POSTs
@@ -690,7 +706,15 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
                 </button>
               </div>
               <ul className="max-h-60 overflow-y-auto bg-card rounded-lg border border-border/60 divide-y divide-border/50">
-                {filteredChangeCustomers.length === 0 ? (
+                {changeCustomerQuery.isLoading ? (
+                  <li className="px-3 py-2 text-[13px] text-muted-foreground" data-testid="customer-picker-status">
+                    {changeCustomerSearch.trim().length >= 2 ? "Searching customers..." : "Loading customers..."}
+                  </li>
+                ) : changeCustomerQuery.isError ? (
+                  <li className="px-3 py-2 text-[13px] text-muted-foreground" data-testid="customer-picker-status">
+                    Couldn't load customers. Check your connection and try again.
+                  </li>
+                ) : filteredChangeCustomers.length === 0 ? (
                   <li className="px-3 py-2 text-[13px] text-muted-foreground">No matches</li>
                 ) : (
                   filteredChangeCustomers.map((c) => (
@@ -708,9 +732,9 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
                         <span className="text-[14px] font-semibold text-foreground">
                           {c.name}
                         </span>
-                        {c.address && (
+                        {customerDetail(c) && (
                           <span className="text-[12px] text-muted-foreground truncate">
-                            {c.address}
+                            {customerDetail(c)}
                           </span>
                         )}
                       </button>
@@ -811,7 +835,15 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
               disabled={saveField.isPending}
             />
             <ul className="mt-2 max-h-60 overflow-y-auto bg-card rounded-lg border border-border/60 divide-y divide-border/50">
-              {filteredPickCustomers.length === 0 ? (
+              {pickCustomerQuery.isLoading ? (
+                <li className="px-3 py-2 text-[13px] text-muted-foreground" data-testid="customer-picker-status">
+                  {pickCustomerSearch.trim().length >= 2 ? "Searching customers..." : "Loading customers..."}
+                </li>
+              ) : pickCustomerQuery.isError ? (
+                <li className="px-3 py-2 text-[13px] text-muted-foreground" data-testid="customer-picker-status">
+                  Couldn't load customers. Check your connection and try again.
+                </li>
+              ) : filteredPickCustomers.length === 0 ? (
                 <li className="px-3 py-2">
                   {pickCustomerSearch.trim() ? (
                     <button
@@ -846,9 +878,9 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
                       <span className="text-[14px] font-semibold text-foreground">
                         {c.name}
                       </span>
-                      {c.address && (
+                      {customerDetail(c) && (
                         <span className="text-[12px] text-muted-foreground truncate">
-                          {c.address}
+                          {customerDetail(c)}
                         </span>
                       )}
                     </button>

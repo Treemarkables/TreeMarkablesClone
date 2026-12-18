@@ -4563,8 +4563,10 @@ Use empty string if a field cannot be determined.`
       let customers;
 
       if (search && typeof search === 'string') {
+        // Word / phone search used by the New Work Order picker. A full name
+        // still finds a customer stored under their first name, and 027… finds
+        // the same number stored as +64…. Inactive rows stay out.
         customers = await storage.searchCustomers(search);
-        // Filter out inactive customers from search results too
         customers = customers.filter(customer => customer.isActive !== false);
       } else {
         const allCustomers = await storage.getAllCustomers();
