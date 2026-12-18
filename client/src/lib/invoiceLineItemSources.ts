@@ -1,3 +1,5 @@
+import { resolveInvoiceLine } from "../../../shared/invoiceDiscount.ts";
+
 // Derives an invoice's line items from the best available source for a job, in
 // priority order: accepted/sent proposal → quote → the job's own line items.
 //
@@ -30,6 +32,31 @@ export interface InvoiceLineSource {
   items: InvoiceSourceLineItem[];
   /** Set only when the lines came from a discounted proposal. */
   discount: ImportedInvoiceDiscount | null;
+}
+
+function sourceLineFromRaw(
+  item: any,
+  extra?: Partial<InvoiceSourceLineItem>,
+): InvoiceSourceLineItem {
+  const resolved = resolveInvoiceLine({
+    description: item?.description,
+    quantity: item?.quantity,
+    rate: item?.rate ?? item?.unitPrice,
+    unitPrice: item?.unitPrice ?? item?.rate,
+    amount: item?.amount ?? item?.total ?? item?.totalPrice,
+    discountPercent: item?.discountPercent ?? item?.discount_percent,
+  });
+  return {
+    id: extra?.id || Math.random().toString(),
+    description: item?.description || "",
+    quantity: resolved.quantity,
+    unitPrice: resolved.rate,
+    total: resolved.amount,
+    category: extra?.category,
+    serviceId: extra?.serviceId,
+    materialId: extra?.materialId,
+    unitCost: extra?.unitCost,
+  };
 }
 
 function sourceNumber(value: unknown): number {
@@ -103,13 +130,7 @@ export function extractInvoiceSource({
   }
   proposalItemArrays.forEach((arr) => {
     arr.forEach((item: any) => {
-      items.push({
-        id: Math.random().toString(),
-        description: item.description || "",
-        quantity: item.quantity || 1,
-        unitPrice: parseFloat(item.unitPrice || item.rate || 0),
-        total: parseFloat(item.total || item.totalPrice || item.amount || 0),
-      });
+      items.push(sourceLineFromRaw(item));
     });
   });
 
@@ -119,13 +140,7 @@ export function extractInvoiceSource({
   // Fall back to the quote's line items. Quote lines do not carry the proposal discount.
   if (items.length === 0 && Array.isArray(quote?.lineItems)) {
     quote.lineItems.forEach((item: any) => {
-      items.push({
-        id: Math.random().toString(),
-        description: item.description || "",
-        quantity: item.quantity || 1,
-        unitPrice: parseFloat(item.unitPrice || item.rate || 0),
-        total: parseFloat(item.total || item.amount || 0),
-      });
+      items.push(sourceLineFromRaw(item));
     });
   }
 
@@ -133,21 +148,15 @@ export function extractInvoiceSource({
   // be unpriced placeholders (e.g. a "Tree care" category row at $0.00).
   if (items.length === 0 && Array.isArray(jobLineItems) && jobLineItems.length > 0) {
     jobLineItems.forEach((item: any) => {
-      items.push({
-        id: item.id || Math.random().toString(),
-        description: item.description || "",
-        quantity: item.quantity || 1,
-        unitPrice: item.unitPrice || item.rate || 0,
-        total:
-          item.total ||
-          item.amount ||
-          (item.quantity || 1) * (item.unitPrice || item.rate || 0) ||
-          0,
-        category: item.category,
-        serviceId: item.serviceId,
-        materialId: item.materialId,
-        unitCost: item.unitCost,
-      });
+      items.push(
+        sourceLineFromRaw(item, {
+          id: item.id || Math.random().toString(),
+          category: item.category,
+          serviceId: item.serviceId,
+          materialId: item.materialId,
+          unitCost: item.unitCost,
+        }),
+      );
     });
   }
 
