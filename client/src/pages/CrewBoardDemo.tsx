@@ -42,8 +42,8 @@ function dayLabel(iso: string): string {
 const empty = (date: string): AllocationState => ({ crews: [], members: [], merges: [] });
 
 /**
- * Dev-only page. The same crew board as Dispatch, filled with a fictional
- * Gisborne day so it can be looked at without a database.
+ * Dev-only page. The same Daily Crews whiteboard as /crews, filled with a
+ * fictional Gisborne day so it can be looked at without a database.
  */
 export default function CrewBoardDemo() {
   const { toast } = useToast();

@@ -98,6 +98,7 @@ const CommunicationsManagement = lazy(() => import("@/pages/CommunicationsManage
 const Calls = lazy(() => import("@/pages/Calls"));
 const WatchVideo = lazy(() => import("@/pages/WatchVideo"));
 const Dispatch = lazy(() => import("@/pages/Dispatch"));
+const Crews = lazy(() => import("@/pages/Crews"));
 const CrewBoardDemo = import.meta.env.DEV ? lazy(() => import("@/pages/CrewBoardDemo")) : null;
 const WorkflowAutomation = lazy(() => import("@/components/WorkflowAutomation").then((m) => ({ default: m.WorkflowAutomation })));
 const History = lazy(() => import("@/pages/History"));
@@ -347,6 +348,12 @@ function AuthenticatedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/** Dispatch used to host Daily Crews as a tab. Those links open /crews. */
+function dispatchWantsCrewsPage(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  return params.get("view") === "crews" || params.get("mode") === "crews" || params.get("tab") === "crews";
+}
+
 // Inner component that uses useSidebar hook
 // Mobile header icon-button size: a 40px circle that may shrink to 36px so
 // the /dispatch action row fits a 375pt phone (see the header comment below).
@@ -372,6 +379,9 @@ function SidebarContent({ children }: { children: React.ReactNode | ((activeTab:
   
   // Check if we're on dispatch page
   const isDispatchPage = location === '/dispatch';
+  // Daily Crews is its own full-height board, same shell treatment as Dispatch.
+  const isCrewsPage = location === '/crews';
+  const isFullBleedPage = isDispatchPage || isCrewsPage;
   const [dispatchFilters, setDispatchFilters] = useJobFilters();
   const [dispatchLane, setDispatchLane] = useLaneFilter();
   const [councilOnly, setCouncilOnly] = useCouncilOnly();
@@ -1077,11 +1087,11 @@ function SidebarContent({ children }: { children: React.ReactNode | ((activeTab:
               )}
             </div>
           </header>
-          <main className={`flex-1 w-full max-w-full min-w-0 min-h-0 relative overflow-hidden ${isDispatchPage ? "" : "md:inflow-chrome"}`} style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+          <main className={`flex-1 w-full max-w-full min-w-0 min-h-0 relative overflow-hidden ${isFullBleedPage ? "" : "md:inflow-chrome"}`} style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
             {/* Global pull-to-refresh: swipe down from the top of any page to
-                refetch. Dispatch has its own (wired to its queries), so the
-                global one stands down there. Touch-only — desktop unaffected. */}
-            <PullToRefresh onRefresh={handleRefresh} enabled={!isDispatchPage} contentClassName="flex flex-col">
+                refetch. Dispatch and Daily Crews scroll inside the board, so
+                the global gesture stands down there. Touch-only — desktop unaffected. */}
+            <PullToRefresh onRefresh={handleRefresh} enabled={!isFullBleedPage} contentClassName="flex flex-col">
               <BillingBanner />
               <div className="h-full flex flex-col md:pb-0">
                 <GettingStarted />
@@ -1115,6 +1125,7 @@ function SidebarContent({ children }: { children: React.ReactNode | ((activeTab:
 const HOT_PAGE_CHUNKS: Array<() => Promise<unknown>> = [
   () => import("@/pages/TodayDashboard"),
   () => import("@/pages/Dispatch"),
+  () => import("@/pages/Crews"),
   () => import("@/pages/JobDashboard"),
   () => import("@/pages/Opportunities"),
   () => import("@/pages/Calendar"),
@@ -1602,9 +1613,22 @@ function Router() {
         </ProtectedRoute>
       </Route>
       <Route path="/dispatch">
+        {() =>
+          dispatchWantsCrewsPage() ? (
+            <Redirect to="/crews" />
+          ) : (
+            <AuthenticatedRoute>
+              <SidebarLayout>
+                <Dispatch />
+              </SidebarLayout>
+            </AuthenticatedRoute>
+          )
+        }
+      </Route>
+      <Route path="/crews">
         <AuthenticatedRoute>
           <SidebarLayout>
-            <Dispatch />
+            <Crews />
           </SidebarLayout>
         </AuthenticatedRoute>
       </Route>
