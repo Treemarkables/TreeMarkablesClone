@@ -394,8 +394,11 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
       const areas = business.areaServed as Array<Record<string, string>>;
       assert.ok(areas.some((area) => area.name === "Gisborne"));
       const hours = business.openingHoursSpecification as Array<Record<string, unknown>>;
-      assert.equal(hours[0].opens, "07:00");
+      assert.equal(hours[0].opens, "06:00");
       assert.equal(hours[0].closes, "18:00");
+      assert.match(page, /6:00am to 6:00pm, seven days/);
+      assert.match(page, /Emergency tree removal is 24\/7/);
+      assert.doesNotMatch(page, /7:00am/);
       assert.equal(JSON.stringify(data).includes("aggregateRating"), false);
       assert.match(page, new RegExp(`rel="canonical" href="https://www\\.treemarkables\\.co\\.nz${urlPath === "/" ? "/" : urlPath}"`));
 

@@ -377,7 +377,7 @@ function pageHtml(pathname: string): string {
     </main>
     <footer>
       <p>Treemarkables. ${ADDRESS_LINE}.</p>
-      <p>Yard hours are 7:00am to 6:00pm, seven days. Emergency tree removal is 24/7.</p>
+      <p>Yard hours are 6:00am to 6:00pm, seven days. Emergency tree removal is 24/7.</p>
       <p>Phone <a href="tel:${PHONE_TEL}">${PHONE_DISPLAY}</a>. Email <a href="mailto:quotes@treemarkables.nz">quotes@treemarkables.nz</a>.</p>
       <p>Serving <a href="/">Gisborne</a>, <a href="/east-coast">Tairāwhiti East Coast</a> and <a href="/wairoa">Wairoa</a>.</p>
       <p><a href="/privacy-policy">Privacy policy</a></p>
@@ -474,7 +474,7 @@ function localBusiness(): Record<string, unknown> {
     "@id": BUSINESS_ID,
     name: "Treemarkables",
     description:
-      "Residential arborist and tree care in Gisborne, New Zealand. Tree removal, pruning, stump grinding, hedge trimming and 24/7 emergency callouts across Tairāwhiti, Wairoa and the East Coast. Yard hours 7:00am to 6:00pm, seven days.",
+      "Residential arborist and tree care in Gisborne, New Zealand. Tree removal, pruning, stump grinding, hedge trimming and 24/7 emergency callouts across Tairāwhiti, Wairoa and the East Coast. Yard hours 6:00am to 6:00pm, seven days.",
     url: `${ORIGIN}/`,
     telephone: PHONE_SCHEMA,
     email: "quotes@treemarkables.nz",
@@ -498,13 +498,13 @@ function localBusiness(): Record<string, unknown> {
       { "@type": "City", name: "Wairoa" },
       { "@type": "AdministrativeArea", name: "East Coast" },
     ],
-    // Same hours already published on the service pages (Mo-Su 07:00-18:00).
+    // Yard hours confirmed 18 Dec 2026: 6:00am–6:00pm, seven days.
     // 24/7 emergency callouts are a service, not the yard hours.
     openingHoursSpecification: [
       {
         "@type": "OpeningHoursSpecification",
         dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-        opens: "07:00",
+        opens: "06:00",
         closes: "18:00",
       },
     ],

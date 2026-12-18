@@ -173,7 +173,7 @@ export const HOME_PAGE: MarketingPage = {
     },
     {
       q: "Where are you based, and where do you work?",
-      a: "The yard is 26 Cochrane Street, Gisborne. We work across Gisborne, including Kaiti, Whataupoko, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui and Ormond, and we travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882. Yard hours are 7:00am to 6:00pm, seven days. Emergency tree removal is 24/7.",
+      a: "The yard is 26 Cochrane Street, Gisborne. We work across Gisborne, including Kaiti, Whataupoko, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui and Ormond, and we travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882. Yard hours are 6:00am to 6:00pm, seven days. Emergency tree removal is 24/7.",
     },
   ],
 };
@@ -331,7 +331,7 @@ export const MULCH_PAGE: MarketingPage = {
       heading: "What you are ordering",
       paragraphs: [
         "This is arborist mulch from tree work in Gisborne, not bagged garden-centre bark. A few centimetres on a garden bed holds moisture and keeps weeds down.",
-        "The yard is 26 Cochrane Street, Gisborne. We deliver across Gisborne. Call 027 216 6882 or use the order form on this page. Yard hours are 7:00am to 6:00pm, seven days.",
+        "The yard is 26 Cochrane Street, Gisborne. We deliver across Gisborne. Call 027 216 6882 or use the order form on this page. Yard hours are 6:00am to 6:00pm, seven days.",
       ],
     },
   ],
