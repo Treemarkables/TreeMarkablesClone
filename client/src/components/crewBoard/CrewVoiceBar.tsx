@@ -93,7 +93,7 @@ export function CrewVoiceBar({
   }
 
   return (
-    <div className="border-b bg-card px-3 py-2" data-testid="crew-voice-bar">
+    <div className="border-b bg-card px-3 py-2 sm:px-5 lg:px-6" data-testid="crew-voice-bar">
       <form
         className="flex items-center gap-2"
         onSubmit={(event) => {
@@ -130,14 +130,16 @@ export function CrewVoiceBar({
         <p className="mt-2 text-sm font-medium text-destructive" data-testid="voice-message">{notice}</p>
       )}
       {proposal && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-brand-lime-border bg-[#FBFFEA] px-3 py-2" data-testid="voice-confirm-bar">
-          <p className="min-w-0 flex-1 text-sm font-semibold" data-testid="voice-confirm-line">{proposal.line}</p>
-          <Button type="button" size="sm" className="border border-brand-lime-border bg-brand-lime text-brand-lime-foreground" onClick={confirm} disabled={pending} data-testid="voice-confirm">
-            Confirm
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => setProposal(null)} data-testid="voice-cancel">
-            Cancel
-          </Button>
+        <div className="mt-2 flex flex-col gap-2 rounded-xl border border-brand-lime-border bg-[#FBFFEA] px-3 py-2 sm:flex-row sm:items-center" data-testid="voice-confirm-bar">
+          <p className="min-w-0 text-sm font-semibold sm:flex-1" data-testid="voice-confirm-line">{proposal.line}</p>
+          <div className="flex shrink-0 gap-2">
+            <Button type="button" size="sm" className="border border-brand-lime-border bg-brand-lime text-brand-lime-foreground" onClick={confirm} disabled={pending} data-testid="voice-confirm">
+              Confirm
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => setProposal(null)} data-testid="voice-cancel">
+              Cancel
+            </Button>
+          </div>
         </div>
       )}
     </div>

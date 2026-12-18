@@ -88,49 +88,49 @@ export function CrewSnapshot({
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="crew-snapshot">
       <div className="sticky top-0 z-20">{voice}</div>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-3 py-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto px-3 py-3 sm:px-5 sm:py-4 lg:px-6 lg:py-5">
         {columns.length === 0 && (
           <div className="rounded-2xl border bg-card px-4 py-8 text-sm text-muted-foreground">
             No crews yet. Add a crew, copy yesterday, or use usual crews.
           </div>
         )}
-        <div className={`grid gap-3 ${columns.length <= 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+        <div className={`grid gap-4 lg:gap-5 ${columns.length <= 1 ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
           {columns.map(({ crew, who, shown, gear }) => (
             <section key={crew.id} data-testid={`crew-column-${crew.id}`} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card">
-              <header className="border-b px-3 py-3" style={{ backgroundColor: `${crew.color}22` }}>
+              <header className="border-b px-4 py-3 lg:px-5 lg:py-4" style={{ backgroundColor: `${crew.color}22` }}>
                 <div className="flex items-center gap-2">
                   <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: crew.color }} />
-                  <h2 className="truncate text-lg font-semibold">{crew.name}</h2>
+                  <h2 className="truncate text-lg font-semibold lg:text-xl">{crew.name}</h2>
                 </div>
                 <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Who</div>
                 <ul className="mt-1">
                   {who.map((id) => (
-                    <li key={id} className="text-sm font-semibold sm:text-base" data-testid={`snapshot-person-${id}`}>{names.get(id)}</li>
+                    <li key={id} className="text-base font-semibold leading-snug lg:text-lg" data-testid={`snapshot-person-${id}`}>{names.get(id)}</li>
                   ))}
                   {who.length === 0 && <li className="text-sm text-muted-foreground">Nobody yet</li>}
                 </ul>
               </header>
-              <div className="border-b bg-muted/40 px-3 py-2">
+              <div className="border-b bg-muted/40 px-4 py-3 lg:px-5">
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Gear / Equipment needed</div>
-                <div className="mt-1 flex flex-wrap gap-1" data-testid={`crew-gear-${crew.id}`}>
+                <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid={`crew-gear-${crew.id}`}>
                   {gear.length === 0 && <span className="text-sm text-muted-foreground">Nothing listed on today’s jobs</span>}
                   {gear.map((label) => (
-                    <span key={label} className="rounded-full border bg-card px-2 py-0.5 text-xs font-semibold">{label}</span>
+                    <span key={label} className="rounded-full border bg-card px-2.5 py-1 text-xs font-semibold lg:text-sm">{label}</span>
                   ))}
                 </div>
               </div>
-              <ul className="flex flex-col gap-2 p-2">
+              <ul className="flex flex-col gap-2 p-3 lg:gap-3 lg:p-4">
                 {shown.map((job) => {
                   const kit = sanitizeJobEquipment(job.equipment ?? []);
                   return (
-                    <li key={job.id} className="rounded-xl border bg-background px-2.5 py-2" data-testid={`snapshot-job-${job.id}`}>
-                      <div className="text-xs font-semibold text-muted-foreground">
+                    <li key={job.id} className="rounded-xl border bg-background px-3 py-2.5 lg:px-4 lg:py-3" data-testid={`snapshot-job-${job.id}`}>
+                      <div className="text-xs font-semibold text-muted-foreground lg:text-sm">
                         {formatClockLabel(job.startTime || "07:30")}
                         {job.jobNumber ? ` · #${job.jobNumber}` : ""}
                         {` · ${job.estimatedHours} h`}
                       </div>
-                      <div className="text-sm font-semibold leading-snug">{job.summary?.trim() || job.title}</div>
-                      <div className="text-xs text-muted-foreground">{[job.customerName, job.address].filter(Boolean).join(" · ")}</div>
+                      <div className="text-sm font-semibold leading-snug lg:text-base">{job.summary?.trim() || job.title}</div>
+                      <div className="text-xs text-muted-foreground lg:text-sm">{[job.customerName, job.address].filter(Boolean).join(" · ")}</div>
                       {kit.length > 0 && (
                         <div className="mt-1 flex flex-wrap gap-1" data-testid={`job-gear-${job.id}`}>
                           {kit.map((label) => (

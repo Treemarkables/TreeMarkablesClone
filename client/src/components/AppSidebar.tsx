@@ -14,6 +14,7 @@ import {
   Briefcase,
   Phone,
   CalendarDays,
+  Users,
   Car,
   Shield,
   Target,
@@ -241,6 +242,16 @@ function SidebarNavContent({
                   <Link href="/dispatch" onClick={handleLinkClick} data-testid="link-dispatch">
                     <NavIcon icon={ClipboardList} />
                     <span>Dispatch Board</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              {/* Daily Crews — full-width whiteboard, not a panel on Dispatch */}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === "/crews"} className={ITEM}>
+                  <Link href="/crews" onClick={handleLinkClick} data-testid="link-daily-crews">
+                    <NavIcon icon={Users} />
+                    <span>Daily Crews</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

@@ -406,8 +406,8 @@ export function CrewBoardView({
         setDropHint(null);
       }}
     >
-      <div className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
-        <div className="text-base font-semibold tracking-tight">Crews</div>
+      <div className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2 sm:px-5 sm:py-3 lg:px-6">
+        <div className="text-base font-semibold tracking-tight sm:text-lg">Daily Crews</div>
         <Button type="button" variant="ghost" size="icon" onClick={onPreviousDay} aria-label="Previous day" data-testid="crew-prev-day">
           <ChevronLeft className="h-4 w-4" />
         </Button>
@@ -417,7 +417,7 @@ export function CrewBoardView({
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={onToday} data-testid="crew-today">Today</Button>
         <div className="flex w-full flex-wrap gap-1.5 lg:ml-auto lg:w-auto lg:flex-nowrap">
-          <Button type="button" size="sm" variant={layout === "snapshot" ? "default" : "outline"} onClick={() => setLayout("snapshot")} data-testid="button-layout-snapshot">Snapshot</Button>
+          <Button type="button" size="sm" variant={layout === "snapshot" ? "default" : "outline"} onClick={() => setLayout("snapshot")} data-testid="button-layout-snapshot">Whiteboard</Button>
           <Button type="button" size="sm" variant={layout === "timeline" ? "default" : "outline"} onClick={() => setLayout("timeline")} data-testid="button-layout-timeline">Timeline</Button>
           <Button type="button" variant="outline" size="sm" disabled={pending} onClick={onCopyYesterday} data-testid="button-copy-yesterday">Copy yesterday</Button>
           <Button type="button" variant="outline" size="sm" disabled={pending || !hasDefault} onClick={onApplyDefault} data-testid="button-usual-crews">Usual crews</Button>
