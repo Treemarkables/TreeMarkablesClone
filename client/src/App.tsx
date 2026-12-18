@@ -80,6 +80,7 @@ const CouncilTurnaround = lazy(() => import("@/pages/CouncilTurnaround"));
 const Tasks = lazy(() => import("@/pages/Tasks"));
 const Videos = lazy(() => import("@/pages/Videos"));
 const Library = lazy(() => import("@/pages/Library"));
+const MarketingLibrary = lazy(() => import("@/pages/MarketingLibrary"));
 const Help = lazy(() => import("@/pages/Help"));
 const HelpAdmin = lazy(() => import("@/pages/admin/HelpAdmin"));
 const BugReportsAdmin = lazy(() => import("@/pages/admin/BugReportsAdmin"));
@@ -1441,6 +1442,13 @@ function Router() {
         <ProtectedRoute>
           <SidebarLayout>
             <Library />
+          </SidebarLayout>
+        </ProtectedRoute>
+      </Route>
+      <Route path="/marketing-library">
+        <ProtectedRoute>
+          <SidebarLayout>
+            <MarketingLibrary />
           </SidebarLayout>
         </ProtectedRoute>
       </Route>

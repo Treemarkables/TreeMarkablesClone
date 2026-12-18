@@ -1024,6 +1024,35 @@ export const photos = pgTable("photos", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Branded before/after masters for the Marketing Library. No customer name,
+// phone, email, or street address is stored here — only the work type, suburb,
+// caption, and photo URLs. Created by the boot migration
+// "marketing-library-items" (needs approval before merge; it runs on server boot).
+export const marketingLibraryItems = pgTable("marketing_library_items", {
+  businessId: varchar("business_id").notNull(),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  jobId: varchar("job_id").notNull(),
+  jobNumber: text("job_number").notNull().default(""),
+  workType: text("work_type").notNull().default(""),
+  suburb: text("suburb").notNull().default(""),
+  caption: text("caption").notNull().default(""),
+  captionSource: text("caption_source").notNull().default("template"),
+  status: text("status").notNull().default("new"),
+  sideBySideUrl: text("side_by_side_url").notNull(),
+  stackedUrl: text("stacked_url").notNull(),
+  beforeOriginalUrl: text("before_original_url").notNull(),
+  afterOriginalUrl: text("after_original_url").notNull(),
+  beforeSourceUrl: text("before_source_url").notNull(),
+  afterSourceUrl: text("after_source_url").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  pairUniq: uniqueIndex("marketing_library_pair_uniq").on(table.businessId, table.beforeSourceUrl, table.afterSourceUrl),
+  businessUpdatedIdx: index("marketing_library_business_updated_idx").on(table.businessId, table.updatedAt),
+}));
+
+export type MarketingLibraryItemRow = typeof marketingLibraryItems.$inferSelect;
+
 // Photo annotations (CompanyCam-style markup). Keyed by the served photo URL
 // instead of photos.id because most photos in this app live as URL strings on
 // jobs.beforePhotos / jobDiaryEntries.photos[] / etc., NOT as rows in the

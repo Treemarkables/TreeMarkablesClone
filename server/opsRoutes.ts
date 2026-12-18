@@ -261,6 +261,10 @@ function realDeps(): OpsDeps {
   };
 }
 
+export function resolveRequestOpsAccess(req: Request) {
+  return realDeps().resolveAccess(req);
+}
+
 export function registerOpsRoutes(app: Express): void {
   mountOpsRoutes(app, realDeps());
 }

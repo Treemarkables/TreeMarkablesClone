@@ -1387,6 +1387,56 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    // Marketing Library: branded before/after masters. Empty table, no backfill,
+    // no customer columns. Same SQL as migrations/manual/20261218_marketing_library.sql.
+    // Runs on server boot once this ships. Needs owner approval before merge
+    // because main autodeploys and this creates the table in production.
+    name: "marketing-library-items",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS marketing_library_items (
+        business_id varchar NOT NULL,
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        job_id varchar NOT NULL,
+        job_number text NOT NULL DEFAULT '',
+        work_type text NOT NULL DEFAULT '',
+        suburb text NOT NULL DEFAULT '',
+        caption text NOT NULL DEFAULT '',
+        caption_source text NOT NULL DEFAULT 'template',
+        status text NOT NULL DEFAULT 'new',
+        side_by_side_url text NOT NULL,
+        stacked_url text NOT NULL,
+        before_original_url text NOT NULL,
+        after_original_url text NOT NULL,
+        before_source_url text NOT NULL,
+        after_source_url text NOT NULL,
+        created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS marketing_library_pair_uniq
+        ON marketing_library_items (business_id, before_source_url, after_source_url)`,
+      `CREATE INDEX IF NOT EXISTS marketing_library_business_updated_idx
+        ON marketing_library_items (business_id, updated_at)`,
+    ],
+    postChecks: async (client) => {
+      const hasRole = await client.query(`SELECT 1 FROM pg_roles WHERE rolname = 'app_tenant' LIMIT 1`);
+      await client.query(`ALTER TABLE marketing_library_items ENABLE ROW LEVEL SECURITY`);
+      const pol = await client.query(
+        `SELECT 1 FROM pg_policy WHERE polname = 'tenant_isolation' AND polrelid = 'marketing_library_items'::regclass LIMIT 1`,
+      );
+      if (pol.rowCount === 0) {
+        await client.query(
+          `CREATE POLICY tenant_isolation ON marketing_library_items
+             USING (business_id = nullif(current_setting('app.current_business', true), ''))
+             WITH CHECK (business_id = nullif(current_setting('app.current_business', true), ''))`,
+        );
+        console.log(`[schema] created tenant_isolation policy on marketing_library_items`);
+      }
+      if ((hasRole.rowCount ?? 0) > 0) {
+        await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON marketing_library_items TO app_tenant`);
+      }
+    },
+  },
 ];
 
 function textOrNull(value: unknown): string | null {

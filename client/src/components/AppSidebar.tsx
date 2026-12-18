@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Video,
   Search,
+  Images,
   BookOpen,
   Briefcase,
   Phone,
@@ -282,6 +283,15 @@ function SidebarNavContent({
                   <Link href="/library" onClick={handleLinkClick} data-testid="link-library">
                     <NavIcon icon={Search} />
                     <span>Library</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === "/marketing-library"} className={ITEM}>
+                  <Link href="/marketing-library" onClick={handleLinkClick} data-testid="link-marketing-library">
+                    <NavIcon icon={Images} />
+                    <span>Marketing Library</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

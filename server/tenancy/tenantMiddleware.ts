@@ -31,6 +31,10 @@ const OWNER_PATHS = [
   // handler stamps only the Treemarkables business id. Do not widen this to
   // /api/assistant — that would put the signed-in chat route on the owner path.
   "/api/assistant/jobs",
+  // Read-only marketing library for the external assistant. The handler still
+  // requires an ops session or a business-scoped API key. Mutations stay on
+  // /api/marketing-library, which is not an owner path.
+  "/api/ops/marketing-library",
   // Session-less GDC email → job card. Auth is INFLOW_EMAIL_JOBS_SECRET in
   // the handler, which stamps only the Treemarkables business. Do not widen
   // this to /api/integrations.
