@@ -110,6 +110,8 @@ function andBusiness(column: Parameters<typeof eq>[0], predicate: SQL): SQL {
   return scope ? and(scope, predicate)! : predicate;
 }
 import { EXPENSE_COMPANY_KEYWORDS } from "@shared/customerFilters";
+import { CUSTOMER_SEARCH_RESULT_LIMIT } from "@shared/customerSearch";
+import { customerSearchRankExpr, customerSearchWhere } from "./customerSearchSql";
 import * as schema from "@shared/schema";
 import * as mailchimpService from "./services/mailchimpService";
 import { appendUniquePhotoUrls } from "@shared/treePins";
@@ -1377,10 +1379,19 @@ class DatabaseStorage implements IStorage {
 
     const search = options.search?.trim();
     if (search) {
-      const term = `%${search}%`;
-      conditions.push(
-        sql`(${schema.customers.name} ILIKE ${term} OR ${schema.customers.email} ILIKE ${term} OR ${schema.customers.phone} ILIKE ${term} OR ${schema.customers.mobile} ILIKE ${term})`
-      );
+      // Same rules as the New Work Order picker (shared/customerSearch.ts):
+      // any word, or the same phone in 027 / +64 form. A one-character search
+      // stays a plain substring so the Clients page "starts with a letter"
+      // filter keeps working.
+      const smart = customerSearchWhere(search);
+      if (smart) {
+        conditions.push(smart);
+      } else {
+        const term = `%${search}%`;
+        conditions.push(
+          sql`(${schema.customers.name} ILIKE ${term} OR ${schema.customers.email} ILIKE ${term} OR ${schema.customers.phone} ILIKE ${term} OR ${schema.customers.mobile} ILIKE ${term})`
+        );
+      }
     }
 
     switch (options.filter) {
@@ -1445,12 +1456,17 @@ class DatabaseStorage implements IStorage {
   }
 
   async searchCustomers(query: string): Promise<Customer[]> {
-    const searchTerm = `%${query}%`;
+    const where = customerSearchWhere(query);
+    if (!where) return [];
+    const rank = customerSearchRankExpr(query);
+    const active = sql`${schema.customers.isActive} IS DISTINCT FROM false`;
+    const order = rank
+      ? [desc(rank), asc(schema.customers.name)]
+      : [asc(schema.customers.name)];
     return await db.select().from(schema.customers)
-      .where(
-        sql`${schema.customers.name} ILIKE ${searchTerm} OR ${schema.customers.email} ILIKE ${searchTerm}`
-      )
-      .orderBy(asc(schema.customers.name));
+      .where(and(where, active))
+      .orderBy(...order)
+      .limit(CUSTOMER_SEARCH_RESULT_LIMIT);
   }
 
   // ========================================
