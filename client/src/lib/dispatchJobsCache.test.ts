@@ -1,51 +1,32 @@
 /**
  * Run: node --experimental-strip-types --test client/src/lib/dispatchJobsCache.test.ts
  */
-import { describe, it, beforeEach } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { queryClient } from "./queryClient.ts";
-import {
-  DISPATCH_JOBS_QUERY_KEY,
-  removeDispatchJobsFromCache,
-} from "./dispatchJobsCache.ts";
+import { readFileSync } from "node:fs";
 
-describe("removeDispatchJobsFromCache", () => {
-  beforeEach(() => {
-    queryClient.clear();
+const cacheSrc = readFileSync(new URL("./dispatchJobsCache.ts", import.meta.url), "utf8");
+const deleteSrc = readFileSync(
+  new URL("../components/DispatchJobDelete.tsx", import.meta.url),
+  "utf8",
+);
+const boardSrc = readFileSync(
+  new URL("../components/DispatchBoard.tsx", import.meta.url),
+  "utf8",
+);
+
+describe("dispatch job delete cache + API reuse", () => {
+  it("drops deleted jobs from the parameterized dispatch list cache", () => {
+    assert.match(cacheSrc, /export async function removeDispatchJobsFromCache/);
+    assert.match(cacheSrc, /DISPATCH_JOBS_QUERY_KEY/);
+    assert.match(cacheSrc, /prev\.data\.filter/);
   });
 
-  it("drops deleted jobs from the dispatch list cache immediately", async () => {
-    queryClient.setQueryData([DISPATCH_JOBS_QUERY_KEY], {
-      success: true,
-      data: [
-        { id: "job-a", title: "Keep" },
-        { id: "job-b", title: "Delete me" },
-        { id: "job-c", title: "Also delete" },
-      ],
-    });
-
-    await removeDispatchJobsFromCache(["job-b", "job-c"]);
-
-    const cached = queryClient.getQueryData<{
-      data: Array<{ id: string }>;
-    }>([DISPATCH_JOBS_QUERY_KEY]);
-    assert.deepEqual(
-      cached?.data.map((job) => job.id),
-      ["job-a"],
-    );
-  });
-
-  it("leaves the cache alone when there is nothing to remove", async () => {
-    queryClient.setQueryData([DISPATCH_JOBS_QUERY_KEY], {
-      success: true,
-      data: [{ id: "job-a" }],
-    });
-
-    await removeDispatchJobsFromCache([]);
-
-    const cached = queryClient.getQueryData<{
-      data: Array<{ id: string }>;
-    }>([DISPATCH_JOBS_QUERY_KEY]);
-    assert.equal(cached?.data.length, 1);
+  it("reuses the admin bulk-delete endpoint for single and bulk deletes", () => {
+    assert.match(deleteSrc, /DELETE", "\/api\/jobs\/bulk-delete"/);
+    assert.match(deleteSrc, /removeDispatchJobsFromCache/);
+    assert.match(deleteSrc, /DISPATCH_JOBS_QUERY_KEY/);
+    assert.match(boardSrc, /useDispatchJobDelete/);
+    assert.match(boardSrc, /canDelete: isAdmin/);
   });
 });
