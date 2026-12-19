@@ -18,6 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
+- Dispatch job delete — branch `cursor/dispatch-job-delete-5623` — 2026-12-19 — Single-job and bulk delete on `/dispatch` using the existing admin `DELETE /api/jobs/bulk-delete` endpoint, overflow-menu confirm, and multi-select. No schema. Do not merge — main autodeploys.
 - Lift job diary chrome — branch `cursor/lift-job-diary-6f1b` — 2026-12-19 — Desktop job card: compact diary top bar (Timeline/Photos/Videos/Before/After + Remind), slim Add note, risk/Open checklist on the left column, one-row bottom actions, Videos as a diary tab. No schema. Do not merge — main autodeploys. [PR #693]
 - On-site SEO fixes — branch `cursor/onsite-seo-fixes-861a` — 2026-12-18 — Compress marketing images and hero videos, responsive AVIF/WebP, first-byte heroes and contact FAQ, tree-removal ranking copy, one review claim, mulch links, treemarkables.nz 301, marketing GA4 off app routes. No schema. Do not merge — main autodeploys. [PR #691]
 - Marketing before/after library — branch `cursor/marketing-before-after-acd9` — 2026-12-18 — Job-card Before/After tags on diary photos, automatic branded side-by-side and stacked masters (2160px+), Marketing Library page, read-only GET /api/ops/marketing-library. New marketing_library_items table via boot migration — needs approval before merge. Do not merge — main autodeploys. [PR #692]
