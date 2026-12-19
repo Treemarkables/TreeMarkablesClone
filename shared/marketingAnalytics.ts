@@ -15,6 +15,20 @@ export const GA4_MEASUREMENT_ID = "G-VK3PPB6SFW";
 
 export const GOOGLE_ADS_ID = "AW-607851664";
 
+/**
+ * Meta Pixel "Treemarkables Replit". Override with META_PIXEL_ID or
+ * VITE_META_PIXEL_ID when injecting the marketing HTML snippet.
+ */
+export const DEFAULT_META_PIXEL_ID = "1528237838194425";
+
+const META_PIXEL_ID_PATTERN = /^\d{5,20}$/;
+
+export function resolveMetaPixelId(raw?: string | null): string {
+  const value = (raw || "").trim();
+  if (META_PIXEL_ID_PATTERN.test(value)) return value;
+  return DEFAULT_META_PIXEL_ID;
+}
+
 /** Existing "Click to call" conversion on that Ads account. */
 export const GOOGLE_ADS_CLICK_TO_CALL_LABEL = "ohyNCIf4spwbEJCp7KEC";
 
@@ -81,4 +95,30 @@ export function treemarkablesAdsSnippet(): string {
       }
     }, true);
   </script>`;
+}
+
+/**
+ * Standard Meta Pixel base code for Treemarkables marketing HTML only.
+ * Fires PageView on first load. Client-side route changes send later
+ * PageView events from MetaPixelRouteTracker.
+ */
+export function treemarkablesMetaPixelSnippet(pixelId: string = DEFAULT_META_PIXEL_ID): string {
+  const id = resolveMetaPixelId(pixelId);
+  return `<!-- Meta Pixel Code -->
+  <script>
+    !function(f,b,e,v,n,t,s)
+    {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+    n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+    if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+    n.queue=[];t=b.createElement(e);t.async=!0;
+    t.src=v;s=b.getElementsByTagName(e)[0];
+    s.parentNode.insertBefore(t,s)}(window, document,'script',
+    'https://connect.facebook.net/en_US/fbevents.js');
+    fbq('init', '${id}');
+    fbq('track', 'PageView');
+  </script>
+  <noscript><img height="1" width="1" style="display:none"
+    src="https://www.facebook.com/tr?id=${id}&ev=PageView&noscript=1"
+  /></noscript>
+  <!-- End Meta Pixel Code -->`;
 }

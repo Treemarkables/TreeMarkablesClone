@@ -6,7 +6,7 @@
  * blanking the SPA or breaking field/PWA/iOS login.
  *
  * CSP leftovers that stay on purpose (Wave 1 — nonce/hash rewrite is Wave-later):
- * - script-src 'unsafe-inline': gtag snippets + Capacitor FCM/notification boot
+ * - script-src 'unsafe-inline': gtag snippets, Meta Pixel, + Capacitor FCM/notification boot
  *   scripts in client/index.html. Removing this blanks analytics and can race
  *   the iOS native-token capture.
  * - style-src 'unsafe-inline': index.html <style> block, Radix/Leaflet inline
@@ -27,6 +27,8 @@ const SCRIPT_SRC = [
   "https://googleads.g.doubleclick.net",
   "https://www.google.com",
   "https://www.gstatic.com",
+  "https://connect.facebook.net",
+  "https://www.facebook.com",
   "https://challenges.cloudflare.com",
   "https://js.stripe.com",
 ];
@@ -55,6 +57,8 @@ const FRAME_SRC = [
   "https://checkout.stripe.com",
   "https://maps.google.com",
   "https://www.google.com",
+  "https://www.facebook.com",
+  "https://web.facebook.com",
 ];
 
 export function buildHelmetDirectives(): Record<string, string[] | null> {

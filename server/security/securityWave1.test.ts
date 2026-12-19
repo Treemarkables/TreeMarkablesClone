@@ -183,6 +183,15 @@ describe("helmet CSP (SPA-safe)", () => {
     assert.ok(Array.isArray(directives.connectSrc) && directives.connectSrc.includes("wss:"));
   });
 
+  it("allows Meta Pixel script, image, connect, and frame hosts", () => {
+    const directives = buildHelmetDirectives();
+    assert.ok(Array.isArray(directives.scriptSrc) && directives.scriptSrc.includes("https://connect.facebook.net"));
+    assert.ok(Array.isArray(directives.scriptSrc) && directives.scriptSrc.includes("https://www.facebook.com"));
+    assert.ok(Array.isArray(directives.imgSrc) && directives.imgSrc.includes("https:"));
+    assert.ok(Array.isArray(directives.connectSrc) && directives.connectSrc.includes("https:"));
+    assert.ok(Array.isArray(directives.frameSrc) && directives.frameSrc.includes("https://www.facebook.com"));
+  });
+
   it("does not use default-src * or object-src *", () => {
     const directives = buildHelmetDirectives();
     assert.deepEqual(directives.defaultSrc, ["'self'"]);
