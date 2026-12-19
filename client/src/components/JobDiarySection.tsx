@@ -2333,30 +2333,32 @@ export function JobDiarySection({
 
         {/* Slim Add note bar — paperclip sits inside the field, round + to the right. */}
         <div className="flex-shrink-0 border-b bg-card px-2 py-1.5">
-          <div className="flex gap-1.5 items-center">
-            <div className="flex-1 relative">
-              <MdStickyNote2 className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-yellow-400" />
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <MdStickyNote2 className="pointer-events-none absolute left-2.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-yellow-400" />
               <Textarea
                 ref={quickNoteInputRef}
                 placeholder="Add note..."
                 rows={1}
-                className="pl-9 pr-9 py-1.5 text-sm min-h-8 h-8 resize-none overflow-hidden"
+                className="h-8 min-h-8 w-full resize-none overflow-hidden py-1.5 pl-9 pr-9 text-sm"
                 data-testid="input-quick-note"
               />
+              {/* hover-elevate sets position:relative, which beats Tailwind's
+                  absolute unless the default elevate positioning is turned off. */}
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="absolute right-0.5 top-1/2 -translate-y-1/2 h-7 w-7"
+                className="absolute right-1 top-1/2 z-10 h-6 w-6 -translate-y-1/2 md:h-6 md:w-6 no-default-hover-elevate no-default-active-elevate"
                 aria-label="Attach file"
               >
-                <Paperclip className="w-4 h-4" />
+                <Paperclip className="h-3.5 w-3.5" />
               </Button>
             </div>
             <Button
               type="button"
               size="icon"
-              className="h-8 w-8 rounded-full bg-primary text-primary-foreground"
+              className="h-8 w-8 shrink-0 rounded-full bg-primary text-primary-foreground md:h-8 md:w-8"
               onClick={() => {
                 const input = quickNoteInputRef.current;
                 if (input && input.value.trim()) {
@@ -2371,7 +2373,7 @@ export function JobDiarySection({
               data-testid="button-add-note"
               aria-label="Add note"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="h-4 w-4" />
             </Button>
           </div>
         </div>
