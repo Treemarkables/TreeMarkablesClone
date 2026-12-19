@@ -144,7 +144,8 @@ describe("public marketing first byte", () => {
     assert.match(fox, /"name":"Treemarkables"/);
     assert.doesNotMatch(fox, /data-video-embed="pending"/);
     assert.doesNotMatch(fox, /not on the page yet/);
-    assert.doesNotMatch(fox, /facebook\.com|youtube\.com|youtu\.be/);
+    assert.doesNotMatch(fox, /youtube\.com|youtu\.be/);
+    assert.doesNotMatch(fox, /facebook\.com\/(?:plugins|video|watch|share)/);
     const home = applyTreemarkablesDocumentHead(html, "/");
     assert.doesNotMatch(home, /BlogPosting/);
     const missing = applyTreemarkablesDocumentHead(html, "/blog/not-a-real-post");

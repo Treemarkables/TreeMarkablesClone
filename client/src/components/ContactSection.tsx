@@ -194,7 +194,8 @@ export default function ContactSection() {
       const result = await response.json();
 
       if (response.ok && result.success) {
-        // Track successful form submission in Google Analytics
+        // Track successful form submission for Google Analytics and Meta Pixel.
+        trackGenerateLead("Contact Form");
         if (window.gtag && leadSource) {
           const gaEventParams = {
             event_category: "Lead Generation",
@@ -210,8 +211,6 @@ export default function ContactSection() {
             utm_content: leadSource.utmContent,
             gclid: leadSource.gclid,
           };
-
-          trackGenerateLead("Contact Form");
 
           window.gtag("event", "form_submit", gaEventParams);
 

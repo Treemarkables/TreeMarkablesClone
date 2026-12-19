@@ -18,6 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
+- Meta Pixel — branch `cursor/meta-pixel-install-f539` — 2026-12-19 — Install Meta Pixel 1982874188880996 on Treemarkables marketing HTML for website-visitor retargeting and quote Lead events. SPA PageView, CSP allowlist. No schema. Do not merge — main autodeploys. [PR #696]
 - Job delete diary photos — branch `cursor/job-delete-diary-photos-7134` — 2026-12-19 — Job delete (single and bulk) fails when photos/videos/call records still point at job_diary_entries. Reorder child deletes so FK constraints succeed. No schema. Do not merge — main autodeploys. [PR #695]
 - Dispatch job delete — branch `cursor/dispatch-job-delete-5623` — 2026-12-19 — Single-job and bulk delete on `/dispatch` using the existing admin `DELETE /api/jobs/bulk-delete` endpoint, overflow-menu confirm, and multi-select. No schema. Do not merge — main autodeploys. [PR #694]
 - Lift job diary chrome — branch `cursor/lift-job-diary-6f1b` — 2026-12-19 — Desktop job card: compact diary top bar (Timeline/Photos/Videos/Before/After + Remind), slim Add note, risk/Open checklist on the left column, one-row bottom actions, Videos as a diary tab. No schema. Do not merge — main autodeploys. [PR #693]

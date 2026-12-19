@@ -599,6 +599,7 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.match(branded, /027 216 6882/);
     assert.match(branded, /26 Cochrane Street, Gisborne, NZ/);
     assert.match(branded, /gtag\('config', 'AW-607851664'\)/);
+    assert.match(branded, /fbq\('init', '1982874188880996'\)/);
     assert.match(branded, /phone_click/);
     assert.doesNotMatch(branded, /Stanley Road/);
     assert.doesNotMatch(branded, /Awapuni Road/);
@@ -620,6 +621,7 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.doesNotMatch(dispatch, /application\/ld\+json/);
     assert.doesNotMatch(dispatch, /id="tm-prerender"/);
     assert.doesNotMatch(dispatch, /gtag\('config', 'AW-/);
+    assert.doesNotMatch(dispatch, /fbq\('init'/);
   });
 
   it("rewrites index.html sendFile on a Treemarkables host", async () => {

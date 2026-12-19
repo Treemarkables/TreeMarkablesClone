@@ -23,6 +23,7 @@ import { lazy, Suspense, startTransition, type ComponentType } from "react";
 import { isAppBooted, watchUntilRealPagePainted } from "@/lib/nativeBootRecovery";
 import { useMarkAppBooted } from "@/lib/useMarkAppBooted";
 import { isTreemarkablesPublicPath } from "@shared/treemarkablesMarketingPaths";
+import MetaPixelRouteTracker from "@/components/MetaPixelRouteTracker";
 
 // ---------------------------------------------------------------------------
 // Flash-free navigation. Wouter v3 reads the browser location through
@@ -2167,6 +2168,7 @@ function App() {
             <TwilioCallProvider>
             <WebCallProvider>
               <ScrollToTop />
+              <MetaPixelRouteTracker />
               <Toaster />
               <InstallPrompt />
               {/* Outer Suspense — catches standalone (non-sidebar) routes like

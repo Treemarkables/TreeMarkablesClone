@@ -23,6 +23,23 @@ describe("on-site SEO fixes", () => {
     assert.match(app, /inflow-app/);
   });
 
+  it("keeps the Meta Pixel on marketing HTML and off app routes", () => {
+    assert.equal(html.includes("1982874188880996"), false);
+    const home = applyTreemarkablesDocumentHead(html, "/");
+    const removal = applyTreemarkablesDocumentHead(html, "/tree-removal");
+    const contact = applyTreemarkablesDocumentHead(html, "/contact");
+    const dispatch = applyTreemarkablesDocumentHead(html, "/dispatch");
+    const schedule = applyTreemarkablesDocumentHead(html, "/staff-schedule");
+    const app = applyInflowAppShell(html);
+    assert.match(home, /fbq\('init', '1982874188880996'\)/);
+    assert.match(home, /fbq\('track', 'PageView'\)/);
+    assert.match(removal, /1982874188880996/);
+    assert.match(contact, /connect\.facebook\.net/);
+    assert.equal(dispatch.includes("1982874188880996"), false);
+    assert.equal(schedule.includes("1982874188880996"), false);
+    assert.equal(app.includes("1982874188880996"), false);
+  });
+
   it("puts a hero image and the FAQ in the first HTML byte", () => {
     for (const urlPath of ["/", "/tree-removal", "/stump-grinding", "/hedge-trimming"]) {
       const page = applyTreemarkablesDocumentHead(html, urlPath);

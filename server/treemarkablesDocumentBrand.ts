@@ -25,7 +25,7 @@ import fs from "fs";
 import { injectTreemarkablesPublicHtml, removeTreemarkablesPublicHtml, treemarkablesJsonLd } from "./treemarkablesPublicHtml";
 import { marketingHostAction, renderTreemarkablesNotFoundHtml } from "./treemarkablesMarketingStatus";
 import { pageHero } from "@shared/marketingPageHeroes";
-import { treemarkablesAdsSnippet } from "@shared/marketingAnalytics";
+import { resolveMetaPixelId, treemarkablesAdsSnippet, treemarkablesMetaPixelSnippet } from "@shared/marketingAnalytics";
 import { isTreemarkablesPublicPath, normalisePublicPath } from "@shared/treemarkablesMarketingPaths";
 import { TREEMARKABLES_YARD_LATITUDE, TREEMARKABLES_YARD_LONGITUDE } from "@shared/treemarkablesYard";
 import { applyHtmlCacheHeaders } from "./staticAssetPolicy";
@@ -367,6 +367,9 @@ function brandHeadBlock(meta: DocumentBrandMeta, pathname: string): string {
   const jsonLd = treemarkablesJsonLd(pathname);
   const schema = jsonLd ? `\n    ${jsonLd}` : "";
   const ads = shouldLoadMarketingAds(pathname) ? `\n    ${treemarkablesAdsSnippet()}` : "";
+  const pixel = shouldLoadMarketingAds(pathname)
+    ? `\n    ${treemarkablesMetaPixelSnippet(resolveMetaPixelId(process.env.META_PIXEL_ID || process.env.VITE_META_PIXEL_ID))}`
+    : "";
   const hero = pageHero(pathname);
   const preload =
     hero?.priority
@@ -392,7 +395,7 @@ function brandHeadBlock(meta: DocumentBrandMeta, pathname: string): string {
     <meta name="geo.position" content="${YARD_GEO}" />
     <meta name="ICBM" content="${YARD_GEO}" />
     <meta name="author" content="Treemarkables" />
-    <meta name="robots" content="${robotsForMarketingPath(pathname)}" />${preload}${schema}${ads}
+    <meta name="robots" content="${robotsForMarketingPath(pathname)}" />${preload}${schema}${ads}${pixel}
     ${BRAND_END}`;
 }
 
