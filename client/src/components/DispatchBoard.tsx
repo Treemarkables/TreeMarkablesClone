@@ -3344,19 +3344,17 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                               >
                                 <div
                                   className={`relative flex items-start gap-2.5 py-4 pr-4 ${
-                                    jobDelete.selectMode ? "pl-12" : "pl-6"
+                                    jobDelete.selectMode ? "pl-3" : "pl-6"
                                   }`}
                                 >
                                   {jobDelete.selectMode ? (
-                                    <div className="absolute left-0.5 top-3">
-                                      <DispatchJobSelectCheckbox
-                                        jobId={job.id}
-                                        checked={jobDelete.selectedIds.has(job.id)}
-                                        onCheckedChange={(checked) =>
-                                          jobDelete.toggleJob(job.id, checked)
-                                        }
-                                      />
-                                    </div>
+                                    <DispatchJobSelectCheckbox
+                                      jobId={job.id}
+                                      checked={jobDelete.selectedIds.has(job.id)}
+                                      onCheckedChange={(checked) =>
+                                        jobDelete.toggleJob(job.id, checked)
+                                      }
+                                    />
                                   ) : (
                                     /* Drag handle indicator — sits in the left gutter so it doesn't push content right */
                                     <div className="absolute left-0.5 top-1/2 -translate-y-1/2 opacity-30 hover:opacity-60 cursor-grab active:cursor-grabbing">

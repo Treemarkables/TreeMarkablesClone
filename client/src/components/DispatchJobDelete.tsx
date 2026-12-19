@@ -345,6 +345,10 @@ export function DispatchJobOverflowMenu({
   onDelete: (job: DispatchDeleteJob) => void;
 }) {
   return (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
@@ -355,8 +359,6 @@ export function DispatchJobOverflowMenu({
           aria-label={`Job actions for ${jobLabel(job)}`}
           data-testid={`button-dispatch-job-menu-${job.id}`}
           disabled={disabled}
-          onClick={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
         >
           <MoreHorizontal className="h-4 w-4" />
         </Button>
@@ -379,6 +381,7 @@ export function DispatchJobOverflowMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    </div>
   );
 }
 
