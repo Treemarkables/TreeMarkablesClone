@@ -18,7 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
-- Bot / Agent API — branch `cursor/bot-api-495b` — 2026-12-19 — Authenticated `/api/bot` JSON API so Grok Bot can search customers, create quotes as quote-status jobs, manage job cards, and read the NZ schedule. Env key `INFLOW_BOT_API_KEY`. No schema. Do not merge — main autodeploys.
+- Bot / Agent API — branch `cursor/bot-api-495b` — 2026-12-19 — Authenticated `/api/bot` JSON API so Grok Bot can search customers, create quotes as quote-status jobs, manage job cards, and read the NZ schedule. Env key `INFLOW_BOT_API_KEY`. No schema. Do not merge — main autodeploys. [PR #697]
 - Meta Pixel — branch `cursor/meta-pixel-install-f539` — 2026-12-19 — Install Meta Pixel 1982874188880996 on Treemarkables marketing HTML for website-visitor retargeting and quote Lead events. SPA PageView, CSP allowlist. No schema. Do not merge — main autodeploys. [PR #696]
 - Job delete diary photos — branch `cursor/job-delete-diary-photos-7134` — 2026-12-19 — Job delete (single and bulk) fails when photos/videos/call records still point at job_diary_entries. Reorder child deletes so FK constraints succeed. No schema. Do not merge — main autodeploys. [PR #695]
 - Dispatch job delete — branch `cursor/dispatch-job-delete-5623` — 2026-12-19 — Single-job and bulk delete on `/dispatch` using the existing admin `DELETE /api/jobs/bulk-delete` endpoint, overflow-menu confirm, and multi-select. No schema. Do not merge — main autodeploys. [PR #694]
