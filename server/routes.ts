@@ -136,6 +136,8 @@ import { registerCrewBoardRoutes } from "./crewBoardRoutes";
 import { invokeJobCreate, registerAssistantJobRoutes } from "./assistantJobRoutes";
 import { registerEmailJobRoutes } from "./emailJobRoutes";
 import { createEmailJobDeps } from "./emailJobStore";
+import { registerBotRoutes } from "./botRoutes";
+import { createBotStore } from "./botStore";
 import {
   createTreemarkablesCustomer,
   findTreemarkablesCustomerMatches,
@@ -6199,6 +6201,12 @@ Use empty string if a field cannot be determined.`
 
   // GDC work-request emails. Secret: INFLOW_EMAIL_JOBS_SECRET (server env only).
   registerEmailJobRoutes(app, createEmailJobDeps());
+
+  // Grok Bot / agent API. Secret: INFLOW_BOT_API_KEY (server env only).
+  // Quote and job creates reuse createJobFromBody so they match the job card.
+  registerBotRoutes(app, createBotStore({
+    createJob: (body) => invokeJobCreate(createJobFromBody, body),
+  }));
 
   // Fix fake job descriptions with real ServiceM8 data
   app.post('/api/jobs/fix-fake-descriptions', async (req: Request, res: Response) => {
