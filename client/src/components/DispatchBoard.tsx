@@ -112,6 +112,16 @@ import {
   DISPATCH_JOBS_QUERY_KEY,
   patchDispatchJobInCache,
 } from "@/lib/dispatchJobsCache";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  DispatchBulkActionBar,
+  DispatchDeleteConfirmDialog,
+  DispatchJobOverflowMenu,
+  DispatchJobSelectCheckbox,
+  DispatchSelectModeButton,
+  DispatchSelectModeHint,
+  useDispatchJobDelete,
+} from "@/components/DispatchJobDelete";
 import { useLocation } from "wouter";
 import {
   entryFromNotificationPath,
@@ -655,6 +665,7 @@ function DispatchSearchInput({
 
 export function DispatchBoard({ compact = false }: DispatchBoardProps) {
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
   const [location] = useLocation();
 
   // Fetch employees from staff management system
@@ -2079,6 +2090,30 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
     return m;
   }, [todaysJobs]);
 
+  const jobDelete = useDispatchJobDelete({
+    canDelete: isAdmin,
+    visibleJobs: todaysJobs,
+    onDeleted: (jobIds) => {
+      const deleted = new Set(jobIds);
+      setDeepSearchResults((prev) => prev.filter((job) => !deleted.has(job.id)));
+      const openId = jobToEdit?.jobId || jobToEdit?.id;
+      if (openId && deleted.has(openId)) {
+        setShowGlobalJobCard(false);
+        setJobToEdit(null);
+        setInitialJobData(null);
+        setInvoiceLaunchJobId(null);
+      }
+    },
+  });
+
+  const handleDispatchJobActivate = (job: JobAssignment) => {
+    if (jobDelete.selectMode) {
+      jobDelete.toggleJob(job.id);
+      return;
+    }
+    handleEditJob(job);
+  };
+
   // Job Mutations
   const createJobMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -3074,24 +3109,32 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                           <CardTitle className="text-base">
                             {panelTitle}
                           </CardTitle>
-                          {showUnconfirmedBadge &&
-                            unconfirmedCount > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => setOnlyUnconfirmed(!onlyUnconfirmed)}
-                                aria-pressed={onlyUnconfirmed}
-                                title={onlyUnconfirmed ? "Clear filter" : "Show only jobs awaiting confirmation"}
-                                data-testid="badge-unconfirmed-count"
-                                className={`inline-flex items-center gap-1 rounded-lg border-0 px-2 h-6 text-xs font-medium transition-colors ${
-                                  onlyUnconfirmed
-                                    ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
-                                    : "bg-amber-50 text-amber-700 hover:bg-amber-100"
-                                }`}
-                              >
-                                <span>{unconfirmedCount} awaiting confirmation</span>
-                                {onlyUnconfirmed && <X className="h-3 w-3" />}
-                              </button>
-                            )}
+                          <div className="flex items-center gap-2">
+                            {showUnconfirmedBadge &&
+                              unconfirmedCount > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setOnlyUnconfirmed(!onlyUnconfirmed)}
+                                  aria-pressed={onlyUnconfirmed}
+                                  title={onlyUnconfirmed ? "Clear filter" : "Show only jobs awaiting confirmation"}
+                                  data-testid="badge-unconfirmed-count"
+                                  className={`inline-flex items-center gap-1 rounded-lg border-0 px-2 h-6 text-xs font-medium transition-colors ${
+                                    onlyUnconfirmed
+                                      ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                                      : "bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                  }`}
+                                >
+                                  <span>{unconfirmedCount} awaiting confirmation</span>
+                                  {onlyUnconfirmed && <X className="h-3 w-3" />}
+                                </button>
+                              )}
+                            <DispatchSelectModeButton
+                              canDelete={jobDelete.canDelete}
+                              selectMode={jobDelete.selectMode}
+                              onEnter={jobDelete.enterSelectMode}
+                              onExit={jobDelete.exitSelectMode}
+                            />
+                          </div>
                         </div>
 
                         {/* Search Input - Desktop */}
@@ -3149,6 +3192,24 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                           <div className="flex items-center gap-1 text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded mt-2">
                             <SearchX className="h-3 w-3" />
                             {deepSearchResults.length} results
+                          </div>
+                        )}
+
+                        {jobDelete.selectMode && (
+                          <div className="mt-3 space-y-2">
+                            <DispatchSelectModeHint
+                              selectMode={jobDelete.selectMode}
+                              onExit={jobDelete.exitSelectMode}
+                            />
+                            <DispatchBulkActionBar
+                              selectedCount={jobDelete.selectedCount}
+                              visibleCount={jobDelete.visibleCount}
+                              allVisibleSelected={jobDelete.allVisibleSelected}
+                              isPending={jobDelete.isPending}
+                              onSelectAll={jobDelete.selectAllVisible}
+                              onClear={jobDelete.clearSelection}
+                              onBulkDelete={jobDelete.requestBulkDelete}
+                            />
                           </div>
                         )}
                       </CardHeader>
@@ -3223,9 +3284,17 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                             return (
                               <div
                                 key={job.id}
-                                className="bg-card border border-border rounded-2xl hover:bg-muted/40 cursor-pointer transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_120px]"
-                                draggable
+                                className={`bg-card border border-border rounded-2xl hover:bg-muted/40 cursor-pointer transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_120px] ${
+                                  jobDelete.selectedIds.has(job.id)
+                                    ? "ring-2 ring-primary bg-muted/40"
+                                    : ""
+                                }`}
+                                draggable={!jobDelete.selectMode}
                                 onDragStart={(e) => {
+                                  if (jobDelete.selectMode) {
+                                    e.preventDefault();
+                                    return;
+                                  }
                                   e.dataTransfer.setData("jobId", job.id);
                                   e.dataTransfer.effectAllowed = "move";
                                   // Compact custom drag ghost so the cursor isn't dragging the whole job card around.
@@ -3260,7 +3329,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                                       .dragging
                                   )
                                     return;
-                                  handleEditJob(job);
+                                  handleDispatchJobActivate(job);
                                 }}
                                 role="button"
                                 tabIndex={0}
@@ -3268,16 +3337,30 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                                   if (e.target !== e.currentTarget) return;
                                   if (e.key === "Enter" || e.key === " ") {
                                     e.preventDefault();
-                                    handleEditJob(job);
+                                    handleDispatchJobActivate(job);
                                   }
                                 }}
                                 data-testid={`desktop-job-card-${job.id}`}
                               >
-                                <div className="relative flex items-start gap-2.5 py-4 pr-4 pl-6">
-                                  {/* Drag handle indicator — sits in the left gutter so it doesn't push content right */}
-                                  <div className="absolute left-0.5 top-1/2 -translate-y-1/2 opacity-30 hover:opacity-60 cursor-grab active:cursor-grabbing">
-                                    <GripVertical className="h-4 w-4" />
-                                  </div>
+                                <div
+                                  className={`relative flex items-start gap-2.5 py-4 pr-4 ${
+                                    jobDelete.selectMode ? "pl-3" : "pl-6"
+                                  }`}
+                                >
+                                  {jobDelete.selectMode ? (
+                                    <DispatchJobSelectCheckbox
+                                      jobId={job.id}
+                                      checked={jobDelete.selectedIds.has(job.id)}
+                                      onCheckedChange={(checked) =>
+                                        jobDelete.toggleJob(job.id, checked)
+                                      }
+                                    />
+                                  ) : (
+                                    /* Drag handle indicator — sits in the left gutter so it doesn't push content right */
+                                    <div className="absolute left-0.5 top-1/2 -translate-y-1/2 opacity-30 hover:opacity-60 cursor-grab active:cursor-grabbing">
+                                      <GripVertical className="h-4 w-4" />
+                                    </div>
+                                  )}
                                   {/* Customer Avatar - Large Circle */}
                                   <div className="relative flex-shrink-0">
                                     <CustomerAvatar
@@ -3303,14 +3386,23 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                                       >
                                         {customerName}
                                       </h3>
-                                      <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
-                                        <span className="text-sm text-slate-400">
-                                          #{job.jobNumber || "0000"}
-                                        </span>
-                                        {total > 0 && (
-                                          <span className="text-sm font-medium text-slate-900">
-                                            {formatCurrency(total)}
+                                      <div className="flex items-start gap-0.5 flex-shrink-0">
+                                        <div className="flex flex-col items-end gap-0.5">
+                                          <span className="text-sm text-slate-400">
+                                            #{job.jobNumber || "0000"}
                                           </span>
+                                          {total > 0 && (
+                                            <span className="text-sm font-medium text-slate-900">
+                                              {formatCurrency(total)}
+                                            </span>
+                                          )}
+                                        </div>
+                                        {jobDelete.canDelete && !jobDelete.selectMode && (
+                                          <DispatchJobOverflowMenu
+                                            job={job}
+                                            disabled={jobDelete.isPending}
+                                            onDelete={jobDelete.requestDeleteJob}
+                                          />
                                         )}
                                       </div>
                                     </div>
@@ -3589,6 +3681,34 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                 </button>
               </div>
             )}
+          {jobDelete.canDelete && (
+            <div className="bg-background border-b px-3 py-2 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <DispatchSelectModeButton
+                  canDelete={jobDelete.canDelete}
+                  selectMode={jobDelete.selectMode}
+                  onEnter={jobDelete.enterSelectMode}
+                  onExit={jobDelete.exitSelectMode}
+                />
+                {jobDelete.selectMode && (
+                  <span className="text-xs text-muted-foreground">
+                    Tap jobs to select
+                  </span>
+                )}
+              </div>
+              {jobDelete.selectMode && (
+                <DispatchBulkActionBar
+                  selectedCount={jobDelete.selectedCount}
+                  visibleCount={jobDelete.visibleCount}
+                  allVisibleSelected={jobDelete.allVisibleSelected}
+                  isPending={jobDelete.isPending}
+                  onSelectAll={jobDelete.selectAllVisible}
+                  onClear={jobDelete.clearSelection}
+                  onBulkDelete={jobDelete.requestBulkDelete}
+                />
+              )}
+            </div>
+          )}
           </div>{/* end header group */}
 
           {/* Jobs List - scrollable area with pull-to-refresh */}
@@ -3709,20 +3829,33 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                 return (
                   <div
                     key={job.id}
-                    className="bg-card border border-border rounded-2xl hover:bg-muted/40 cursor-pointer transition-colors w-full overflow-hidden [content-visibility:auto] [contain-intrinsic-size:auto_130px]"
-                    onClick={() => handleEditJob(job)}
+                    className={`bg-card border border-border rounded-2xl hover:bg-muted/40 cursor-pointer transition-colors w-full overflow-hidden [content-visibility:auto] [contain-intrinsic-size:auto_130px] ${
+                      jobDelete.selectedIds.has(job.id)
+                        ? "ring-2 ring-primary bg-muted/40"
+                        : ""
+                    }`}
+                    onClick={() => handleDispatchJobActivate(job)}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
                       if (e.target !== e.currentTarget) return;
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
-                        handleEditJob(job);
+                        handleDispatchJobActivate(job);
                       }
                     }}
                     data-testid={`job-card-${job.id}`}
                   >
                     <div className="flex items-start gap-3 p-4 min-w-0 overflow-hidden">
+                      {jobDelete.selectMode && (
+                        <DispatchJobSelectCheckbox
+                          jobId={job.id}
+                          checked={jobDelete.selectedIds.has(job.id)}
+                          onCheckedChange={(checked) =>
+                            jobDelete.toggleJob(job.id, checked)
+                          }
+                        />
+                      )}
                       {/* Customer Avatar - Large Circle */}
                       <div className="relative flex-shrink-0">
                         <CustomerAvatar
@@ -3745,14 +3878,23 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
                           <h3 className="text-[15px] font-semibold text-slate-900 truncate flex-1">
                             {customerName}
                           </h3>
-                          <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
-                            <span className="text-sm text-slate-400">
-                              #{job.jobNumber || "0000"}
-                            </span>
-                            {total > 0 && (
-                              <span className="text-sm font-medium text-slate-900">
-                                {formatCurrency(total)}
+                          <div className="flex items-start gap-0.5 flex-shrink-0">
+                            <div className="flex flex-col items-end gap-0.5">
+                              <span className="text-sm text-slate-400">
+                                #{job.jobNumber || "0000"}
                               </span>
+                              {total > 0 && (
+                                <span className="text-sm font-medium text-slate-900">
+                                  {formatCurrency(total)}
+                                </span>
+                              )}
+                            </div>
+                            {jobDelete.canDelete && !jobDelete.selectMode && (
+                              <DispatchJobOverflowMenu
+                                job={job}
+                                disabled={jobDelete.isPending}
+                                onDelete={jobDelete.requestDeleteJob}
+                              />
                             )}
                           </div>
                         </div>
@@ -3924,6 +4066,16 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
           />
         </JobCardErrorBoundary>
       )}
+
+      <DispatchDeleteConfirmDialog
+        open={jobDelete.confirmOpen}
+        title={jobDelete.confirmTitle}
+        description={jobDelete.confirmDescription}
+        pending={jobDelete.isPending}
+        confirmCount={jobDelete.confirmCount}
+        onOpenChange={jobDelete.setConfirmOpen}
+        onConfirm={jobDelete.handleConfirm}
+      />
 
       {/* Create Lead from Message Dialog */}
       <CreateLeadFromMessageDialog
