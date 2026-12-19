@@ -33,3 +33,26 @@ export async function patchDispatchJobInCache(
     },
   );
 }
+
+/**
+ * Drop deleted jobs from the dispatch list immediately. Invalidating
+ * `['/api/jobs']` does not match DISPATCH_JOBS_QUERY_KEY, so without this
+ * the cards would linger until the 30s poll.
+ */
+export async function removeDispatchJobsFromCache(
+  jobIds: string[],
+): Promise<void> {
+  if (jobIds.length === 0) return;
+  const idSet = new Set(jobIds);
+  await queryClient.cancelQueries({ queryKey: [DISPATCH_JOBS_QUERY_KEY] });
+  queryClient.setQueryData(
+    [DISPATCH_JOBS_QUERY_KEY],
+    (prev: JobsListCache | undefined) => {
+      if (!prev?.data) return prev;
+      return {
+        ...prev,
+        data: prev.data.filter((job) => !job.id || !idSet.has(job.id)),
+      };
+    },
+  );
+}
