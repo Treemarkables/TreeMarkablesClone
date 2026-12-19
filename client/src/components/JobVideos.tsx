@@ -41,9 +41,14 @@ import { videoHasCaptions } from "@/lib/videoCaptions";
 
 interface JobVideosProps {
   jobId: string;
+  /**
+   * Diary Videos tab: skip the accordion chrome and show the upload/list
+   * panel directly. The tab itself is the show/hide control.
+   */
+  embedded?: boolean;
 }
 
-export function JobVideos({ jobId }: JobVideosProps) {
+export function JobVideos({ jobId, embedded = false }: JobVideosProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -302,24 +307,8 @@ export function JobVideos({ jobId }: JobVideosProps) {
       )
     : videos;
 
-  return (
-    <Card className="bg-card border border-border">
-      <CardContent className="p-4">
-        <Collapsible open={open} onOpenChange={setOpen}>
-          <CollapsibleTrigger
-            className="group flex items-center gap-2 w-full"
-            data-testid="toggle-job-videos"
-          >
-            <VideoIcon className="w-4 h-4 text-muted-foreground" />
-            <h3 className="text-sm font-semibold">Job Videos</h3>
-            {videos.length > 0 && (
-              <span className="text-xs text-muted-foreground">
-                ({videos.length})
-              </span>
-            )}
-            <ChevronDown className="w-4 h-4 text-muted-foreground ml-auto transition-transform group-data-[state=open]:rotate-180" />
-          </CollapsibleTrigger>
-          <CollapsibleContent className="space-y-4 pt-3">
+  const panel = (
+          <div className="space-y-4">
 
         {/* Upload control */}
         <div className="space-y-3">
@@ -607,8 +596,34 @@ export function JobVideos({ jobId }: JobVideosProps) {
             ))}
           </div>
         )}
+          </div>
+  );
+
+  return (
+    <Card className="bg-card border border-border">
+      <CardContent className={embedded ? "p-3" : "p-4"}>
+        {embedded ? (
+          panel
+        ) : (
+        <Collapsible open={open} onOpenChange={setOpen}>
+          <CollapsibleTrigger
+            className="group flex items-center gap-2 w-full"
+            data-testid="toggle-job-videos"
+          >
+            <VideoIcon className="w-4 h-4 text-muted-foreground" />
+            <h3 className="text-sm font-semibold">Job Videos</h3>
+            {videos.length > 0 && (
+              <span className="text-xs text-muted-foreground">
+                ({videos.length})
+              </span>
+            )}
+            <ChevronDown className="w-4 h-4 text-muted-foreground ml-auto transition-transform group-data-[state=open]:rotate-180" />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-3">
+            {panel}
           </CollapsibleContent>
         </Collapsible>
+        )}
       </CardContent>
 
       {/* Post-upload: ask whether to AI-generate a quote description. */}

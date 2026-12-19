@@ -21,7 +21,8 @@
  *   ┌────────────────────────────────────────────────────────────────┐
  *   │ Header: job number · status · price · customer summary         │
  *   ├──────────────────────────────────────┬─────────────────────────┤
- *   │ Tab strip: Details/Billing/etc       │ Job Diary               │
+ *   │ Risk needed · Open checklist         │ Timeline Photos Videos  │
+ *   │ Tab strip: Details/Billing/etc       │ Add note                │
  *   │                                      │ (always visible —       │
  *   │ Body (Details tab):                  │  not behind a tab)      │
  *   │   • Customer summary card            │                         │
@@ -29,9 +30,9 @@
  *   │   • Internal Notes (orange)          │ with icons/timestamps.  │
  *   │   • Status/Lead/Quote (3-col)        │                         │
  *   │   • At-a-glance totals               │                         │
- *   │   • Contacts (bottom)                │ Compose row at the bot. │
+ *   │   • Contacts (bottom)                │                         │
  *   ├──────────────────────────────────────┴─────────────────────────┤
- *   │ Bottom action bar: Photo/Call/SMS/Email · Quote/Invoice/More   │
+ *   │ Photo Call SMS Email On way Quote Invoice Proposal Complete More │
  *   └────────────────────────────────────────────────────────────────┘
  *
  * Default split is 60/40. The divider between the two panes is draggable
@@ -101,7 +102,6 @@ import { useWebCall } from "@/contexts/WebCallContext";
 import { useJobActions } from "@/hooks/useJobActions";
 import { JobDetailsPanel } from "@/components/JobDetailsPanel";
 import { JobDiarySection } from "@/components/JobDiarySection";
-import { JobVideos } from "@/components/JobVideos";
 import { JobBillingPanel } from "@/components/JobBillingPanel";
 import { JobChecklistPanel } from "@/components/JobChecklistPanel";
 import { useRoleChecklistFeature } from "@/hooks/useRoleChecklistFeature";
@@ -487,11 +487,11 @@ export function JobCardDesktop({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-secondary text-sm font-semibold text-foreground disabled:opacity-40"
+      className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-secondary text-xs font-semibold text-foreground disabled:opacity-40 whitespace-nowrap"
       data-testid={testId ?? `job-card-desktop-action-${label.toLowerCase().replace(/\s+/g, "-")}`}
     >
-      <span className={`w-8 h-8 rounded-xl ${tileBg} ${tileFg} grid place-items-center`}>
-        <Icon className="w-4 h-4" />
+      <span className={`w-6 h-6 rounded-lg ${tileBg} ${tileFg} grid place-items-center`}>
+        <Icon className="w-3.5 h-3.5" />
       </span>
       {label}
     </button>
@@ -611,17 +611,6 @@ export function JobCardDesktop({
           job={emailJobClockFromRecord(job)}
           className="px-6 pb-2 text-sm text-muted-foreground"
         />
-
-        {job && (
-          <div className="px-6 pb-3" data-testid="job-card-desktop-risk">
-            <JobRiskAssessmentBar
-              jobId={jobId}
-              status={riskStatusFromUnknown(job.riskAssessmentStatus)}
-              assessmentId={typeof job.riskAssessmentId === "string" ? job.riskAssessmentId : null}
-              onOpenChecklist={roleChecklistEnabled ? () => setActiveTab("checklist") : undefined}
-            />
-          </div>
-        )}
         </div>
 
         {/* ── Split-screen body ── */}
@@ -650,8 +639,18 @@ export function JobCardDesktop({
             <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-0.5 h-9 rounded-full bg-border group-hover:bg-brand-lime-border group-focus:bg-brand-lime-border" />
           </div>
 
-          {/* LEFT — tab strip + body */}
+          {/* LEFT — risk/checklist bar, tab strip + body */}
           <div className="border-r border-border flex flex-col min-w-0 min-h-0">
+            {job && (
+              <div className="bg-card border-b border-border px-4 py-1.5 flex-shrink-0" data-testid="job-card-desktop-risk">
+                <JobRiskAssessmentBar
+                  jobId={jobId}
+                  status={riskStatusFromUnknown(job.riskAssessmentStatus)}
+                  assessmentId={typeof job.riskAssessmentId === "string" ? job.riskAssessmentId : null}
+                  onOpenChecklist={roleChecklistEnabled ? () => setActiveTab("checklist") : undefined}
+                />
+              </div>
+            )}
             <div className="bg-card border-b border-border px-4 flex items-center gap-1.5 flex-shrink-0">
               {TABS.filter((t) => {
                 // Back Costing is only meaningful once work has happened —
@@ -705,7 +704,7 @@ export function JobCardDesktop({
               feed / composer / email-threading behaviour is identical
               across surfaces and shares the React Query cache.
 
-              JobDiarySection brings its own "Job Diary" header, quick-note
+              JobDiarySection brings its own compact top bar, quick-note
               input, and composer modals — so the outer div just constrains
               height + provides the pane background. The onQuote / Invoice /
               ProposalClick props are forwarded straight from ours so the
@@ -713,19 +712,6 @@ export function JobCardDesktop({
               referencing one is tapped. Undefined is safe — JobDiarySection
               no-ops the click. */}
           <div className="bg-card min-w-0 min-h-0 overflow-hidden flex flex-col">
-            {/* Job Videos sits above the diary feed — same vertical order as
-                the legacy GlobalJobCard layout. Collapsed by default; expand
-                to upload a walkthrough and (post-upload) opt into the AI
-                quote-description flow.
-
-                Cap to ~half the right-column height with internal scroll —
-                otherwise an expanded panel (video player + list of videos
-                + retry buttons) pushes past the parent's overflow-hidden
-                boundary, hiding content with no way to scroll. Collapsed
-                state still uses only its natural ~40px height. */}
-            <div className="p-3 flex-shrink-0 max-h-[50vh] overflow-y-auto">
-              <JobVideos jobId={jobId} />
-            </div>
             <JobDiarySection
               jobId={jobId}
               customerId={customerId}
@@ -745,15 +731,12 @@ export function JobCardDesktop({
             need parent wiring (the document modals live in GlobalJobCard)
             — they fall back to a "not wired up" toast on the unusual path
             where no actions prop is supplied. */}
-        <div className="bg-card border-t border-border px-6 py-3 flex items-center justify-between gap-2 flex-wrap flex-shrink-0">
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className="bg-card border-t border-border px-3 py-1.5 flex items-center gap-0.5 flex-nowrap overflow-x-auto flex-shrink-0">
             {actionBtn("Photo", Camera, "bg-primary", "text-primary-foreground", handlePhoto)}
             {actionBtn("Call", Phone, "bg-primary", "text-primary-foreground", handleCall, !phoneForCall && !actions?.call)}
             {actionBtn("SMS", MessageSquare, "bg-primary", "text-primary-foreground", handleSms)}
             {actionBtn("Email", Mail, "bg-primary", "text-primary-foreground", handleEmail)}
             {actionBtn("On way", Navigation, "bg-primary", "text-primary-foreground", () => setShowOnMyWay(true), !phoneForCall)}
-          </div>
-          <div className="flex items-center gap-2 flex-wrap justify-end">
             {actionBtn("Quote", FileText, "bg-brand-lime", "text-brand-lime-foreground", handleQuote)}
             {actionBtn("Invoice", CreditCard, "bg-brand-lime", "text-brand-lime-foreground", handleInvoice)}
             {actionBtn("Proposal", FilePen, "bg-brand-lime", "text-brand-lime-foreground", handleProposal)}
@@ -761,17 +744,6 @@ export function JobCardDesktop({
                 the dialog asks whether to push it to Xero too. */}
             {actions?.completeAndInvoice &&
               actionBtn("Complete & Invoice", CheckCircle, "bg-brand-lime", "text-brand-lime-foreground", actions.completeAndInvoice)}
-            {/* Same two steps, then send to Xero. Stays next to the 2-step button. */}
-            {actions?.completeInvoiceAndXero &&
-              actionBtn(
-                "Complete, Invoice & Xero",
-                Send,
-                "bg-brand-lime",
-                "text-brand-lime-foreground",
-                actions.completeInvoiceAndXero,
-                actions.completeInvoiceAndXeroPending,
-                "job-card-desktop-action-complete-invoice-and-xero",
-              )}
 
             {/* More menu — items render only if their handler is supplied,
                 so the menu shrinks gracefully if the parent doesn't wire
@@ -784,7 +756,7 @@ export function JobCardDesktop({
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-secondary text-sm font-semibold text-foreground"
+                  className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-secondary text-xs font-semibold text-foreground whitespace-nowrap"
                   data-testid="job-card-desktop-action-more"
                   onPointerDown={(event) => {
                     const press = moreMenuPress(event.pointerType, moreOpenRef.current);
@@ -800,13 +772,29 @@ export function JobCardDesktop({
                     setMoreOpen((open) => !open);
                   }}
                 >
-                  <span className="w-8 h-8 rounded-xl bg-secondary text-muted-foreground grid place-items-center">
-                    <MoreHorizontal className="w-4 h-4" />
+                  <span className="w-6 h-6 rounded-lg bg-secondary text-muted-foreground grid place-items-center">
+                    <MoreHorizontal className="w-3.5 h-3.5" />
                   </span>
                   More
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
+                {actions?.completeInvoiceAndXero && (
+                  <DropdownMenuItem
+                    onClick={actions.completeInvoiceAndXero}
+                    disabled={actions.completeInvoiceAndXeroPending}
+                    data-testid="job-card-desktop-action-complete-invoice-and-xero"
+                  >
+                    {actions.completeInvoiceAndXeroPending ? (
+                      <Loader2 className="w-4 h-4 mr-2 text-muted-foreground animate-spin" />
+                    ) : (
+                      <Send className="w-4 h-4 mr-2 text-muted-foreground" />
+                    )}
+                    {actions.completeInvoiceAndXeroPending
+                      ? "Sending..."
+                      : "Complete, Invoice & Xero"}
+                  </DropdownMenuItem>
+                )}
                 {actions?.speechToQuote && (
                   <DropdownMenuItem onClick={actions.speechToQuote} data-testid="more-speech-to-quote">
                     <Mic className="w-4 h-4 mr-2 text-muted-foreground" />
@@ -934,7 +922,6 @@ export function JobCardDesktop({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
         </div>
 
       </div>

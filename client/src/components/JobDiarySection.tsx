@@ -86,12 +86,14 @@ import {
   CalendarPlus,
   Images,
   Bell,
+  Video,
 } from "lucide-react";
 import { ProposalBuilder } from "@/components/ProposalBuilder";
 import { DeleteProposalDialog } from "@/components/DeleteProposalDialog";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import WelcomeVideoModal from "@/components/WelcomeVideoModal";
 import { BeforeAfterCaptureModal } from "@/components/BeforeAfterCaptureModal";
+import { JobVideos } from "@/components/JobVideos";
 import { PendingMessagesCard } from "@/components/PendingMessagesCard";
 import PhotoAnnotator, { type AnnotationShape } from "@/components/PhotoAnnotator";
 import {
@@ -1006,7 +1008,7 @@ export function JobDiarySection({
     >
   >({});
   const [annotatorOpen, setAnnotatorOpen] = useState(false);
-  const [diaryTab, setDiaryTab] = useState<"timeline" | "photos">("timeline");
+  const [diaryTab, setDiaryTab] = useState<"timeline" | "photos" | "videos">("timeline");
   const quickNoteInputRef = React.useRef<HTMLTextAreaElement>(null);
   // Root element of this diary instance — used to scope the deep-link entry
   // lookup so multiple mounted diaries (mobile + desktop) don't cross-match.
@@ -2222,14 +2224,73 @@ export function JobDiarySection({
         ref={rootRef}
         className={embedded ? (className ?? "") : `h-full flex flex-col ${className ?? ""}`}
       >
-        {/* Header */}
-        <div className="flex-shrink-0 p-2 border-b bg-muted">
-          <div className="flex items-center justify-between mb-1">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-white">
-              <span className="w-1 h-4 rounded-full bg-brand-lime" aria-hidden="true" />
-              Job Diary
-            </h3>
-            <div className="flex gap-1">
+        {/* Compact top bar: view pills on the left, reminder/refresh/settings on the right. */}
+        <div className="flex-shrink-0 border-b bg-card px-2 py-1.5">
+          <div className="flex items-center gap-1 min-w-0">
+            <div className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto">
+              <button
+                type="button"
+                onClick={() => setDiaryTab("timeline")}
+                data-testid="tab-diary-timeline"
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${
+                  diaryTab === "timeline"
+                    ? "bg-brand-lime text-brand-lime-foreground border border-brand-lime-border"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Timeline
+              </button>
+              <button
+                type="button"
+                onClick={() => setDiaryTab("photos")}
+                data-testid="tab-diary-photos"
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${
+                  diaryTab === "photos"
+                    ? "bg-brand-lime text-brand-lime-foreground border border-brand-lime-border"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Photos
+                {photoEntries.length > 0 && (
+                  <span
+                    className={`inline-flex items-center justify-center min-w-[1.15rem] h-4 px-1 rounded-full text-[10px] ${
+                      diaryTab === "photos"
+                        ? "bg-black/10 text-brand-lime-foreground"
+                        : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {photoEntries.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDiaryTab("videos")}
+                data-testid="tab-diary-videos"
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${
+                  diaryTab === "videos"
+                    ? "bg-brand-lime text-brand-lime-foreground border border-brand-lime-border"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Video className="w-3 h-3" />
+                Videos
+              </button>
+              {/* Before/After capture — kept inline with the tabs because crew
+                  often want to fire it right after toggling between Timeline
+                  and Photos. It opens a modal rather than switching the view. */}
+              <button
+                type="button"
+                onClick={() => setIsBeforeAfterModalOpen(true)}
+                data-testid="button-before-after"
+                aria-label="Before/After"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground"
+              >
+                <Images className="w-3 h-3" />
+                <span className="hidden sm:inline">Before/After</span>
+              </button>
+            </div>
+            <div className="ml-auto flex items-center gap-0.5 flex-shrink-0">
               <Button
                 type="button"
                 size="sm"
@@ -2237,11 +2298,14 @@ export function JobDiarySection({
                 onClick={() => sendBookingReminderNow.mutate()}
                 disabled={sendBookingReminderNow.isPending}
                 data-testid="button-send-booking-reminder"
-                className="h-7 text-xs gap-1"
+                className="h-7 rounded-full px-2 text-xs gap-1"
                 title="Send booking reminder to customer now"
+                aria-label="Send booking reminder to customer now"
               >
                 <Bell className="w-3 h-3" />
-                {sendBookingReminderNow.isPending ? "Sending..." : "Send reminder"}
+                <span className="hidden sm:inline">
+                  {sendBookingReminderNow.isPending ? "Sending..." : "Remind"}
+                </span>
               </Button>
               <Button
                 type="button"
@@ -2252,7 +2316,7 @@ export function JobDiarySection({
                 className="h-7 w-7"
                 aria-label="Refresh diary"
               >
-                <RefreshCw className="w-3 h-3" />
+                <RefreshCw className="w-3.5 h-3.5" />
               </Button>
               <Button
                 type="button"
@@ -2261,36 +2325,40 @@ export function JobDiarySection({
                 className="h-7 w-7"
                 aria-label="Diary settings"
               >
-                <Settings className="w-3 h-3" />
+                <Settings className="w-3.5 h-3.5" />
               </Button>
             </div>
           </div>
+        </div>
 
-          {/* Quick Note Input */}
-          <div className="flex gap-1 items-start">
-            <div className="flex-1 relative">
-              <MdStickyNote2 className="absolute left-2.5 top-2.5 w-4 h-4 text-yellow-400" />
+        {/* Slim Add note bar — paperclip sits inside the field, round + to the right. */}
+        <div className="flex-shrink-0 border-b bg-card px-2 py-1.5">
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <MdStickyNote2 className="pointer-events-none absolute left-2.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-yellow-400" />
               <Textarea
                 ref={quickNoteInputRef}
                 placeholder="Add note..."
                 rows={1}
-                className="pl-9 pr-9 py-2 text-sm min-h-9 resize-none"
+                className="h-8 min-h-8 w-full resize-none overflow-hidden py-1.5 pl-9 pr-9 text-sm"
                 data-testid="input-quick-note"
               />
+              {/* hover-elevate sets position:relative, which beats Tailwind's
+                  absolute unless the default elevate positioning is turned off. */}
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="absolute right-1 top-1 h-7 w-7"
+                className="absolute right-1 top-1/2 z-10 h-6 w-6 -translate-y-1/2 md:h-6 md:w-6 no-default-hover-elevate no-default-active-elevate"
                 aria-label="Attach file"
               >
-                <Paperclip className="w-4 h-4" />
+                <Paperclip className="h-3.5 w-3.5" />
               </Button>
             </div>
             <Button
               type="button"
               size="icon"
-              className="h-9 w-20 bg-primary hover:bg-primary/90 text-primary-foreground"
+              className="h-8 w-8 shrink-0 rounded-full bg-primary text-primary-foreground md:h-8 md:w-8"
               onClick={() => {
                 const input = quickNoteInputRef.current;
                 if (input && input.value.trim()) {
@@ -2305,62 +2373,8 @@ export function JobDiarySection({
               data-testid="button-add-note"
               aria-label="Add note"
             >
-              <Plus className="w-6 h-6" />
+              <Plus className="h-4 w-4" />
             </Button>
-          </div>
-
-          {/* Diary view tabs — Timeline shows the chronological feed; Photos
-              gives crew quick access to every uploaded image at a glance. */}
-          <div className="mt-2 flex items-center gap-1 border-b border-gray-200 dark:border-gray-700 -mx-2 px-2">
-            <button
-              type="button"
-              onClick={() => setDiaryTab("timeline")}
-              data-testid="tab-diary-timeline"
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${
-                diaryTab === "timeline"
-                  ? "border-brand-lime-border text-foreground"
-                  : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              Timeline
-            </button>
-            <button
-              type="button"
-              onClick={() => setDiaryTab("photos")}
-              data-testid="tab-diary-photos"
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${
-                diaryTab === "photos"
-                  ? "border-brand-lime-border text-foreground"
-                  : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-              }`}
-            >
-              <Camera className="w-3.5 h-3.5" />
-              Photos
-              {photoEntries.length > 0 && (
-                <span
-                  className={`inline-flex items-center justify-center min-w-[1.25rem] h-4 px-1 rounded-full text-[10px] ${
-                    diaryTab === "photos"
-                      ? "bg-primary/15 text-primary"
-                      : "bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
-                  }`}
-                >
-                  {photoEntries.length}
-                </span>
-              )}
-            </button>
-            {/* Before/After capture — kept inline with the tabs because crew
-                often want to fire it right after toggling between Timeline
-                and Photos. It opens a modal rather than switching the view. */}
-            <button
-              type="button"
-              onClick={() => setIsBeforeAfterModalOpen(true)}
-              data-testid="button-before-after"
-              className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
-            >
-              <Images className="w-3.5 h-3.5" />
-              Before/After
-            </button>
           </div>
         </div>
 
@@ -2400,6 +2414,24 @@ export function JobDiarySection({
               onDismiss={() => setConfirmationCardDismissed(true)}
             />
           )}
+
+        {/* Videos tab: the Job Videos upload/list panel that used to sit in
+            an accordion above the diary. Kept mounted so an in-flight upload
+            is not dropped if the user glances at Timeline or Photos. */}
+        <div
+          className={
+            diaryTab === "videos"
+              ? embedded
+                ? ""
+                : "flex-1 min-h-0 overflow-y-auto"
+              : "hidden"
+          }
+          data-testid="diary-videos-panel"
+        >
+          <div className="p-2">
+            <JobVideos jobId={jobId} embedded />
+          </div>
+        </div>
 
         {/* Photos tab: grid of every uploaded photo on this job, click any
             tile to open the existing fullscreen viewer (with swipe navigation). */}

@@ -94,7 +94,6 @@ import { ProposalBuilderV2 } from "./ProposalBuilderV2";
 import { InvoiceBuilder } from "./InvoiceBuilder";
 import { CompleteAndInvoiceDialog } from "./CompleteAndInvoiceDialog";
 import { JobDiarySection } from "./JobDiarySection";
-import { JobVideos } from "./JobVideos";
 import { JobChecklistPanel } from "./JobChecklistPanel";
 import { useRoleChecklistFeature } from "@/hooks/useRoleChecklistFeature";
 import { JobQuotingPanel } from "./JobQuotingPanel";
@@ -10222,9 +10221,6 @@ The Treemarkables Team`;
                     <div className="md:hidden -m-3 sm:-m-4">
                       {editingJob ? (
                         <>
-                        <div className="p-3">
-                          <JobVideos jobId={editingJob.id} />
-                        </div>
                         <JobDiarySection
                           jobId={editingJob.id}
                           onQuoteClick={() => setIsQuoteModalOpen(true)}
@@ -10259,9 +10255,6 @@ The Treemarkables Team`;
                     is the only diary view now. */}
                 {editingJob && (
                   <div className="hidden sm:block sm:flex-1 bg-white overflow-y-auto overflow-x-hidden rounded-r-lg min-w-0">
-                    <div className="p-3">
-                      <JobVideos jobId={editingJob.id} />
-                    </div>
                     <JobDiarySection
                       jobId={editingJob.id}
                       onQuoteClick={(quoteNumber) => {
