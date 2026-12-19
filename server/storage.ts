@@ -79,6 +79,7 @@ import {
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db, ownerDb } from "./db";
+import { deleteJobRecords } from "./jobDelete";
 import { withTenant, currentBusinessId } from "./tenancy/tenantStore";
 import { cacheGet, cacheSet, cacheDelete, cacheDeletePrefix } from "./perfCache";
 import { invalidateEntitlementsCache } from "./tenancy/entitlements";
@@ -2444,74 +2445,7 @@ class DatabaseStorage implements IStorage {
 
   async deleteJob(id: string): Promise<boolean> {
     try {
-      // Clear every table that FK-references jobs.id before deleting the job.
-      // Payments must go first: they reference the job AND its proposals/invoices,
-      // so deleting proposals/invoices below would violate payments FKs.
-      await db.delete(schema.payments).where(or(
-        eq(schema.payments.jobId, id),
-        inArray(schema.payments.proposalId,
-          db.select({ id: schema.proposals.id }).from(schema.proposals).where(eq(schema.proposals.jobId, id))),
-        inArray(schema.payments.invoiceId,
-          db.select({ id: schema.invoices.id }).from(schema.invoices).where(eq(schema.invoices.jobId, id))),
-      ));
-      // Conversations point at the quote they converted into — null the pointer
-      // (conversations are customer history, not job children)
-      await db.update(schema.conversations)
-        .set({ convertedToQuoteId: null })
-        .where(inArray(schema.conversations.convertedToQuoteId,
-          db.select({ id: schema.quotes.id }).from(schema.quotes).where(eq(schema.quotes.jobId, id))));
-      await db.update(schema.tasks)
-        .set({ linkedJobId: null })
-        .where(eq(schema.tasks.linkedJobId, id));
-      await db.delete(schema.jobDiaryEntries).where(eq(schema.jobDiaryEntries.jobId, id));
-      await db.delete(schema.proposals).where(eq(schema.proposals.jobId, id));
-      await db.delete(schema.jobStaffAssignments).where(eq(schema.jobStaffAssignments.jobId, id));
-      await db.delete(schema.communications).where(eq(schema.communications.jobId, id));
-      await db.delete(schema.activities).where(eq(schema.activities.jobId, id));
-      await db.delete(schema.callRecords).where(eq(schema.callRecords.jobId, id));
-      await db.delete(schema.dailyJobNotes).where(eq(schema.dailyJobNotes.jobId, id));
-      await db.delete(schema.equipmentCheckouts).where(eq(schema.equipmentCheckouts.jobId, id));
-      await db.delete(schema.generatedDocuments).where(eq(schema.generatedDocuments.jobId, id));
-      await db.delete(schema.inventoryTransactions).where(eq(schema.inventoryTransactions.jobId, id));
-      await db.delete(schema.invoices).where(eq(schema.invoices.jobId, id));
-      await db.delete(schema.jhaAssessments).where(eq(schema.jhaAssessments.jobId, id));
-      await db.delete(schema.photos).where(eq(schema.photos.jobId, id));
-      await db.delete(schema.quotes).where(eq(schema.quotes.jobId, id));
-      await db.delete(schema.reviewRequests).where(eq(schema.reviewRequests.jobId, id));
-      await db.delete(schema.reviewSubmissions).where(eq(schema.reviewSubmissions.jobId, id));
-      await db.delete(schema.reviews).where(eq(schema.reviews.jobId, id));
-      await db.delete(schema.riskAssessments).where(eq(schema.riskAssessments.jobId, id));
-      await db.delete(schema.safetyIncidents).where(eq(schema.safetyIncidents.jobId, id));
-      await db.delete(schema.treeMarkers).where(eq(schema.treeMarkers.jobId, id));
-      await db.delete(schema.videos).where(eq(schema.videos.jobId, id));
-      await db.delete(schema.pendingOutboundMessages).where(eq(schema.pendingOutboundMessages.jobId, id));
-      const jobNearMissIds = db.select({ id: schema.nearMissReports.id })
-        .from(schema.nearMissReports).where(eq(schema.nearMissReports.jobId, id));
-      await db.delete(schema.nearMissAttachments).where(inArray(schema.nearMissAttachments.reportId, jobNearMissIds));
-      await db.delete(schema.nearMissWitnesses).where(inArray(schema.nearMissWitnesses.reportId, jobNearMissIds));
-      await db.delete(schema.nearMissActions).where(inArray(schema.nearMissActions.reportId, jobNearMissIds));
-      await db.delete(schema.nearMissReports).where(eq(schema.nearMissReports.jobId, id));
-      await db.delete(schema.toolboxTalkAttendees).where(inArray(schema.toolboxTalkAttendees.talkId,
-        db.select({ id: schema.toolboxTalks.id }).from(schema.toolboxTalks).where(eq(schema.toolboxTalks.jobId, id))));
-      await db.delete(schema.toolboxTalks).where(eq(schema.toolboxTalks.jobId, id));
-      await db.delete(schema.prestartChecklists).where(eq(schema.prestartChecklists.jobId, id));
-      const jobSwmsIds = db.select({ id: schema.swmsDocuments.id })
-        .from(schema.swmsDocuments).where(eq(schema.swmsDocuments.jobId, id));
-      await db.delete(schema.swmsSteps).where(inArray(schema.swmsSteps.swmsId, jobSwmsIds));
-      await db.delete(schema.swmsSignatures).where(inArray(schema.swmsSignatures.swmsId, jobSwmsIds));
-      await db.delete(schema.swmsDocuments).where(eq(schema.swmsDocuments.jobId, id));
-      await db.delete(schema.notifiableEvents).where(eq(schema.notifiableEvents.jobId, id));
-      // Belt-and-braces for tables whose schema declares onDelete: cascade —
-      // prod FKs are applied via manual SQL and may lack the cascade clause
-      await db.delete(schema.supplierInvoices).where(eq(schema.supplierInvoices.jobId, id));
-      await db.delete(schema.jobSiteMaps).where(eq(schema.jobSiteMaps.jobId, id));
-      await db.delete(schema.jobTimelineLinks).where(eq(schema.jobTimelineLinks.jobId, id));
-      await db.delete(schema.activeTimers).where(eq(schema.activeTimers.jobId, id));
-      await db.delete(schema.jobChecklistCompletions).where(eq(schema.jobChecklistCompletions.jobId, id));
-      await db.delete(schema.jobQuotingProcessCompletions).where(eq(schema.jobQuotingProcessCompletions.jobId, id));
-
-      const result = await db.delete(schema.jobs).where(eq(schema.jobs.id, id));
-      return (result.rowCount || 0) > 0;
+      return await deleteJobRecords(id);
     } catch (error) {
       console.error(`Error deleting job ${id}:`, error);
       // Rethrow so bulkDeleteJobs surfaces the real DB error (e.g. which FK
@@ -3170,17 +3104,21 @@ class DatabaseStorage implements IStorage {
     return updated;
   }
   async deleteJobDiaryEntry(id: string): Promise<boolean> {
-    // photos.jobDiaryEntryId and callRecords.jobDiaryEntryId reference this row
-    // without ON DELETE CASCADE, so the parent delete fails with a FK violation
-    // whenever a child exists (e.g. before/after composites insert a photos
-    // row at upload time). Null the references first so the parent delete
-    // succeeds; both children are independent records and survive without it.
+    // photos.jobDiaryEntryId, videos.jobDiaryEntryId, and
+    // callRecords.jobDiaryEntryId reference this row without ON DELETE CASCADE,
+    // so the parent delete fails with a FK violation whenever a child exists
+    // (e.g. before/after composites insert a photos row at upload time). Null
+    // the references first so the parent delete succeeds; those children are
+    // independent records and survive without it.
     // (Sequential rather than transactional because the neon-http driver does
     // not support db.transaction(); a partial failure leaves orphan NULL refs,
     // which is the desired end state anyway.)
     await db.update(schema.photos)
       .set({ jobDiaryEntryId: null })
       .where(eq(schema.photos.jobDiaryEntryId, id));
+    await db.update(schema.videos)
+      .set({ jobDiaryEntryId: null })
+      .where(eq(schema.videos.jobDiaryEntryId, id));
     await db.update(schema.callRecords)
       .set({ jobDiaryEntryId: null })
       .where(eq(schema.callRecords.jobDiaryEntryId, id));
