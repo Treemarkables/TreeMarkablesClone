@@ -12,6 +12,7 @@ import {
   phoneDigits,
   type AssistantCustomer,
 } from "./assistantJobCreate";
+import { BOT_SOURCE, flagTrue, parseExpectedFields } from "./botGuards";
 
 export const BOT_CURRENCY = "NZD" as const;
 export const BOT_GST_LABEL = "exc. GST" as const;
@@ -28,6 +29,7 @@ export type BotCustomer = AssistantCustomer & {
   region?: string | null;
   notes?: string | null;
   isActive?: boolean | null;
+  source?: string | null;
 };
 
 export interface BotLineItemInput {
@@ -65,6 +67,7 @@ export interface BotJobRecord {
   createdAt: Date | string | null;
   updatedAt: Date | string | null;
   customerName?: string | null;
+  importSource?: string | null;
 }
 
 export interface BotInvoiceRecord {
@@ -297,6 +300,10 @@ export function parseQuoteWrite(body: unknown, mode: "create" | "update"): {
     internalNotes?: string;
     lineItems: BotLineItemInput[];
     price?: string;
+    allowDuplicate: boolean;
+    confirmHighAmount: boolean;
+    expectedStatus?: string;
+    expectedUpdatedAt?: string;
   };
 } | { ok: false; message: string } {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -306,6 +313,8 @@ export function parseQuoteWrite(body: unknown, mode: "create" | "update"): {
   if (mode === "create" && "status" in record && record.status != null && record.status !== "quote") {
     return { ok: false, message: "Quotes are saved with status quote. Use POST /api/bot/jobs for a job card or enquiry." };
   }
+  const expected = parseExpectedFields(record);
+  if (!expected.ok) return expected;
   const customer = mode === "create"
     ? parseCustomerRef(record)
     : { ok: true as const, value: { newCustomer: false } };
@@ -345,6 +354,10 @@ export function parseQuoteWrite(body: unknown, mode: "create" | "update"): {
       internalNotes: internalNotes.value,
       lineItems: items,
       price,
+      allowDuplicate: flagTrue(record.allowDuplicate),
+      confirmHighAmount: flagTrue(record.confirmHighAmount),
+      expectedStatus: expected.expectedStatus,
+      expectedUpdatedAt: expected.expectedUpdatedAt,
     },
   };
 }
@@ -360,6 +373,7 @@ export function parseJobCreate(body: unknown): {
     status: string;
     priority?: string;
     lineItems: BotLineItemInput[];
+    allowDuplicate: boolean;
   };
 } | { ok: false; message: string } {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -406,6 +420,7 @@ export function parseJobCreate(body: unknown): {
       status,
       priority,
       lineItems: lineItems.items,
+      allowDuplicate: flagTrue(record.allowDuplicate),
     },
   };
 }
@@ -424,12 +439,16 @@ export function parseJobUpdate(body: unknown): {
     scheduledStartTime?: string;
     scheduledEndTime?: string;
     assignedTo?: string[];
+    expectedStatus?: string;
+    expectedUpdatedAt?: string;
   };
 } | { ok: false; message: string } {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { ok: false, message: "JSON object is required" };
   }
   const record = body as Record<string, unknown>;
+  const expected = parseExpectedFields(record);
+  if (!expected.ok) return expected;
   const title = asText(record.title, "title", false);
   if (!title.ok) return title;
   const description = asText(record.description, "description", false);
@@ -504,6 +523,8 @@ export function parseJobUpdate(body: unknown): {
       scheduledStartTime,
       scheduledEndTime,
       assignedTo,
+      expectedStatus: expected.expectedStatus,
+      expectedUpdatedAt: expected.expectedUpdatedAt,
     },
   };
 }
@@ -552,6 +573,7 @@ export function publicCustomer(customer: BotCustomer, appUrl: string): Record<st
     city: customer.city ?? null,
     region: customer.region ?? null,
     notes: customer.notes ?? null,
+    source: customer.source ?? null,
     link: customerLink(appUrl, customer.id),
     path: `/clients?customer=${encodeURIComponent(customer.id)}`,
   };
@@ -611,6 +633,7 @@ export function publicJob(job: BotJobRecord, appUrl: string, crew: BotEmployee[]
     gstLabel: BOT_GST_LABEL,
     createdAt: iso(job.createdAt),
     updatedAt: iso(job.updatedAt),
+    source: job.importSource ?? null,
     link: jobLink(appUrl, job.id),
     path: `/dispatch?job=${encodeURIComponent(job.id)}`,
   };
@@ -634,6 +657,7 @@ export function quoteJobBody(input: {
     internalNotes: input.internalNotes,
     status: "quote",
     priority: "medium",
+    importSource: BOT_SOURCE,
     ...pricedJobFields(input.lineItems),
   };
 }
@@ -658,6 +682,7 @@ export function enquiryJobBody(input: {
     internalNotes: input.internalNotes,
     status: input.status,
     priority: input.priority ?? "medium",
+    importSource: BOT_SOURCE,
     ...pricedJobFields(input.lineItems),
   };
 }

@@ -43,6 +43,22 @@ import {
   type BotJobRecord,
   type ParsedCustomerRef,
 } from "./botApi";
+import {
+  BOT_SOURCE,
+  HIGH_AMOUNT_CODE,
+  HIGH_AMOUNT_EX_GST,
+  expectedStateConflict,
+  isoStamp,
+  lineItemsTotalExGst,
+  recentDuplicate,
+} from "./botGuards";
+import {
+  botIdempotencyStore,
+  idempotencyCacheKey,
+  readIdempotencyKey,
+  requestFingerprint,
+  type IdempotencyStore,
+} from "./botIdempotency";
 
 export interface BotDeps {
   readSecret(): string | undefined;
@@ -78,6 +94,7 @@ export interface BotDeps {
   listEmployees(businessId: string): Promise<BotEmployee[]>;
   listOpenQuotes(businessId: string, limit: number): Promise<BotJobRecord[]>;
   listOverdueInvoices(businessId: string, limit: number): Promise<BotInvoiceRecord[]>;
+  idempotency?: IdempotencyStore;
 }
 
 function send(res: Response, status: number, body: Record<string, unknown>): void {
@@ -206,11 +223,57 @@ async function crewFor(deps: BotDeps, businessId: string, jobs: BotJobRecord[]):
   return employees.filter((person) => ids.has(person.id));
 }
 
+function conflictCurrent(job: BotJobRecord): Record<string, unknown> {
+  return {
+    currentStatus: job.status,
+    currentUpdatedAt: isoStamp(job.updatedAt),
+    status: job.status,
+    updatedAt: isoStamp(job.updatedAt),
+  };
+}
+
 export function registerBotRoutes(app: Express, deps: BotDeps): void {
-  const handle = (fn: (req: Request, res: Response, businessId: string) => Promise<void>) => {
+  const idempotency = deps.idempotency ?? botIdempotencyStore;
+  const handle = (fn: (req: Request, res: Response, businessId: string) => Promise<void>, write = false) => {
     return async (req: Request, res: Response) => {
       const businessId = await authorize(req, res, deps);
       if (!businessId) return;
+      const keyRead = write ? readIdempotencyKey(req.header("idempotency-key")) : { ok: true as const };
+      if (!keyRead.ok) {
+        fail(res, 400, keyRead.message);
+        return;
+      }
+      const cacheKey = write && keyRead.key ? idempotencyCacheKey(businessId, keyRead.key) : null;
+      const fingerprint = cacheKey ? requestFingerprint(req.method, req.path, req.body) : null;
+      if (cacheKey && fingerprint) {
+        const cached = idempotency.get(cacheKey);
+        if (cached) {
+          if (cached.fingerprint !== fingerprint) {
+            fail(res, 409, "Idempotency-Key was already used with a different route or payload");
+            return;
+          }
+          send(res, cached.status, { ...cached.body, idempotentReplay: true });
+          return;
+        }
+      }
+      const originalJson = res.json.bind(res);
+      let capturedStatus = 200;
+      const originalStatus = res.status.bind(res);
+      res.status = ((code: number) => {
+        capturedStatus = code;
+        return originalStatus(code);
+      }) as typeof res.status;
+      res.json = ((payload: unknown) => {
+        if (cacheKey && fingerprint && payload && typeof payload === "object" && !Array.isArray(payload)) {
+          idempotency.set(cacheKey, {
+            fingerprint,
+            status: capturedStatus,
+            body: payload as Record<string, unknown>,
+            expiresAt: 0,
+          });
+        }
+        return originalJson(payload);
+      }) as typeof res.json;
       try {
         await runWithBusiness(businessId, () => fn(req, res, businessId));
       } catch (error) {
@@ -278,6 +341,7 @@ export function registerBotRoutes(app: Express, deps: BotDeps): void {
         success: true,
         created: false,
         reused: true,
+        source: BOT_SOURCE,
         customer: publicCustomer(existing, appUrlOf(deps)),
       });
       return;
@@ -287,9 +351,10 @@ export function registerBotRoutes(app: Express, deps: BotDeps): void {
       success: true,
       created: true,
       reused: false,
-      customer: publicCustomer(customer, appUrlOf(deps)),
+      source: BOT_SOURCE,
+      customer: publicCustomer({ ...customer, source: customer.source ?? BOT_SOURCE }, appUrlOf(deps)),
     });
-  }));
+  }, true));
 
   app.get("/api/bot/quotes", handle(async (req, res, businessId) => {
     const limit = parseLimit(req.query.limit);
@@ -344,6 +409,31 @@ export function registerBotRoutes(app: Express, deps: BotDeps): void {
       fail(res, 400, "address is required");
       return;
     }
+    const totalExGst = lineItemsTotalExGst(parsed.value.lineItems);
+    if (totalExGst > HIGH_AMOUNT_EX_GST && !parsed.value.confirmHighAmount) {
+      fail(res, 409, "Quote total exceeds NZ$10,000 exc. GST. Send confirmHighAmount: true to save it.", {
+        code: HIGH_AMOUNT_CODE,
+        totalExGst: totalExGst.toFixed(2),
+        currency: "NZD",
+        gstLabel: "exc. GST",
+      });
+      return;
+    }
+    if (!parsed.value.allowDuplicate) {
+      const recent = recentDuplicate(
+        await deps.listJobs(businessId, { customerId: resolved.customer.id, limit: 100 }),
+        { customerId: resolved.customer.id, address },
+      );
+      if (recent) {
+        fail(res, 409, "This customer already has a recent quote or job at that address. Send allowDuplicate: true to create another.", {
+          existingId: recent.id,
+          existingJobNumber: recent.jobNumber,
+          existingStatus: recent.status,
+          link: publicJob(recent, appUrlOf(deps)).link,
+        });
+        return;
+      }
+    }
     const outcome = await deps.createJob(quoteJobBody({
       customerId: resolved.customer.id,
       address,
@@ -378,9 +468,15 @@ export function registerBotRoutes(app: Express, deps: BotDeps): void {
       success: true,
       created: true,
       customerCreated: resolved.created,
-      quote: publicJob({ ...quote, status: "quote", customerName: quote.customerName ?? resolved.customer.name }, appUrlOf(deps)),
+      source: BOT_SOURCE,
+      quote: publicJob({
+        ...quote,
+        status: "quote",
+        customerName: quote.customerName ?? resolved.customer.name,
+        importSource: quote.importSource ?? BOT_SOURCE,
+      }, appUrlOf(deps)),
     });
-  }));
+  }, true));
 
   app.patch("/api/bot/quotes/:id", handle(async (req, res, businessId) => {
     const existing = await deps.getJob(businessId, req.params.id);
@@ -392,6 +488,23 @@ export function registerBotRoutes(app: Express, deps: BotDeps): void {
     if (!parsed.ok) {
       fail(res, 400, parsed.message);
       return;
+    }
+    const expected = expectedStateConflict(existing, parsed.value);
+    if (!expected.ok) {
+      fail(res, 409, "Quote changed since it was last read. Nothing was saved.", conflictCurrent(existing));
+      return;
+    }
+    if (parsed.value.lineItems.length > 0) {
+      const totalExGst = lineItemsTotalExGst(parsed.value.lineItems);
+      if (totalExGst > HIGH_AMOUNT_EX_GST && !parsed.value.confirmHighAmount) {
+        fail(res, 409, "Quote total exceeds NZ$10,000 exc. GST. Send confirmHighAmount: true to save it.", {
+          code: HIGH_AMOUNT_CODE,
+          totalExGst: totalExGst.toFixed(2),
+          currency: "NZD",
+          gstLabel: "exc. GST",
+        });
+        return;
+      }
     }
     const updates: Record<string, unknown> = {};
     if (parsed.value.title != null) updates.title = parsed.value.title;
@@ -419,9 +532,10 @@ export function registerBotRoutes(app: Express, deps: BotDeps): void {
     }
     send(res, 200, {
       success: true,
+      source: BOT_SOURCE,
       quote: publicJob(updated, appUrlOf(deps)),
     });
-  }));
+  }, true));
 
   app.get("/api/bot/jobs", handle(async (req, res, businessId) => {
     const limit = parseLimit(req.query.limit);
@@ -487,6 +601,21 @@ export function registerBotRoutes(app: Express, deps: BotDeps): void {
       return;
     }
     const address = parsed.value.address || resolved.customer.address || "Address not specified";
+    if (!parsed.value.allowDuplicate) {
+      const recent = recentDuplicate(
+        await deps.listJobs(businessId, { customerId: resolved.customer.id, limit: 100 }),
+        { customerId: resolved.customer.id, address },
+      );
+      if (recent) {
+        fail(res, 409, "This customer already has a recent quote or job at that address. Send allowDuplicate: true to create another.", {
+          existingId: recent.id,
+          existingJobNumber: recent.jobNumber,
+          existingStatus: recent.status,
+          link: publicJob(recent, appUrlOf(deps)).link,
+        });
+        return;
+      }
+    }
     const outcome = await deps.createJob(enquiryJobBody({
       customerId: resolved.customer.id,
       address,
@@ -508,13 +637,15 @@ export function registerBotRoutes(app: Express, deps: BotDeps): void {
       return;
     }
     const stored = await deps.getJob(businessId, String(created.job.id));
+    const job = stored ?? (created.job as unknown as BotJobRecord);
     send(res, 201, {
       success: true,
       created: true,
       customerCreated: resolved.created,
-      job: publicJob(stored ?? (created.job as unknown as BotJobRecord), appUrlOf(deps)),
+      source: BOT_SOURCE,
+      job: publicJob({ ...job, importSource: job.importSource ?? BOT_SOURCE }, appUrlOf(deps)),
     });
-  }));
+  }, true));
 
   app.patch("/api/bot/jobs/:id", handle(async (req, res, businessId) => {
     const existing = await deps.getJob(businessId, req.params.id);
@@ -525,6 +656,11 @@ export function registerBotRoutes(app: Express, deps: BotDeps): void {
     const parsed = parseJobUpdate(req.body);
     if (!parsed.ok) {
       fail(res, 400, parsed.message);
+      return;
+    }
+    const expected = expectedStateConflict(existing, parsed.value);
+    if (!expected.ok) {
+      fail(res, 409, "Job changed since it was last read. Nothing was saved.", conflictCurrent(existing));
       return;
     }
     const updates: Record<string, unknown> = {};
@@ -559,8 +695,8 @@ export function registerBotRoutes(app: Express, deps: BotDeps): void {
       fail(res, 404, "Job not found");
       return;
     }
-    send(res, 200, { success: true, job: publicJob(updated, appUrlOf(deps)) });
-  }));
+    send(res, 200, { success: true, source: BOT_SOURCE, job: publicJob(updated, appUrlOf(deps)) });
+  }, true));
 
   app.post("/api/bot/jobs/:id/notes", handle(async (req, res, businessId) => {
     const existing = await deps.getJob(businessId, req.params.id);
@@ -576,12 +712,13 @@ export function registerBotRoutes(app: Express, deps: BotDeps): void {
     const entry = await deps.addNote(businessId, existing.id, parsed.note);
     send(res, 201, {
       success: true,
+      source: BOT_SOURCE,
       jobId: existing.id,
       jobNumber: existing.jobNumber,
       diaryEntryId: entry.id,
       link: publicJob(existing, appUrlOf(deps)).link,
     });
-  }));
+  }, true));
 
   app.get("/api/bot/schedule/week", handle(async (req, res, businessId) => {
     const raw = typeof req.query.week === "string" ? req.query.week : todayNz();

@@ -7,6 +7,8 @@ import { botAuth, botBusinessScope, secretMatches } from "./botAuth.ts";
 import { parseQuoteWrite, quoteJobBody } from "./botApi.ts";
 import { registerBotRoutes, type BotDeps } from "./botRoutes.ts";
 import type { BotCustomer, BotEmployee, BotInvoiceRecord, BotJobRecord } from "./botApi.ts";
+import { createIdempotencyStore } from "./botIdempotency.ts";
+import { BOT_SOURCE } from "./botGuards.ts";
 
 function listen(app: Express): Promise<{ url: string; close: () => Promise<void> }> {
   return new Promise((resolve) => {
@@ -58,7 +60,7 @@ function job(partial: Partial<BotJobRecord> & Pick<BotJobRecord, "id" | "jobNumb
     gstAmount: "67.50",
     totalIncludingGst: "517.50",
     totalAmount: "517.50",
-    createdAt: "2026-12-19T00:00:00.000Z",
+    createdAt: "2026-12-01T00:00:00.000Z",
     updatedAt: "2026-12-19T00:00:00.000Z",
     customerName: "Jane Smith",
     ...partial,
@@ -96,7 +98,7 @@ function harness(options?: { secret?: string; businessId?: string }) {
     findCustomerByName: async (_businessId, name) => customers.find((row) => row.name.toLowerCase() === name.toLowerCase()),
     createCustomer: async (_businessId, input) => {
       writes.customers.push(input);
-      const created = customer({ id: "cust-new", name: input.name, email: input.email ?? null, phone: input.phone ?? null, address: input.address ?? null });
+      const created = customer({ id: "cust-new", name: input.name, email: input.email ?? null, phone: input.phone ?? null, address: input.address ?? null, source: "grok-voice" });
       customers.push(created);
       return created;
     },
@@ -122,6 +124,10 @@ function harness(options?: { secret?: string; businessId?: string }) {
         description: String(body.description ?? ""),
         address: String(body.address ?? ""),
         title: typeof body.title === "string" ? body.title : null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        importSource: typeof body.importSource === "string" ? body.importSource : null,
+        subtotal: typeof body.subtotal === "string" ? body.subtotal : "0.00",
       });
       jobs.push(created);
       return { status: 200, body: { success: true, data: created } };
@@ -149,6 +155,7 @@ function harness(options?: { secret?: string; businessId?: string }) {
       customerName: "Jane Smith",
     }] satisfies BotInvoiceRecord[],
   };
+  deps.idempotency = createIdempotencyStore();
   const app = express();
   app.use(express.json());
   registerBotRoutes(app, deps);
@@ -269,7 +276,9 @@ describe("bot HTTP routes", () => {
       assert.equal(created.status, 201);
       const quote = created.json.quote as Record<string, unknown>;
       assert.equal(quote.status, "quote");
+      assert.equal(created.json.source, BOT_SOURCE);
       assert.equal(writes.jobs[0]?.status, "quote");
+      assert.equal(writes.jobs[0]?.importSource, BOT_SOURCE);
       assert.equal(typeof quote.jobNumber, "string");
       assert.match(String(quote.link), /\/dispatch\?job=/);
 
@@ -311,6 +320,7 @@ describe("bot HTTP routes", () => {
         body: JSON.stringify({ note: "Customer asked for a Friday start" }),
       });
       assert.equal(note.status, 201);
+      assert.equal(note.json.source, BOT_SOURCE);
       assert.equal(writes.notes[0], "Customer asked for a Friday start");
 
       const schedule = await call(`${server.url}/api/bot/schedule?date=2026-12-21`, { headers: auth });
@@ -336,6 +346,177 @@ describe("bot HTTP routes", () => {
         headers: auth,
       });
       assert.equal(deleted.status, 404);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("replays an Idempotency-Key and rejects the same key with a different payload", async () => {
+    const { app, writes } = harness();
+    const server = await listen(app);
+    try {
+      const headers = { ...auth, "idempotency-key": "voice-quote-1" };
+      const body = {
+        customerId: "cust-1",
+        address: "99 Guardrail Road, Gisborne",
+        description: "Remove the pine",
+        price: "450",
+      };
+      const first = await call(`${server.url}/api/bot/quotes`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      });
+      assert.equal(first.status, 201);
+      const replay = await call(`${server.url}/api/bot/quotes`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      });
+      assert.equal(replay.status, 201);
+      assert.equal(replay.json.idempotentReplay, true);
+      assert.equal((replay.json.quote as { id: string }).id, (first.json.quote as { id: string }).id);
+      assert.equal(writes.jobs.length, 1);
+
+      const mismatch = await call(`${server.url}/api/bot/quotes`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ ...body, description: "Different work" }),
+      });
+      assert.equal(mismatch.status, 409);
+      assert.equal(writes.jobs.length, 1);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("rejects a stale quote or job update when expectedStatus or expectedUpdatedAt does not match", async () => {
+    const { app } = harness();
+    const server = await listen(app);
+    try {
+      const staleStatus = await call(`${server.url}/api/bot/quotes/job-quote`, {
+        method: "PATCH",
+        headers: auth,
+        body: JSON.stringify({ description: "Updated pine", expectedStatus: "work_order" }),
+      });
+      assert.equal(staleStatus.status, 409);
+      assert.equal(staleStatus.json.currentStatus, "quote");
+      assert.equal(staleStatus.json.status, "quote");
+
+      const staleTime = await call(`${server.url}/api/bot/jobs/job-booked`, {
+        method: "PATCH",
+        headers: auth,
+        body: JSON.stringify({ notes: "Crew delayed", expectedUpdatedAt: "2020-01-01T00:00:00.000Z" }),
+      });
+      assert.equal(staleTime.status, 409);
+      assert.equal(staleTime.json.currentStatus, "work_order");
+      assert.equal(typeof staleTime.json.updatedAt, "string");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("blocks a 72-hour duplicate unless allowDuplicate is true", async () => {
+    const { app, writes, jobs } = harness();
+    jobs.push(job({
+      id: "job-recent",
+      jobNumber: "4399",
+      status: "quote",
+      createdAt: new Date().toISOString(),
+      address: "12 Example Street, Gisborne",
+    }));
+    const server = await listen(app);
+    try {
+      const blocked = await call(`${server.url}/api/bot/quotes`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({
+          customerId: "cust-1",
+          address: "12 Example Street, Gisborne",
+          description: "Another pine quote",
+          price: "450",
+        }),
+      });
+      assert.equal(blocked.status, 409);
+      assert.equal(blocked.json.existingId, "job-recent");
+      assert.equal(blocked.json.existingJobNumber, "4399");
+      assert.equal(writes.jobs.length, 0);
+
+      const allowed = await call(`${server.url}/api/bot/jobs`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({
+          customerId: "cust-1",
+          address: "12 Example Street, Gisborne",
+          description: "Second visit",
+          allowDuplicate: true,
+        }),
+      });
+      assert.equal(allowed.status, 201);
+      assert.equal(writes.jobs.length, 1);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("requires confirmHighAmount when the exc-GST total is over NZ$10,000", async () => {
+    const { app, writes } = harness();
+    const server = await listen(app);
+    try {
+      const blocked = await call(`${server.url}/api/bot/quotes`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({
+          customerId: "cust-1",
+          address: "88 High Amount Road, Gisborne",
+          description: "Large removal",
+          price: "10000.01",
+        }),
+      });
+      assert.equal(blocked.status, 409);
+      assert.equal(blocked.json.code, "HIGH_AMOUNT_CONFIRMATION_REQUIRED");
+      assert.equal(blocked.json.totalExGst, "10000.01");
+      assert.equal(writes.jobs.length, 0);
+
+      const confirmed = await call(`${server.url}/api/bot/quotes`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({
+          customerId: "cust-1",
+          address: "88 High Amount Road, Gisborne",
+          description: "Large removal",
+          price: "10000.01",
+          confirmHighAmount: true,
+        }),
+      });
+      assert.equal(confirmed.status, 201);
+      assert.equal(writes.jobs.length, 1);
+
+      const patchBlocked = await call(`${server.url}/api/bot/quotes/job-quote`, {
+        method: "PATCH",
+        headers: auth,
+        body: JSON.stringify({ price: "15000.00" }),
+      });
+      assert.equal(patchBlocked.status, 409);
+      assert.equal(patchBlocked.json.code, "HIGH_AMOUNT_CONFIRMATION_REQUIRED");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("tags bot writes with source grok-voice", async () => {
+    const { app, writes } = harness();
+    const server = await listen(app);
+    try {
+      const created = await call(`${server.url}/api/bot/customers`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({ name: "New Voice Customer", address: "1 Voice Lane" }),
+      });
+      assert.equal(created.status, 201);
+      assert.equal(created.json.source, BOT_SOURCE);
+      assert.equal((created.json.customer as { source: string }).source, BOT_SOURCE);
+      assert.equal((writes.customers[0] as { name: string }).name, "New Voice Customer");
     } finally {
       await server.close();
     }

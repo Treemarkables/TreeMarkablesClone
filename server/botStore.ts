@@ -14,6 +14,7 @@ import { runWithBusiness } from "./tenancy/tenantStore";
 import type { BotDeps } from "./botRoutes";
 import type { BotCustomer, BotEmployee, BotInvoiceRecord, BotJobRecord } from "./botApi";
 import { belongsToBusiness } from "./botApi";
+import { BOT_SOURCE } from "./botGuards";
 
 const customerColumns = {
   id: schema.customers.id,
@@ -26,6 +27,7 @@ const customerColumns = {
   region: schema.customers.region,
   notes: schema.customers.notes,
   isActive: schema.customers.isActive,
+  source: schema.customers.source,
 };
 
 function asCustomer(row: BotCustomer): BotCustomer {
@@ -62,6 +64,7 @@ function asJob(row: typeof schema.jobs.$inferSelect, customerName?: string | nul
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     customerName: customerName ?? null,
+    importSource: row.importSource,
   };
 }
 
@@ -199,7 +202,7 @@ export function createBotStore(input: {
           mobile: values.mobile,
           address: values.address,
           notes: values.notes,
-          source: "bot_api",
+          source: BOT_SOURCE,
         });
         return asCustomer(created);
       });
@@ -307,6 +310,7 @@ export function createBotStore(input: {
           content: note,
           authorName: "Grok Bot",
           authorRole: "assistant",
+          metadata: { source: BOT_SOURCE },
         });
         await ownerDb
           .update(schema.jobs)

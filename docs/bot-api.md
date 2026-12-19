@@ -29,6 +29,56 @@ Every lookup is filtered by that business id. A record from another tenant is tr
 
 Amounts are NZD excluding GST unless a field is named `totalIncludingGst` or `totalAmount`. Dates in filters are Pacific/Auckland calendar days (`YYYY-MM-DD`). `today` and `tomorrow` are accepted on `GET /api/bot/schedule?date=`.
 
+Write responses include `source: "grok-voice"`. Customers are stored with `customers.source = grok-voice`. Jobs and quotes are stored with `jobs.import_source = grok-voice`. Diary notes use author `Grok Bot` and `metadata.source = grok-voice`.
+
+## Safety guardrails
+
+### Idempotency-Key
+
+Optional on every write:
+
+- `POST /api/bot/customers`
+- `POST /api/bot/quotes`
+- `PATCH /api/bot/quotes/:id`
+- `POST /api/bot/jobs`
+- `PATCH /api/bot/jobs/:id`
+- `POST /api/bot/jobs/:id/notes`
+
+```
+Idempotency-Key: voice-quote-2026-12-19-jane-pine
+```
+
+If the same key is sent again for the same business, route, and payload within 24 hours, the API returns the original status and JSON with `idempotentReplay: true` and does not write again. If the same key is reused with a different route or payload, the API returns 409.
+
+The cache is in memory on one server process, capped at 500 keys. DigitalOcean runs two instances, so a retry that lands on the other instance can still write twice. This can later move to the database. It needs no schema change today.
+
+### expectedStatus and expectedUpdatedAt
+
+Optional on `PATCH /api/bot/quotes/:id` and `PATCH /api/bot/jobs/:id`. If either value does not match the current record, the API returns 409 and does not save. The body includes `currentStatus`, `currentUpdatedAt`, `status`, and `updatedAt` so the caller can re-read before trying again.
+
+### Duplicate window and allowDuplicate
+
+`POST /api/bot/quotes` and `POST /api/bot/jobs` look for a non-unsuccessful quote or job for the same customer at the same normalised address created in the last 72 hours. If one exists and `allowDuplicate` is not the boolean `true`, the API returns 409 with `existingId`, `existingJobNumber`, `existingStatus`, and `link`. Pass `"allowDuplicate": true` only when a second record is intended.
+
+This check sits on top of the existing job-card duplicate check inside `POST /api/jobs`.
+
+### High quote amounts
+
+On `POST /api/bot/quotes` and `PATCH /api/bot/quotes/:id`, if the calculated exc-GST total is greater than NZ$10,000 and `confirmHighAmount` is not the boolean `true`, the API returns 409:
+
+```json
+{
+  "success": false,
+  "code": "HIGH_AMOUNT_CONFIRMATION_REQUIRED",
+  "totalExGst": "10000.01",
+  "currency": "NZD",
+  "gstLabel": "exc. GST",
+  "message": "Quote total exceeds NZ$10,000 exc. GST. Send confirmHighAmount: true to save it."
+}
+```
+
+Use this so a misheard voice amount is read back before it is saved.
+
 ## Smoke test
 
 ```bash
@@ -117,6 +167,7 @@ A successful create returns `201` with `customer.id` and `customer.link` (`/clie
 ```bash
 curl -sS -X POST "$APP_URL/api/bot/quotes" \
   -H "Authorization: Bearer $INFLOW_BOT_API_KEY" \
+  -H "Idempotency-Key: voice-quote-jane-pine" \
   -H "Content-Type: application/json" \
   -d '{
     "customerName": "Jane Smith",
@@ -149,6 +200,7 @@ Success (`201`):
   "success": true,
   "created": true,
   "customerCreated": false,
+  "source": "grok-voice",
   "quote": {
     "id": "…",
     "jobNumber": "4301",
@@ -169,7 +221,7 @@ Sending `"status": "work_order"` on quote create returns 400. Nothing is saved.
 curl -sS -X PATCH "$APP_URL/api/bot/quotes/4301" \
   -H "Authorization: Bearer $INFLOW_BOT_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"description":"Remove the leaning pine and grind the stump","price":"630.00"}'
+  -d '{"description":"Remove the leaning pine and grind the stump","price":"630.00","expectedStatus":"quote","expectedUpdatedAt":"2026-12-19T00:00:00.000Z"}'
 ```
 
 Only jobs still in `quote` or `lead` can be updated here. A booked work order returns 404 on the quote routes; use `/api/bot/jobs/:id`.
@@ -234,7 +286,7 @@ curl -sS "$APP_URL/api/bot/overview" \
 | 401 | Missing or wrong Bearer token. |
 | 403 | `businessId` does not match the key's tenant. |
 | 404 | No matching customer, quote, or job in this business. |
-| 409 | Several customers match, a duplicate job was detected, or `newCustomer` collided with an existing record. |
+| 409 | Several customers match, a duplicate job was detected, `newCustomer` collided, an `Idempotency-Key` was reused with a different payload, `expectedStatus` / `expectedUpdatedAt` did not match, a 72-hour same-address duplicate was found without `allowDuplicate: true`, or a quote over NZ$10,000 exc. GST was sent without `confirmHighAmount: true`. |
 | 503 | `INFLOW_BOT_API_KEY` is not set. |
 
 Validation errors look like:
