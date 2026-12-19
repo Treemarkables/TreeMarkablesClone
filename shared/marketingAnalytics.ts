@@ -16,10 +16,11 @@ export const GA4_MEASUREMENT_ID = "G-VK3PPB6SFW";
 export const GOOGLE_ADS_ID = "AW-607851664";
 
 /**
- * Meta Pixel "Treemarkables Replit". Override with META_PIXEL_ID or
+ * Meta Pixel "Retargeting website traffic" for the Treemarkables Business
+ * Portfolio ad account 3005319772869732. Override with META_PIXEL_ID or
  * VITE_META_PIXEL_ID when injecting the marketing HTML snippet.
  */
-export const DEFAULT_META_PIXEL_ID = "1528237838194425";
+export const DEFAULT_META_PIXEL_ID = "1982874188880996";
 
 const META_PIXEL_ID_PATTERN = /^\d{5,20}$/;
 

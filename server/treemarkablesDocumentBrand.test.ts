@@ -599,7 +599,7 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.match(branded, /027 216 6882/);
     assert.match(branded, /26 Cochrane Street, Gisborne, NZ/);
     assert.match(branded, /gtag\('config', 'AW-607851664'\)/);
-    assert.match(branded, /fbq\('init', '1528237838194425'\)/);
+    assert.match(branded, /fbq\('init', '1982874188880996'\)/);
     assert.match(branded, /phone_click/);
     assert.doesNotMatch(branded, /Stanley Road/);
     assert.doesNotMatch(branded, /Awapuni Road/);
