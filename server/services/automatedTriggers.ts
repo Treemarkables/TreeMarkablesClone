@@ -3,6 +3,7 @@ import { storage } from '../storage';
 import { workflowAutomationService } from './workflowAutomation';
 import { runAllReminderChecks } from './reminderChecker';
 import { runQuoteFollowUpDetection } from '../quoteFollowUpService';
+import { runCustomerChase } from '../customerChaseService';
 import { runInvoiceXeroDetection } from '../invoiceXeroService';
 import { runJobsNotBilledDetection } from '../jobsNotBilledService';
 import { runLaneAutomationChecks, runLaneInvoiceChecks, runLaneStatusChangeAutomations, runLaneEntryForEvent, runLaneExitForEvent, onLaneJobEvent } from './laneAutomationService';
@@ -288,7 +289,9 @@ export class AutomatedTriggers {
         .catch(err => console.error('[jobsNotBilledDetection] error:', err))
         .finally(() => runInvoiceXeroDetection()
           .catch(err => console.error('[invoiceXeroDetection] error:', err))
-          .finally(() => runQuoteFollowUpDetection().catch(err => console.error('[quoteFollowUpDetection] error:', err))));
+          .finally(() => runQuoteFollowUpDetection()
+            .catch(err => console.error('[quoteFollowUpDetection] error:', err))
+            .finally(() => runCustomerChase().catch(err => console.error('[customerChase] error:', err)))));
     }, 60 * 60 * 1000);
 
     // Run lane checks every hour: settle late-payment entry/exit FIRST (so a paid job leaves the
@@ -306,7 +309,9 @@ export class AutomatedTriggers {
         .catch(err => console.error('[jobsNotBilledDetection] initial error:', err))
         .finally(() => runInvoiceXeroDetection()
           .catch(err => console.error('[invoiceXeroDetection] initial error:', err))
-          .finally(() => runQuoteFollowUpDetection().catch(err => console.error('[quoteFollowUpDetection] initial error:', err))));
+          .finally(() => runQuoteFollowUpDetection()
+            .catch(err => console.error('[quoteFollowUpDetection] initial error:', err))
+            .finally(() => runCustomerChase().catch(err => console.error('[customerChase] initial error:', err)))));
       runLaneInvoiceChecks()
         .catch(err => console.error('[AutomatedTriggers] Initial lane invoice check error:', err))
         .finally(() => runLaneAutomationChecks().catch(err => console.error('[AutomatedTriggers] Initial lane automation check error:', err)));
@@ -324,6 +329,7 @@ export class AutomatedTriggers {
         followUpReminders: 'Running (every 4 hours)',
         proactiveReminders: 'Running (hourly)',
         quoteFollowUpDetection: 'Running (hourly)',
+        customerChase: 'Running (hourly)',
         invoiceXeroDetection: 'Running (hourly)',
         jobsNotBilledDetection: 'Running (hourly)'
       },

@@ -1473,6 +1473,57 @@ const MIGRATIONS: Migration[] = [
       `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS attribution jsonb`,
     ],
   },
+  {
+    // Native auto-send quote follow-ups and unpaid invoice reminders.
+    // Config lives on business_settings so both toggles stay off until a
+    // business opts in. The send log unique key stops the same step going
+    // out twice, including across the two app instances.
+    name: "customer-chase-automations",
+    statements: [
+      `ALTER TABLE business_settings ADD COLUMN IF NOT EXISTS customer_chase_config jsonb`,
+      `CREATE TABLE IF NOT EXISTS customer_chase_sends (
+        business_id varchar,
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        kind text NOT NULL,
+        source_id varchar NOT NULL,
+        source_type text NOT NULL DEFAULT 'quote',
+        job_id varchar,
+        customer_id varchar,
+        nudge_step integer NOT NULL,
+        channel text NOT NULL DEFAULT 'email',
+        status text NOT NULL DEFAULT 'sending',
+        subject text,
+        message text NOT NULL DEFAULT '',
+        recipient_phone text,
+        recipient_email text,
+        diary_entry_id varchar,
+        error text,
+        sent_at timestamp,
+        created_at timestamp NOT NULL DEFAULT now(),
+        updated_at timestamp NOT NULL DEFAULT now()
+      )`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS customer_chase_sends_step_uniq ON customer_chase_sends (business_id, kind, source_id, nudge_step)`,
+      `CREATE INDEX IF NOT EXISTS customer_chase_sends_business_status_idx ON customer_chase_sends (business_id, status)`,
+    ],
+    postChecks: async (client) => {
+      const hasRole = await client.query(`SELECT 1 FROM pg_roles WHERE rolname = 'app_tenant' LIMIT 1`);
+      await client.query(`ALTER TABLE customer_chase_sends ENABLE ROW LEVEL SECURITY`);
+      const pol = await client.query(
+        `SELECT 1 FROM pg_policy WHERE polname = 'tenant_isolation' AND polrelid = 'customer_chase_sends'::regclass LIMIT 1`,
+      );
+      if (pol.rowCount === 0) {
+        await client.query(
+          `CREATE POLICY tenant_isolation ON customer_chase_sends
+             USING (business_id = nullif(current_setting('app.current_business', true), ''))
+             WITH CHECK (business_id = nullif(current_setting('app.current_business', true), ''))`,
+        );
+        console.log(`[schema] created tenant_isolation policy on customer_chase_sends`);
+      }
+      if ((hasRole.rowCount ?? 0) > 0) {
+        await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON customer_chase_sends TO app_tenant`);
+      }
+    },
+  },
 ];
 
 function textOrNull(value: unknown): string | null {

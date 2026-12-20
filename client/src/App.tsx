@@ -168,6 +168,7 @@ const SettingsSetup = lazy(() => import("@/pages/SettingsSetup"));
 const SettingsImport = lazy(() => import("@/pages/SettingsImport"));
 const AdminSubscribers = lazy(() => import("@/pages/AdminSubscribers"));
 const SettingsQuoteFollowup = lazy(() => import("@/pages/SettingsQuoteFollowup"));
+const SettingsCustomerChase = lazy(() => import("@/pages/SettingsCustomerChase"));
 const SettingsInquiryAutoReply = lazy(() => import("@/pages/SettingsInquiryAutoReply"));
 const SettingsVoiceAgent = lazy(() => import("@/pages/SettingsVoiceAgent"));
 const SettingsAiKnowledge = lazy(() => import("@/pages/SettingsAiKnowledge"));
@@ -1968,6 +1969,11 @@ function Router() {
       <Route path="/settings/quote-followup">
         <SidebarLayout>
           <SettingsQuoteFollowup />
+        </SidebarLayout>
+      </Route>
+      <Route path="/settings/customer-chase">
+        <SidebarLayout>
+          <SettingsCustomerChase />
         </SidebarLayout>
       </Route>
       <Route path="/settings/inquiry-auto-reply">

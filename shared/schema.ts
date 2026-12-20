@@ -418,6 +418,35 @@ export const quoteFollowUps = pgTable("quote_follow_ups", {
   statusIdx: index("quote_follow_ups_business_status_idx").on(table.businessId, table.status),
 }));
 
+// Native auto-send log for quote follow-ups and unpaid invoice reminders.
+// One row per business, document, and day-threshold step so a reminder is
+// never sent twice. Inserted as sending before the message leaves, then
+// marked sent. Failed rows can be retried on the same unique key.
+export const customerChaseSends = pgTable("customer_chase_sends", {
+  businessId: varchar("business_id"),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  kind: text("kind").notNull(), // quote | invoice
+  sourceId: varchar("source_id").notNull(),
+  sourceType: text("source_type").notNull().default("quote"), // quote | proposal | job | invoice
+  jobId: varchar("job_id"),
+  customerId: varchar("customer_id"),
+  nudgeStep: integer("nudge_step").notNull(),
+  channel: text("channel").notNull().default("email"),
+  status: text("status").notNull().default("sending"), // sending | sent | failed | skipped
+  subject: text("subject"),
+  message: text("message").notNull().default(""),
+  recipientPhone: text("recipient_phone"),
+  recipientEmail: text("recipient_email"),
+  diaryEntryId: varchar("diary_entry_id"),
+  error: text("error"),
+  sentAt: timestamp("sent_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  chaseStepUniq: uniqueIndex("customer_chase_sends_step_uniq").on(table.businessId, table.kind, table.sourceId, table.nudgeStep),
+  statusIdx: index("customer_chase_sends_business_status_idx").on(table.businessId, table.status),
+}));
+
 // Invoices sent to the customer that are not in Xero yet. One row per invoice.
 // The hourly detector only inserts a draft. Approve & Sync is the only path
 // that calls Xero, and it uses the same send as the Invoices page.
@@ -1557,6 +1586,9 @@ export const businessSettings = pgTable("business_settings", {
   // Nothing goes to the customer until Approve & Send.
   quoteFollowupWorkflowEnabled: boolean("quote_followup_workflow_enabled").default(true),
   quoteFollowupNudgeDays: jsonb("quote_followup_nudge_days").$type<number[]>().default(sql`'[3, 7, 14]'::jsonb`),
+  // Native auto-send quote follow-ups and unpaid invoice reminders.
+  // Null / missing keys mean both automations stay off. See shared/customerChase.ts.
+  customerChaseConfig: jsonb("customer_chase_config").$type<Record<string, unknown>>(),
   quotePricingModel: text("quote_pricing_model").default("standard"), // standard, dynamic, competitive
   quoteValidityDays: integer("quote_validity_days").default(30),
   autoQuoteApproval: boolean("auto_quote_approval").default(false),
@@ -1721,6 +1753,7 @@ export const insertBusinessSettingsSchema = createInsertSchema(businessSettings)
   quoteFollowupMaxAttempts: z.number().int().min(1).max(5).optional(),
   quoteFollowupWorkflowEnabled: z.boolean().optional(),
   quoteFollowupNudgeDays: z.array(z.number().int().min(1).max(90)).min(1).max(5).optional(),
+  customerChaseConfig: z.record(z.unknown()).optional(),
   // Add enum constraints for select fields
   leadAssignmentMethod: z.enum(['round_robin', 'skill_based', 'manual']).optional(),
   quoteFollowupChannel: z.enum(['sms', 'email']).optional(),
