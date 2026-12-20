@@ -1968,7 +1968,7 @@ export function EmailComposerModal({
                       isDefault: true,
                       isActive: true,
                       companyName: "Treemarkables",
-                      companyAddress: "26 Cochrane Street, Gisborne",
+                      companyAddress: "260 Cochrane Street, Elgin, Gisborne 4010",
                       companyEmail: "quotes@treemarkables.nz",
                       companyPhone: "027 216 6882",
                       gstNumber: "GST123456789",

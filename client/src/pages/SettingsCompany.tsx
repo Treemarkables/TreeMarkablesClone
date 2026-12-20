@@ -423,7 +423,7 @@ export default function SettingsCompany() {
           <Textarea
             value={form.companyAddress ?? ""}
             onChange={(e) => set("companyAddress", e.target.value)}
-            placeholder="e.g. 26 Cochrane Street, Gisborne"
+            placeholder="e.g. 260 Cochrane Street, Elgin, Gisborne 4010"
             rows={2}
           />
         </div>

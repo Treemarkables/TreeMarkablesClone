@@ -39,6 +39,30 @@ const SPECS: Record<string, { src: string; alt: string; sizes: string; priority:
     sizes: "100vw",
     priority: true,
   },
+  "/tree-pruning-quote": {
+    src: "/tree-pruning.jpg",
+    alt: "Arborist pruning a tree in Gisborne",
+    sizes: "(min-width: 1024px) 40vw, 100vw",
+    priority: true,
+  },
+  "/tree-removal-quote": {
+    src: "/hazardous-tree-removal.jpg",
+    alt: "Tree removal in Gisborne, with a tree rigged beside a house",
+    sizes: "(min-width: 1024px) 40vw, 100vw",
+    priority: true,
+  },
+  "/stump-grinding-quote": {
+    src: "/stump-grinding-hero.jpg",
+    alt: "Stump grinding in Gisborne",
+    sizes: "(min-width: 1024px) 40vw, 100vw",
+    priority: true,
+  },
+  "/hedge-trimming-quote": {
+    src: "/hedge-trimming-hero.jpg",
+    alt: "Hedge trimming in Gisborne",
+    sizes: "(min-width: 1024px) 40vw, 100vw",
+    priority: true,
+  },
   "/emergency-tree-removal": {
     src: "/emergency-tree-removal.jpg",
     alt: "Emergency tree removal after a storm in Gisborne",

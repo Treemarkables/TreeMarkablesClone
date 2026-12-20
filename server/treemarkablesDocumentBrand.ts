@@ -26,18 +26,22 @@ import { injectTreemarkablesPublicHtml, removeTreemarkablesPublicHtml, treemarka
 import { marketingHostAction, renderTreemarkablesNotFoundHtml } from "./treemarkablesMarketingStatus";
 import { pageHero } from "@shared/marketingPageHeroes";
 import { resolveMetaPixelId, treemarkablesAdsSnippet, treemarkablesMetaPixelSnippet } from "@shared/marketingAnalytics";
-import { isTreemarkablesPublicPath, normalisePublicPath } from "@shared/treemarkablesMarketingPaths";
+import { isTreemarkablesAdsQuotePath, isTreemarkablesPublicPath, normalisePublicPath } from "@shared/treemarkablesMarketingPaths";
 import { TREEMARKABLES_YARD_LATITUDE, TREEMARKABLES_YARD_LONGITUDE } from "@shared/treemarkablesYard";
 import { applyHtmlCacheHeaders } from "./staticAssetPolicy";
 import {
   EAST_COAST_PAGE,
   EMERGENCY_PAGE,
   HEDGE_PAGE,
+  HEDGE_QUOTE_PAGE,
   HOME_PAGE,
   MULCH_PAGE,
   STUMP_PAGE,
+  STUMP_QUOTE_PAGE,
   TREE_PRUNING_PAGE,
+  TREE_PRUNING_QUOTE_PAGE,
   TREE_REMOVAL_PAGE,
+  TREE_REMOVAL_QUOTE_PAGE,
   WAIROA_PAGE,
 } from "@shared/treemarkablesPageCopy";
 
@@ -119,6 +123,38 @@ const PAGE_META: Record<string, DocumentBrandMeta> = {
     canonicalPath: "/hedge-trimming",
     ogTitle: HEDGE_PAGE.title,
     ogDescription: HEDGE_PAGE.description,
+    ogImage: `${TREEMARKABLES_CANONICAL_ORIGIN}/hedge-trimming.jpg`,
+  },
+  "/tree-pruning-quote": {
+    title: TREE_PRUNING_QUOTE_PAGE.title,
+    description: TREE_PRUNING_QUOTE_PAGE.description,
+    canonicalPath: "/tree-pruning-quote",
+    ogTitle: TREE_PRUNING_QUOTE_PAGE.title,
+    ogDescription: TREE_PRUNING_QUOTE_PAGE.description,
+    ogImage: `${TREEMARKABLES_CANONICAL_ORIGIN}/tree-pruning.jpg`,
+  },
+  "/tree-removal-quote": {
+    title: TREE_REMOVAL_QUOTE_PAGE.title,
+    description: TREE_REMOVAL_QUOTE_PAGE.description,
+    canonicalPath: "/tree-removal-quote",
+    ogTitle: TREE_REMOVAL_QUOTE_PAGE.title,
+    ogDescription: TREE_REMOVAL_QUOTE_PAGE.description,
+    ogImage: `${TREEMARKABLES_CANONICAL_ORIGIN}/hazardous-tree-removal.jpg`,
+  },
+  "/stump-grinding-quote": {
+    title: STUMP_QUOTE_PAGE.title,
+    description: STUMP_QUOTE_PAGE.description,
+    canonicalPath: "/stump-grinding-quote",
+    ogTitle: STUMP_QUOTE_PAGE.title,
+    ogDescription: STUMP_QUOTE_PAGE.description,
+    ogImage: `${TREEMARKABLES_CANONICAL_ORIGIN}/stump-grinding.jpg`,
+  },
+  "/hedge-trimming-quote": {
+    title: HEDGE_QUOTE_PAGE.title,
+    description: HEDGE_QUOTE_PAGE.description,
+    canonicalPath: "/hedge-trimming-quote",
+    ogTitle: HEDGE_QUOTE_PAGE.title,
+    ogDescription: HEDGE_QUOTE_PAGE.description,
     ogImage: `${TREEMARKABLES_CANONICAL_ORIGIN}/hedge-trimming.jpg`,
   },
   "/emergency-tree-removal": {
@@ -354,8 +390,9 @@ function shouldLoadMarketingAds(pathname: string): boolean {
 
 const YARD_GEO = `${TREEMARKABLES_YARD_LATITUDE}, ${TREEMARKABLES_YARD_LONGITUDE}`;
 
-function robotsForMarketingPath(pathname: string): "index, follow" | "noindex, follow" {
+function robotsForMarketingPath(pathname: string): "index, follow" | "noindex, follow" | "noindex, nofollow" {
   const path = normalisePublicPath(pathname);
+  if (isTreemarkablesAdsQuotePath(path)) return "noindex, nofollow";
   if (path === "/mulch/thanks") return "noindex, follow";
   return "index, follow";
 }

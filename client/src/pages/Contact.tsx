@@ -185,7 +185,7 @@ export default function Contact() {
               <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
                 Ready to transform your outdoor space? Contact our qualified
                 arborists and tree surgeons for a free, no-obligation quote.
-                The yard is 26 Cochrane Street, Gisborne. Hours are 6:00am to
+                The yard is 260 Cochrane Street, Elgin, Gisborne 4010. Hours are 6:00am to
                 6:00pm, seven days. Emergency tree removal is 24/7.
               </p>
               <p className="text-muted-foreground mt-4">
@@ -267,7 +267,7 @@ export default function Contact() {
                           Service Area
                         </p>
                         <p className="text-muted-foreground">
-                          26 Cochrane Street, Gisborne, NZ
+                          260 Cochrane Street, Elgin, Gisborne 4010
                         </p>
                         <p className="text-muted-foreground">
                           Gisborne, Tairāwhiti, Wairoa &amp; East Coast

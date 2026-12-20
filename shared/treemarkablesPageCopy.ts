@@ -65,7 +65,7 @@ export const GISBORNE_SERVICE_AREA =
 export const GISBORNE_REMOVAL_FAQS: FaqItem[] = [
   {
     q: "Who removes the tree?",
-    a: "Treemarkables, a residential arborist crew based at 26 Cochrane Street, Gisborne. Qualified arborists do the work. We are fully insured, with $5 million public liability cover, and we can send a certificate of currency if you ask.",
+    a: "Treemarkables, a residential arborist crew based at 260 Cochrane Street, Elgin, Gisborne 4010. Qualified arborists do the work. We are fully insured, with $5 million public liability cover, and we can send a certificate of currency if you ask.",
   },
   {
     q: "Where do you remove trees?",
@@ -104,7 +104,7 @@ export const GISBORNE_REMOVAL_FAQS: FaqItem[] = [
 export const GISBORNE_PRUNING_FAQS: FaqItem[] = [
   {
     q: "Who prunes the trees?",
-    a: "Treemarkables, qualified arborists based at 26 Cochrane Street, Gisborne. We are fully insured, with $5 million public liability cover.",
+    a: "Treemarkables, qualified arborists based at 260 Cochrane Street, Elgin, Gisborne 4010. We are fully insured, with $5 million public liability cover.",
   },
   {
     q: "Where do you prune?",
@@ -173,7 +173,7 @@ export const HOME_PAGE: MarketingPage = {
     },
     {
       q: "Are your arborists qualified?",
-      a: "Yes. Treemarkables is a residential arborist crew based at 26 Cochrane Street, Gisborne. The team holds recognised arboricultural qualifications and keeps those skills current.",
+      a: "Yes. Treemarkables is a residential arborist crew based at 260 Cochrane Street, Elgin, Gisborne 4010. The team holds recognised arboricultural qualifications and keeps those skills current.",
     },
     {
       q: "What if something gets damaged?",
@@ -181,7 +181,7 @@ export const HOME_PAGE: MarketingPage = {
     },
     {
       q: "Where are you based, and where do you work?",
-      a: "The yard is 26 Cochrane Street, Gisborne. We work across Gisborne, including Kaiti, Whataupoko, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui and Ormond, and we travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882. Yard hours are 6:00am to 6:00pm, seven days. Emergency tree removal is 24/7.",
+      a: "The yard is 260 Cochrane Street, Elgin, Gisborne 4010. We work across Gisborne, including Kaiti, Whataupoko, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui and Ormond, and we travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882. Yard hours are 6:00am to 6:00pm, seven days. Emergency tree removal is 24/7.",
     },
   ],
 };
@@ -260,7 +260,7 @@ export const HEDGE_FAQS: FaqItem[] = [
   },
   {
     q: "Who trims the hedges?",
-    a: "Treemarkables, a residential arborist crew based at 26 Cochrane Street, Gisborne. Qualified arborists do the work. We are fully insured, with $5 million public liability cover.",
+    a: "Treemarkables, a residential arborist crew based at 260 Cochrane Street, Elgin, Gisborne 4010. Qualified arborists do the work. We are fully insured, with $5 million public liability cover.",
   },
   {
     q: "Where do you trim hedges?",
@@ -292,7 +292,7 @@ export const HEDGE_PAGE: MarketingPage = {
 export const STUMP_FAQS: FaqItem[] = [
   {
     q: "Who grinds the stumps?",
-    a: "Treemarkables, a residential arborist crew based at 26 Cochrane Street, Gisborne. Qualified arborists and trained operators run the grinders. We are fully insured, with $5 million public liability cover.",
+    a: "Treemarkables, a residential arborist crew based at 260 Cochrane Street, Elgin, Gisborne 4010. Qualified arborists and trained operators run the grinders. We are fully insured, with $5 million public liability cover.",
   },
   {
     q: "Where do you grind stumps?",
@@ -332,7 +332,7 @@ export const STUMP_PAGE: MarketingPage = {
       heading: "Two grinders for Gisborne stumps",
       paragraphs: [
         "Got a stump that needs to go? Treemarkables grinds stumps in Gisborne with two machines. A compact narrow-access grinder fits through a standard side gate and tight paths. The other is the biggest stump grinder in Gisborne, for shelter belts, old gum stumps and paddock clearing.",
-        "One fruit-tree stump beside the house, or a line of pine stumps on a lifestyle block: we grind it below the surface, tidy the chips, and leave the section ready to mow, plant or build on. The quote is free. The crew is fully insured and locally owned. The yard is 26 Cochrane Street, Gisborne.",
+        "One fruit-tree stump beside the house, or a line of pine stumps on a lifestyle block: we grind it below the surface, tidy the chips, and leave the section ready to mow, plant or build on. The quote is free. The crew is fully insured and locally owned. The yard is 260 Cochrane Street, Elgin, Gisborne 4010.",
       ],
     },
     {
@@ -360,14 +360,14 @@ export const MULCH_PAGE: MarketingPage = {
       heading: "What you are ordering",
       paragraphs: [
         "This is arborist mulch from tree work in Gisborne, not bagged garden-centre bark. A few centimetres on a garden bed holds moisture and keeps weeds down.",
-        "The yard is 26 Cochrane Street, Gisborne. We deliver across Gisborne. Call 027 216 6882 or use the order form on this page. Yard hours are 6:00am to 6:00pm, seven days.",
+        "The yard is 260 Cochrane Street, Elgin, Gisborne 4010. We deliver across Gisborne. Call 027 216 6882 or use the order form on this page. Yard hours are 6:00am to 6:00pm, seven days.",
       ],
     },
   ],
   faqs: [
     {
       q: "Who delivers the mulch?",
-      a: "Treemarkables, the arborist crew at 26 Cochrane Street, Gisborne. Call 027 216 6882.",
+      a: "Treemarkables, the arborist crew at 260 Cochrane Street, Elgin, Gisborne 4010. Call 027 216 6882.",
     },
     {
       q: "Where do you deliver mulch?",
@@ -423,7 +423,7 @@ export const EMERGENCY_PAGE: MarketingPage = {
       paragraphs: [
         "We take the weight off a roof, open a drive, or dismantle a tree that has come down or is about to. If a standing tree can be made safe by pruning, we say so. Removal is for trees that have failed or cannot be left.",
         "You still get a clear quote before we start. Branches and debris are cleared, and the site is raked and blown down, the same finish as a booked removal. The crew is fully insured.",
-        "The yard is 26 Cochrane Street, Gisborne. We cover Gisborne and the wider Tairāwhiti, including storm jobs in Wairoa and along the East Coast.",
+        "The yard is 260 Cochrane Street, Elgin, Gisborne 4010. We cover Gisborne and the wider Tairāwhiti, including storm jobs in Wairoa and along the East Coast.",
       ],
     },
     {
@@ -465,7 +465,7 @@ export const WAIROA_PAGE: MarketingPage = {
     "Arborist in Wairoa for tree removal, pruning, stump grinding and hedge trimming. Call 027 216 6882 for a free quote.",
   h1: "Arborist Wairoa",
   lede:
-    "Treemarkables is based at 26 Cochrane Street, Gisborne, and travels to Wairoa for homes and farms. Tree removal, pruning, stump grinding and hedge trimming, with a free on-site quote before any work starts.",
+    "Treemarkables is based at 260 Cochrane Street, Elgin, Gisborne 4010, and travels to Wairoa for homes and farms. Tree removal, pruning, stump grinding and hedge trimming, with a free on-site quote before any work starts.",
   ogImage: "/hazardous-tree-removal.jpg",
   serviceHeading: "Arborist services in Wairoa",
   services: SERVICE_LINKS,
@@ -533,7 +533,7 @@ export const EAST_COAST_PAGE: MarketingPage = {
     {
       heading: "The Tairāwhiti East Coast",
       paragraphs: [
-        "Homes and farms along the Tairāwhiti East Coast are part of the round we do from 26 Cochrane Street, Gisborne.",
+        "Homes and farms along the Tairāwhiti East Coast are part of the round we do from 260 Cochrane Street, Elgin, Gisborne 4010.",
         "If you are further up the coast, call " +
           PHONE +
           " and we will tell you whether we can take the job before you wait on a visit.",
@@ -588,7 +588,7 @@ export const CONTACT_FAQS: FaqItem[] = [
   },
   {
     q: "Where are you, and what are the hours?",
-    a: "The yard is 26 Cochrane Street, Gisborne. Yard hours are 6:00am to 6:00pm, seven days. Emergency tree removal is 24/7.",
+    a: "The yard is 260 Cochrane Street, Elgin, Gisborne 4010. Yard hours are 6:00am to 6:00pm, seven days. Emergency tree removal is 24/7.",
   },
   {
     q: "Which areas do you cover?",
@@ -600,6 +600,58 @@ export const CONTACT_FAQS: FaqItem[] = [
   },
 ];
 
+export const TREE_PRUNING_QUOTE_PAGE: MarketingPage = {
+  path: "/tree-pruning-quote",
+  title: "Tree Pruning Quote Gisborne | Treemarkables",
+  description:
+    "Free tree pruning quote in Gisborne. Crown thinning, more light and views, storm-proofing limbs. Call 027 216 6882.",
+  h1: "Tree pruning quote in Gisborne",
+  lede:
+    "Healthy crown thinning that lets light and views back in, and storm-proofs limbs over the house.",
+  ogImage: "/tree-pruning.jpg",
+  faqs: GISBORNE_PRUNING_FAQS,
+  faqHeading: "Gisborne tree pruning questions",
+};
+
+export const TREE_REMOVAL_QUOTE_PAGE: MarketingPage = {
+  path: "/tree-removal-quote",
+  title: "Tree Removal Quote Gisborne | Treemarkables",
+  description:
+    "Free tree removal quote in Gisborne. Safe sectional dismantling, storm damage, full clean-up. Call 027 216 6882.",
+  h1: "Tree removal quote in Gisborne",
+  lede:
+    "Safe sectional dismantling on tight Gisborne sections, with full clean-up, chipping and 24/7 emergency callouts.",
+  ogImage: "/hazardous-tree-removal.jpg",
+  faqs: GISBORNE_REMOVAL_FAQS,
+  faqHeading: "Gisborne tree removal questions",
+};
+
+export const STUMP_QUOTE_PAGE: MarketingPage = {
+  path: "/stump-grinding-quote",
+  title: "Stump Grinding Quote Gisborne | Treemarkables",
+  description:
+    "Free stump grinding quote in Gisborne. Tight-access machine and the biggest grinder in town. Call 027 216 6882.",
+  h1: "Stump grinding quote in Gisborne",
+  lede:
+    "Two stump grinders for Gisborne, including a tight-access machine, with the ground left clean for lawn or replanting.",
+  ogImage: "/stump-grinding.jpg",
+  faqs: STUMP_FAQS,
+  faqHeading: "Gisborne stump grinding questions",
+};
+
+export const HEDGE_QUOTE_PAGE: MarketingPage = {
+  path: "/hedge-trimming-quote",
+  title: "Hedge Trimming Quote Gisborne | Treemarkables",
+  description:
+    "Free hedge trimming quote in Gisborne. Crisp straight finishes, tall hedges, green waste removed. Call 027 216 6882.",
+  h1: "Hedge trimming quote in Gisborne",
+  lede:
+    "Crisp, straight finishes on tall and overgrown hedges, with full green-waste removal.",
+  ogImage: "/hedge-trimming.jpg",
+  faqs: HEDGE_FAQS,
+  faqHeading: "Hedge trimming questions",
+};
+
 export const MARKETING_PAGES: Record<string, MarketingPage> = {
   "/": HOME_PAGE,
   "/tree-removal": TREE_REMOVAL_PAGE,
@@ -610,4 +662,8 @@ export const MARKETING_PAGES: Record<string, MarketingPage> = {
   "/emergency-tree-removal": EMERGENCY_PAGE,
   "/wairoa": WAIROA_PAGE,
   "/east-coast": EAST_COAST_PAGE,
+  "/tree-pruning-quote": TREE_PRUNING_QUOTE_PAGE,
+  "/tree-removal-quote": TREE_REMOVAL_QUOTE_PAGE,
+  "/stump-grinding-quote": STUMP_QUOTE_PAGE,
+  "/hedge-trimming-quote": HEDGE_QUOTE_PAGE,
 };
