@@ -35,6 +35,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
 import { trackGenerateLead } from "@/lib/marketingTracking";
+import { getEnquiryLeadSource } from "@/lib/attribution";
 import TurnstileCaptcha, {
   useCaptchaConfig,
 } from "@/components/TurnstileCaptcha";
@@ -125,6 +126,7 @@ export default function Contact() {
     mutationFn: async (data: ContactFormData) => {
       const response = await apiRequest("POST", "/api/contact", {
         ...data,
+        leadSource: getEnquiryLeadSource(),
         website,
         captchaToken,
       });

@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import TurnstileCaptcha, { useCaptchaConfig } from "@/components/TurnstileCaptcha";
 import { trackGenerateLead } from "@/lib/marketingTracking";
+import { getEnquiryLeadSource } from "@/lib/attribution";
 
 interface AdsQuoteFormProps {
   serviceLabel: string;
@@ -35,6 +36,7 @@ export default function AdsQuoteForm({ serviceLabel, defaultMessage }: AdsQuoteF
         phone: phone.trim(),
         hearAbout: "Google Ads",
         message: trimmedNote || defaultMessage,
+        leadSource: getEnquiryLeadSource(),
         website,
         captchaToken,
       });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +39,8 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { ProposalGeneration } from "@/components/ProposalGeneration";
+import { LeadSourcePrompt } from "@/components/LeadSourcePrompt";
+import { leadSourceSelectOptions } from "@shared/leadSource";
 
 // Form schema with conditional customer creation fields
 const jobFormSchema = z
@@ -151,6 +153,10 @@ export function ServiceJobForm({
       billingContactMobile: "",
     },
   });
+  const [leadSource, setLeadSource] = useState("");
+  const leadSourceRef = useRef("");
+  const [leadSourcePromptOpen, setLeadSourcePromptOpen] = useState(false);
+  const pendingCreateRef = useRef<JobFormData | null>(null);
 
   // Get next job number
   const { data: jobsData } = useQuery({
@@ -216,6 +222,7 @@ export function ServiceJobForm({
         assignedTeam: [],
         equipment: [],
         specialInstructions: "",
+        leadSource: leadSourceRef.current || undefined,
       };
 
       const response = await apiRequest("POST", "/api/jobs", jobData);
@@ -258,6 +265,11 @@ export function ServiceJobForm({
   };
 
   const onSubmit = (data: JobFormData) => {
+    if (!leadSource) {
+      pendingCreateRef.current = data;
+      setLeadSourcePromptOpen(true);
+      return;
+    }
     createJobMutation.mutate(data);
   };
 
@@ -615,6 +627,29 @@ export function ServiceJobForm({
                       </FormItem>
                     )}
                   />
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium" htmlFor="service-job-lead-source">
+                      Lead Source
+                    </label>
+                    <select
+                      id="service-job-lead-source"
+                      value={leadSource}
+                      onChange={(e) => {
+                        leadSourceRef.current = e.target.value;
+                        setLeadSource(e.target.value);
+                      }}
+                      className="w-full appearance-none bg-card border border-border rounded-lg pl-3 pr-8 py-2.5 text-[14px] font-semibold text-foreground outline-none focus:ring-2 focus:ring-ring"
+                      data-testid="select-lead-source"
+                    >
+                      {!leadSource ? <option value="">Select source</option> : null}
+                      {leadSourceSelectOptions(leadSource).map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <FormField
@@ -1174,6 +1209,25 @@ export function ServiceJobForm({
           </div>
         </DialogContent>
       </Dialog>
+      <LeadSourcePrompt
+        open={leadSourcePromptOpen}
+        onPick={(value) => {
+          const pending = pendingCreateRef.current;
+          setLeadSourcePromptOpen(false);
+          pendingCreateRef.current = null;
+          leadSourceRef.current = value;
+          setLeadSource(value);
+          if (pending) {
+            createJobMutation.mutate(pending);
+          }
+        }}
+        onSkip={() => {
+          const pending = pendingCreateRef.current;
+          setLeadSourcePromptOpen(false);
+          pendingCreateRef.current = null;
+          if (pending) createJobMutation.mutate(pending);
+        }}
+      />
     </>
   );
 }
