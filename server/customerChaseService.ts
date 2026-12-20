@@ -462,7 +462,9 @@ export const liveCustomerChaseStore: CustomerChaseStore = {
   },
   async saveConfig(businessId, config) {
     const parsed = parseCustomerChaseConfig(config);
-    await storage.updateBusinessSettingsForBusiness(businessId, { customerChaseConfig: parsed });
+    await storage.updateBusinessSettingsForBusiness(businessId, {
+      customerChaseConfig: JSON.parse(JSON.stringify(parsed)) as Record<string, unknown>,
+    });
     return parsed;
   },
   async claimSend(plan) {
