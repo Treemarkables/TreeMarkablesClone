@@ -30,6 +30,7 @@ import {
   Check,
   Link2,
 } from "lucide-react";
+import { SiFacebook } from "react-icons/si";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -693,10 +694,17 @@ export default function ConversationDetail() {
             >
               {conversation.title}
             </h1>
-            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 capitalize mt-0.5 truncate">
-              {conversation.source}
+            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5 truncate flex items-center gap-1.5">
+              {conversation.source === "facebook_messenger" || conversation.source === "social" ? (
+                <span className="inline-flex items-center gap-1 text-[#1877F2] font-medium" data-testid="badge-messenger-thread">
+                  <SiFacebook className="h-3.5 w-3.5" />
+                  Facebook Messenger
+                </span>
+              ) : (
+                <span className="capitalize">{conversation.source}</span>
+              )}
               {senderDisplayName && (
-                <span className="normal-case">
+                <span className="normal-case hidden sm:inline">
                   {" "}
                   · From:{" "}
                   <span className="font-medium text-gray-700 dark:text-gray-300">
@@ -881,7 +889,11 @@ export default function ConversationDetail() {
       <div className="border-t bg-card px-3 sm:px-4 py-2 sm:py-3 flex-shrink-0 mb-4 w-full">
         <div className="flex items-end gap-1.5 sm:gap-2 w-full">
           <Textarea
-            placeholder="Type a message..."
+            placeholder={
+              conversation.source === "facebook_messenger" || conversation.source === "social"
+                ? "Reply on Facebook Messenger..."
+                : "Type a message..."
+            }
             value={replyContent}
             onChange={(e) => setReplyContent(e.target.value)}
             className="flex-1 min-w-0 min-h-[40px] sm:min-h-[44px] max-h-[100px] sm:max-h-[120px] resize-none text-sm sm:text-base"

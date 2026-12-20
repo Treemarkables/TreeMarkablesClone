@@ -150,7 +150,7 @@ const availableIntegrations: Integration[] = [
   {
     id: "facebook",
     name: "Facebook Pages",
-    description: "Manage Facebook page messages and interactions",
+    description: "Page Messenger messages land in Inbox. Setup uses META_PAGE_ID, META_PAGE_ACCESS_TOKEN, META_APP_SECRET, and META_WEBHOOK_VERIFY_TOKEN.",
     category: "messaging",
     icon: MessageSquare,
     status: "available",
@@ -704,6 +704,19 @@ export default function Integrations() {
                   <p className="text-sm text-gray-600 dark:text-gray-400">
                     {integration.description}
                   </p>
+
+                  {integration.id === "facebook" && (
+                    <div className="rounded-md border border-border bg-muted/30 p-3 text-sm space-y-2" data-testid="facebook-messenger-setup-note">
+                      <p className="font-medium">Messenger webhook setup</p>
+                      <p className="text-muted-foreground">
+                        Callback URL: <code>/api/webhooks/facebook-messenger</code>
+                      </p>
+                      <p className="text-muted-foreground">
+                        Env vars: META_PAGE_ID, META_PAGE_ACCESS_TOKEN, META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN.
+                        Full status is on Settings → Inbound Channels.
+                      </p>
+                    </div>
+                  )}
 
                   {integration.id === "google-calendar" && calendarSyncIsBroken(gcal) && (
                     <div data-testid="notice-calendar-sync-broken">

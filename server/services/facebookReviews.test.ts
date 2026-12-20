@@ -109,6 +109,7 @@ describe("Facebook Graph version", { concurrency: false }, () => {
       "server/routes.ts",
       "server/services/reviewsService.ts",
       "server/services/metaMarketingService.ts",
+      "server/services/facebookMessenger.ts",
     ];
     for (const file of files) {
       const text = fs.readFileSync(path.join(process.cwd(), file), "utf8");
@@ -118,7 +119,14 @@ describe("Facebook Graph version", { concurrency: false }, () => {
     const routes = fs.readFileSync(path.join(process.cwd(), "server/routes.ts"), "utf8");
     const registrations = routes.match(/app\.get\(\s*['"]\/api\/reviews\/facebook['"]/g) ?? [];
     assert.equal(registrations.length, 1);
-    assert.match(routes, /facebookGraphUrl\(/);
+    assert.match(
+      fs.readFileSync(path.join(process.cwd(), "server/services/reviewsService.ts"), "utf8"),
+      /facebookGraphUrl\(/,
+    );
+    assert.match(
+      fs.readFileSync(path.join(process.cwd(), "server/services/facebookMessenger.ts"), "utf8"),
+      /facebookGraphUrl\(/,
+    );
     assert.match(
       fs.readFileSync(path.join(process.cwd(), "server/services/metaMarketingService.ts"), "utf8"),
       /facebookGraphUrl\(/,
@@ -127,9 +135,9 @@ describe("Facebook Graph version", { concurrency: false }, () => {
 
   it("reads page and user tokens only through the sanitizing helper", () => {
     const files = [
-      "server/routes.ts",
       "server/services/reviewsService.ts",
       "server/services/metaMarketingService.ts",
+      "server/services/facebookMessenger.ts",
     ];
     for (const file of files) {
       const text = fs.readFileSync(path.join(process.cwd(), file), "utf8");

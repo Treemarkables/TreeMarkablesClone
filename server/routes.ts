@@ -6,7 +6,7 @@ import { Webhook as SvixWebhook } from 'svix';
 import { addClient, removeClient, broadcast } from "./sseManager";
 import { createServer, type Server } from "http";
 import { fileURLToPath } from 'url';
-import { randomUUID, randomBytes, createHash, createHmac, timingSafeEqual } from 'crypto';
+import { randomUUID, randomBytes, createHash } from 'crypto';
 import { z } from "zod";
 import { fromZonedTime } from 'date-fns-tz';
 
@@ -45,7 +45,8 @@ import {
 } from "@shared/videoJobDescription";
 import { shouldStripEmptyJobText } from "@shared/jobFieldPreserve";
 import { customerFacingInvoiceDescription } from "../client/src/lib/invoiceJobDescription";
-import { facebookGraphUrl, readFacebookPageAccessToken, redactFacebookSecrets } from "./config/facebookGraph";
+import { registerFacebookMessengerRoutes } from "./facebookMessengerRoutes";
+import { sendFacebookMessengerText } from "./services/facebookMessenger";
 import { checkFacebookConnection, loadFacebookPageReviews } from "./services/reviewsService";
 import { proposalAcceptLink, invoiceViewLink } from "@shared/customerLinks";
 import { getBusinessIdentity, getBrandColors } from "./businessIdentity";
@@ -839,35 +840,6 @@ function validateTwilioSignature(req: Request): boolean {
   }
 
   return validator;
-}
-
-// Verify Meta/Facebook's X-Hub-Signature-256 header: HMAC-SHA256 of the RAW
-// request body keyed with the app secret. Fails closed when FACEBOOK_APP_SECRET
-// is unset (Facebook inbound is otherwise dropped, so rejecting is correct).
-function verifyFacebookSignature(req: Request): boolean {
-  const appSecret = process.env.FACEBOOK_APP_SECRET;
-  if (!appSecret) {
-    console.warn('⚠️ FACEBOOK_APP_SECRET not set - rejecting Messenger webhook');
-    return false;
-  }
-  const header = (req.headers['x-hub-signature-256'] || req.headers['x-hub-signature']) as string | undefined;
-  if (!header || !header.startsWith('sha256=')) {
-    console.error('❌ Missing/invalid X-Hub-Signature-256 header');
-    return false;
-  }
-  const rawBody = (req as any).rawBody as Buffer | undefined;
-  if (!rawBody) {
-    console.error('❌ Raw body unavailable for Facebook signature check');
-    return false;
-  }
-  const expected = 'sha256=' + createHmac('sha256', appSecret).update(rawBody).digest('hex');
-  try {
-    const a = Buffer.from(header);
-    const b = Buffer.from(expected);
-    return a.length === b.length && timingSafeEqual(a, b);
-  } catch {
-    return false;
-  }
 }
 
 // ========================================
@@ -2340,6 +2312,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   ensureRoleTiersSeeded().catch((err) => {
     console.error('[startup] Role tier seed failed (will retry on first permission check):', err);
   });
+
+  // Facebook Page Messenger → unified inbox. Canonical path is
+  // /api/webhooks/facebook-messenger; legacy Meta callback URLs stay aliased.
+  registerFacebookMessengerRoutes(app);
 
   // ── Feature gates (Inflow plan entitlements) ──────────────────────────────
   // Lock premium feature areas to the right subscription tier. Path-prefix gates so
@@ -26271,145 +26247,7 @@ Transcription: ${transcriptText}`;
     }
   });
 
-  // Facebook Messenger webhook verification (required by Facebook)
-  app.get('/api/webhooks/messenger', (req: Request, res: Response) => {
-    const mode = req.query['hub.mode'];
-    const token = req.query['hub.verify_token'];
-    const challenge = req.query['hub.challenge'];
-    
-    const VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN || 'treemarkables_verify_token';
-    
-    if (mode === 'subscribe' && token === VERIFY_TOKEN) {
-      console.log('Facebook webhook verified');
-      res.status(200).send(challenge);
-    } else {
-      res.sendStatus(403);
-    }
-  });
-
-  // Facebook Messenger webhook - Receives incoming messages.
-  // GUARDED OFF: inbound Messenger DMs were filling the conversations
-  // inbox with spam, so the handler now acks Facebook (so they don't
-  // retry-bombard the endpoint) and stops before any conversation /
-  // notification is created. Re-enable by setting
-  // FACEBOOK_INBOUND_ENABLED=1 in the environment. The GET verify route
-  // above is left intact so Facebook keeps the page subscription healthy
-  // (still needed for Reviews fetching and outbound posting).
-  app.post('/api/webhooks/messenger', async (req: Request, res: Response) => {
-    if (process.env.FACEBOOK_INBOUND_ENABLED !== '1') {
-      console.log('💬 Facebook Messenger inbound disabled — acked and skipped');
-      res.sendStatus(200);
-      return;
-    }
-    // When re-enabled, still require a valid Meta signature before processing.
-    if (!verifyFacebookSignature(req)) {
-      return res.status(403).json({ error: 'Invalid webhook signature' });
-    }
-    try {
-      const { entry } = req.body;
-
-      if (!entry || !Array.isArray(entry)) {
-        res.sendStatus(200);
-        return;
-      }
-      
-      for (const item of entry) {
-        if (item.messaging) {
-          for (const event of item.messaging) {
-            const senderId = event.sender.id;
-            const recipientId = event.recipient.id;
-            const messageData = event.message;
-            
-            if (messageData && messageData.text) {
-              // Skip echo messages (messages we sent)
-              if (messageData.is_echo) {
-                console.log(`🔄 Skipping echo message`);
-                continue;
-              }
-              
-              console.log(`💬 Facebook message from ${senderId}: ${messageData.text}`);
-              
-              // Fetch sender's name from Facebook Graph API
-              let senderName = 'Facebook Messenger Enquiry';
-              const pageAccessToken = readFacebookPageAccessToken().token;
-              try {
-                if (pageAccessToken) {
-                  const userInfoResponse = await fetch(
-                    facebookGraphUrl(`${senderId}?fields=name&access_token=${pageAccessToken}`)
-                  );
-                  if (userInfoResponse.ok) {
-                    const userInfo = await userInfoResponse.json();
-                    if (userInfo.name) {
-                      senderName = userInfo.name;
-                    }
-                  }
-                }
-              } catch (error) {
-                const detail = error instanceof Error ? error.message : String(error);
-                console.error('Error fetching Facebook user info:', redactFacebookSecrets(detail, pageAccessToken));
-              }
-              
-              // Find existing conversation for this Facebook sender
-              let conversation = await notificationHelper.findExistingOpenConversation(senderId);
-              let isNewConversation = !conversation;
-              
-              if (conversation) {
-                // Update conversation title with real name if it's still generic
-                if (conversation.title === 'Facebook Messenger Enquiry' && senderName !== 'Facebook Messenger Enquiry') {
-                  await storage.updateConversation(conversation.id, { title: senderName });
-                  conversation.title = senderName;
-                }
-                console.log(`✅ Found existing open conversation for Facebook user ${senderId}, adding message to: ${conversation.id}`);
-                await notificationHelper.notifyConversationReply(
-                  { id: conversation.id, title: conversation.title, source: 'social', customerName: senderName },
-                  messageData.text
-                );
-              } else {
-                // Create new conversation if none exists for this sender
-                conversation = await storage.createConversation({
-                  title: senderName,
-                  status: 'open',
-                  source: 'social',
-                  priority: 'medium',
-                  lastMessageBy: 'customer'
-                });
-                isNewConversation = true;
-                
-                // Create notification bell entry for new Facebook conversation
-                await notificationHelper.createConversationNotification(conversation);
-                console.log(`✅ Created new conversation for Facebook user ${senderId}: ${conversation.id}`);
-              }
-              
-              // Save message to conversation
-              await storage.createConversationMessage({
-                conversationId: conversation.id,
-                type: 'message',
-                content: messageData.text,
-                direction: 'inbound',
-                fromContact: senderId,
-                platform: 'facebook_messenger',
-                externalId: messageData.mid
-              });
-              
-              // Update conversation with timestamp and unread count
-              await storage.updateConversation(conversation.id, {
-                lastMessageBy: 'customer',
-                lastMessageAt: new Date(),
-                unreadCount: (conversation.unreadCount || 0) + 1
-              } as any);
-              
-              console.log(`🔔 Notification handled for Facebook message in conversation ${conversation.id}`);
-            }
-          }
-        }
-      }
-      
-      res.sendStatus(200);
-    } catch (error) {
-      console.error('Error processing Facebook message:', error);
-      res.sendStatus(500);
-    }
-  });
+  // Facebook Messenger webhooks are registered by registerFacebookMessengerRoutes().
 
   // Contact form submission endpoint with Zod validation
   app.post('/api/contact', async (req: Request, res: Response) => {
@@ -26623,38 +26461,22 @@ Transcription: ${transcriptText}`;
           });
         }
       } else if (messagePlatform === 'facebook_messenger') {
-        // Send Facebook message
         try {
-          const pageAccessToken = readFacebookPageAccessToken().token;
-          
-          if (pageAccessToken) {
-            const response = await fetch(
-              facebookGraphUrl(`me/messages?access_token=${pageAccessToken}`),
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  recipient: { id: recipientContact },
-                  message: { text: content }
-                })
-              }
-            );
-            
-            if (response.ok) {
-              await storage.updateConversationMessage(message.id, {
-                deliveryStatus: 'delivered'
-              });
-              console.log(`💬 Facebook message sent to ${recipientContact}`);
-            } else {
-              await storage.updateConversationMessage(message.id, {
-                deliveryStatus: 'failed'
-              });
-            }
+          const sendResult = await sendFacebookMessengerText({
+            recipientPsid: recipientContact || '',
+            text: content,
+          });
+          if (sendResult.ok) {
+            await storage.updateConversationMessage(message.id, {
+              deliveryStatus: 'delivered',
+              ...(sendResult.messageId ? { externalId: sendResult.messageId } : {}),
+            });
+            console.log(`Facebook Messenger reply sent to ${recipientContact}`);
           } else {
-            console.warn('⚠️ Facebook Page Access Token not configured');
             await storage.updateConversationMessage(message.id, {
               deliveryStatus: 'failed'
             });
+            console.warn(`Failed to send Facebook Messenger reply: ${sendResult.error || 'unknown error'}`);
           }
         } catch (fbError) {
           console.error('Error sending Facebook message:', fbError);
@@ -35098,144 +34920,7 @@ Transcription: ${transcriptText}`;
     }
   });
 
-  // ─── Facebook Messenger Webhook ─────────────────────────────────────────────
-  // Shared verify handler — checks FACEBOOK_WEBHOOK_VERIFY_TOKEN or HERO_WEBHOOK_SECRET
-  const handleFacebookWebhookVerify = (req: Request, res: Response) => {
-    const mode      = req.query['hub.mode'];
-    const token     = req.query['hub.verify_token'];
-    const challenge = req.query['hub.challenge'];
-
-    const verifyToken = process.env.FACEBOOK_WEBHOOK_VERIFY_TOKEN;
-    if (mode === 'subscribe' && token === verifyToken) {
-      console.log('✅ Facebook Messenger webhook verified');
-      return res.status(200).send(challenge);
-    }
-    console.warn(`⚠️ Facebook Messenger webhook verification failed (token mismatch)`);
-    return res.sendStatus(403);
-  };
-
-  // GET: Facebook calls this to verify the webhook endpoint
-  app.get('/api/webhooks/facebook/messenger', handleFacebookWebhookVerify);
-  // Alias path (shorter URL registered in Meta Developer Console)
-  app.get('/api/webhooks/messenger', handleFacebookWebhookVerify);
-
-  // POST: Facebook sends message events here (both paths — /facebook/messenger is canonical, /messenger is alias)
-  app.post(['/api/webhooks/facebook/messenger', '/api/webhooks/messenger'], async (req: Request, res: Response) => {
-    // Verify Meta's X-Hub-Signature-256 (HMAC-SHA256 of the raw body with the
-    // app secret) BEFORE doing anything. Without this, anyone can forge a
-    // payload to inject leads, burn a GPT call per request, and trigger an
-    // outbound Graph API reply. Fail closed when the secret is unset.
-    if (!verifyFacebookSignature(req)) {
-      return res.status(403).json({ error: 'Invalid webhook signature' });
-    }
-
-    // Acknowledge immediately so Facebook doesn't retry
-    res.sendStatus(200);
-
-    try {
-      const body = req.body;
-      if (body.object !== 'page') return;
-
-      const PAGE_TOKEN = readFacebookPageAccessToken().token;
-      if (!PAGE_TOKEN) {
-        console.warn('⚠️ FACEBOOK_PAGE_ACCESS_TOKEN not set — cannot process Messenger webhook');
-        return;
-      }
-
-      for (const entry of (body.entry || [])) {
-        for (const event of (entry.messaging || [])) {
-          // Skip echoes (messages sent by the page itself)
-          if (!event.message || event.message.is_echo) continue;
-
-          const senderId   = event.sender?.id;
-          const messageText = event.message?.text || '';
-
-          if (!senderId || !messageText.trim()) continue;
-
-          console.log(`📨 Facebook Messenger message from PSID ${senderId}: ${messageText.substring(0, 80)}`);
-
-          // Fetch sender's name from Graph API
-          let senderName = '';
-          try {
-            const profileUrl = facebookGraphUrl(`${senderId}?fields=name&access_token=${PAGE_TOKEN}`);
-            const profileRes = await fetch(profileUrl);
-            if (profileRes.ok) {
-              const profile = await profileRes.json() as { name?: string };
-              senderName = profile.name || '';
-            }
-          } catch (err) {
-            const detail = err instanceof Error ? err.message : String(err);
-            console.warn('Could not fetch Facebook sender profile:', redactFacebookSecrets(detail, PAGE_TOKEN));
-          }
-
-          // Use AI to extract job details from the message
-          let extracted: { firstName?: string; lastName?: string; phone?: string; email?: string; address?: string; description?: string } = {};
-          try {
-            const aiResponse = await createChatCompletion(openai, {
-              messages: [
-                {
-                  role: 'system',
-                  content: 'You are a lead extraction assistant for a New Zealand field-service business. Extract structured information from Facebook messages. Respond ONLY with valid JSON — no markdown, no explanation.'
-                },
-                {
-                  role: 'user',
-                  content: `Extract lead details from this Facebook message. Return JSON with keys: firstName, lastName, phone, email, address, description (nature of the work), isJobInquiry (boolean).\n\nMessage:\n${messageText}\n\nSender name from profile: "${senderName}"`
-                }
-              ],
-              json: true,
-            });
-            extracted = JSON.parse(aiResponse.choices[0].message.content || '{}');
-          } catch (err) {
-            const failure = aiFailure(err, 'Could not read the Messenger message');
-            console.warn('AI extraction failed for Messenger message:', failure.message);
-          }
-
-          // Only create a lead if it looks like a genuine job inquiry
-          if (extracted.isJobInquiry !== false) {
-            const nameParts = senderName.split(' ');
-            const firstName = extracted.firstName || nameParts[0] || 'Facebook';
-            const lastName  = extracted.lastName  || nameParts.slice(1).join(' ') || 'Messenger';
-            const fullName  = `${firstName} ${lastName}`.trim();
-
-            try {
-              const lead = await storage.createPipelineLead({
-                name:             fullName,
-                phone:            extracted.phone   || '',
-                email:            extracted.email   || '',
-                address:          extracted.address || '',
-                serviceRequested: extracted.description || messageText,
-                source:           'facebook_messenger',
-                status:           'new',
-                urgency:          'medium',
-                notes:            `Facebook Messenger message:\n\n${messageText}`
-              });
-
-              console.log(`✅ Lead created from Facebook Messenger: ${lead.id} (${fullName})`);
-
-              // Auto-reply to the sender
-              try {
-                const replyUrl = facebookGraphUrl(`me/messages?access_token=${PAGE_TOKEN}`);
-                await fetch(replyUrl, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    recipient: { id: senderId },
-                    message:   { text: "Hi! Thanks for reaching out. We've received your message and will be in touch shortly!" }
-                  })
-                });
-              } catch (err) {
-                console.warn('Could not send Messenger auto-reply:', err);
-              }
-            } catch (err) {
-              console.error('Failed to create lead from Facebook Messenger:', err);
-            }
-          }
-        }
-      }
-    } catch (err) {
-      console.error('Error processing Facebook Messenger webhook:', err);
-    }
-  });
+  // Legacy Facebook Messenger webhook paths are aliased in registerFacebookMessengerRoutes().
 
   // ─── AI: Extract lead details from pasted Facebook message ──────────────────
   app.post('/api/ai/extract-facebook-message', async (req: Request, res: Response) => {

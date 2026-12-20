@@ -6226,7 +6226,11 @@ class DatabaseStorage implements IStorage {
       if (filters.status) conditions.push(eq(schema.conversations.status, filters.status));
       if (filters.priority) conditions.push(eq(schema.conversations.priority, filters.priority));
       if (filters.assignedTo) conditions.push(eq(schema.conversations.assignedTo, filters.assignedTo));
-      if (filters.source) conditions.push(eq(schema.conversations.source, filters.source));
+      if (filters.source === "facebook_messenger" || filters.source === "social") {
+        conditions.push(inArray(schema.conversations.source, ["facebook_messenger", "social"]));
+      } else if (filters.source) {
+        conditions.push(eq(schema.conversations.source, filters.source));
+      }
       if (filters.serviceType) conditions.push(eq(schema.conversations.serviceType, filters.serviceType));
       if (filters.search) {
         conditions.push(
