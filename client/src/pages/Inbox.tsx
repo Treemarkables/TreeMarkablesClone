@@ -55,6 +55,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { formatDistanceToNow } from "date-fns";
 import { LeadFormDialog } from "@/components/LeadFormDialog";
+import { formatWaitingLabel, type UnansweredItem } from "@shared/unansweredAlerts";
 
 // Form schema extending insertLeadSchema with required validation
 const createLeadFormSchema = insertLeadSchema.extend({
@@ -142,6 +143,19 @@ export default function Inbox() {
   });
 
   const conversations: Conversation[] = conversationsResponse?.data || [];
+
+  const { data: unansweredResponse } = useQuery({
+    queryKey: ["/api/unanswered-alerts"],
+    queryFn: async () => {
+      const response = await fetch("/api/unanswered-alerts");
+      if (!response.ok) throw new Error("Failed to fetch unanswered alerts");
+      return response.json() as Promise<{ success: boolean; data: { items: UnansweredItem[]; count: number } }>;
+    },
+  });
+  const unansweredItems = unansweredResponse?.data?.items || [];
+  const unansweredIds = new Set(
+    unansweredItems.map((item) => item.conversationId).filter((id): id is string => !!id),
+  );
 
   // AI extraction helper — fetches conversation messages then calls the extract endpoint
   const extractLeadData = async (conversation: Conversation) => {
@@ -397,12 +411,17 @@ export default function Inbox() {
       <div className="border-b p-3 sm:p-6 w-full">
         <div className="flex items-start justify-between gap-2 mb-4">
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold flex items-center gap-2 flex-wrap">
-              <MessageSquare className="h-6 w-6 text-primary" />
+            <h1 className="text-2xl font-bold flex flex-wrap items-center gap-2">
+              <MessageSquare className="h-6 w-6 text-primary shrink-0" />
               Conversations
               {unreadCount > 0 && (
-                <Badge variant="destructive" className="ml-2">
+                <Badge variant="destructive">
                   {unreadCount} unread
+                </Badge>
+              )}
+              {unansweredItems.length > 0 && (
+                <Badge variant="secondary" data-testid="badge-unanswered-count">
+                  {unansweredItems.length} need reply
                 </Badge>
               )}
             </h1>
@@ -421,6 +440,38 @@ export default function Inbox() {
             <span className="hidden sm:inline">Refresh</span>
           </Button>
         </div>
+
+        {unansweredItems.length > 0 && (
+          <div
+            className="mb-4 rounded-lg border border-border bg-card p-3 sm:p-4"
+            data-testid="banner-unanswered-inbox"
+          >
+            <p className="text-sm font-medium">
+              {unansweredItems.length === 1
+                ? "1 enquiry is waiting for a reply"
+                : `${unansweredItems.length} enquiries are waiting for a reply`}
+            </p>
+            <p className="text-sm text-muted-foreground mt-1">
+              These have sat past the reply SLA with no staff response. Open a thread to answer. Customers are not messaged automatically.
+            </p>
+            <ul className="mt-3 space-y-2">
+              {unansweredItems.slice(0, 5).map((item) => (
+                <li key={`${item.kind}-${item.id}`}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="w-full justify-between h-auto py-1 px-0 text-sm font-normal"
+                    onClick={() => setLocation(item.href)}
+                    data-testid={`unanswered-item-${item.id}`}
+                  >
+                    <span className="truncate">{item.title}</span>
+                    <span className="text-muted-foreground shrink-0">{formatWaitingLabel(item.waitingMinutes)}</span>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Filters */}
         <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
@@ -603,8 +654,8 @@ export default function Inbox() {
                       }
                     }}
                   >
-                    <div className="flex items-center justify-between gap-2 mb-1 min-w-0">
-                      <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-start justify-between gap-2 mb-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
                         <span className="shrink-0">{getSourceIcon(conversation.source || "email")}</span>
                         <h3
                           className={`text-sm font-medium truncate ${
@@ -615,6 +666,9 @@ export default function Inbox() {
                         >
                           {conversation.title}
                         </h3>
+                        {unansweredIds.has(conversation.id) && (
+                          <Badge variant="outline" className="shrink-0">Needs reply</Badge>
+                        )}
                       </div>
                       <span className="text-xs text-muted-foreground shrink-0">
                         {conversation.lastMessageAt
