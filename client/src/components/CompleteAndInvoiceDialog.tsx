@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest } from "@/lib/queryClient";
+import { requestAfterPhotoReminder } from "@/lib/jobPhotoReminderBus";
 import {
   extractInvoiceSource,
   pickInvoiceSourceDocument,
@@ -343,6 +344,7 @@ export function CompleteAndInvoiceDialog({
       });
 
       invalidate();
+      requestAfterPhotoReminder(jobId);
       setSentTo(outcome.emailedTo);
       if (alsoSendToXero) {
         setXeroOutcome(outcome.xero);

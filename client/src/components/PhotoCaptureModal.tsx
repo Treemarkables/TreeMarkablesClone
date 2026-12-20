@@ -14,6 +14,7 @@ import { Camera, Upload, X, Mic } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { compressImage } from "@/lib/imageCompression";
+import { diaryPhotoUrlsFromUpload } from "@shared/jobPhotoReminders";
 import { MicrophoneButton } from "@/components/MicrophoneButton";
 import { SpeechToQuote } from "@/components/SpeechToQuote";
 
@@ -35,6 +36,8 @@ interface PhotoCaptureModalProps {
   onUploaded?: () => void;
   /** Restrict file pickers to images (camera / tree-pin capture). */
   acceptImagesOnly?: boolean;
+  /** After a diary upload, tag the new photos Before or After on this job. */
+  photoRole?: "before" | "after";
 }
 
 export function PhotoCaptureModal({
@@ -45,6 +48,7 @@ export function PhotoCaptureModal({
   uploadUrl,
   onUploaded,
   acceptImagesOnly = false,
+  photoRole,
 }: PhotoCaptureModalProps) {
   const isCustomUpload = Boolean(uploadUrl);
   const isPendingMode = !jobId && !isCustomUpload && !!onPendingPhotos;
@@ -132,12 +136,30 @@ export function PhotoCaptureModal({
         throw err;
       }
     },
-    onSuccess: () => {
+    onSuccess: async (payload: unknown) => {
       if (jobId) {
         queryClient.invalidateQueries({
           queryKey: ["/api/jobs", jobId, "diary-timeline"],
         });
         queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
+        if (photoRole) {
+          const urls = diaryPhotoUrlsFromUpload(payload);
+          try {
+            for (const photoUrl of urls) {
+              await apiRequest("POST", `/api/jobs/${jobId}/photo-role`, {
+                photoUrl,
+                role: photoRole,
+              });
+            }
+            queryClient.invalidateQueries({ queryKey: ["/api/jobs", jobId, "photos"] });
+          } catch (error) {
+            toast({
+              title: "Photo uploaded, but the Before/After tag failed",
+              description: error instanceof Error ? error.message : "Open Photos and tag it there.",
+              variant: "destructive",
+            });
+          }
+        }
       }
       onUploaded?.();
       handleClose();
@@ -229,9 +251,19 @@ export function PhotoCaptureModal({
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-md" data-testid="dialog-photo-capture">
         <DialogHeader>
-          <DialogTitle>Add Photo</DialogTitle>
+          <DialogTitle>
+            {photoRole === "before"
+              ? "Add Before photo"
+              : photoRole === "after"
+                ? "Add After photo"
+                : "Add Photo"}
+          </DialogTitle>
           <DialogDescription>
-            Take a new photo or choose from your library
+            {photoRole === "before"
+              ? "Snap the site before work starts. These shots are tagged Before."
+              : photoRole === "after"
+                ? "Snap the finished site. These shots are tagged After."
+                : "Take a new photo or choose from your library"}
           </DialogDescription>
         </DialogHeader>
 

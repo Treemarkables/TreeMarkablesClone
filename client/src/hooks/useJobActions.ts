@@ -22,6 +22,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { requestAfterPhotoReminder } from "@/lib/jobPhotoReminderBus";
 
 export interface UseJobActionsOptions {
   /** Called on programmatic close paths (after a successful delete, after
@@ -60,6 +61,7 @@ export function useJobActions(jobId: string, opts: UseJobActionsOptions) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/jobs", jobId] });
       queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
+      requestAfterPhotoReminder(jobId);
     },
     onError: (err: Error) => {
       toast({ title: "Couldn't mark complete", description: err.message, variant: "destructive" });
