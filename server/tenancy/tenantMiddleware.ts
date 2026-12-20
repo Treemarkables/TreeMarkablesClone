@@ -39,6 +39,10 @@ const OWNER_PATHS = [
   // the handler, which stamps only the Treemarkables business. Do not widen
   // this to /api/integrations.
   "/api/integrations/email-jobs",
+  // Session-less Grok Bot / agent API. Auth is INFLOW_BOT_API_KEY in the
+  // handler, which scopes every query to INFLOW_BOT_BUSINESS_ID (Treemarkables
+  // when that env is unset). Do not widen this past /api/bot.
+  "/api/bot",
   "/api/auth/login",
   "/api/auth/logout",
   "/api/auth/dev-test-login",
