@@ -72,7 +72,6 @@ const jobFormSchema = z
     jobContactPhone: z.string().optional(),
     billingContactPhone: z.string().optional(),
     billingContactMobile: z.string().optional(),
-    leadSource: z.string().optional(),
   })
   .refine(
     (data) => {
@@ -152,9 +151,10 @@ export function ServiceJobForm({
       jobContactPhone: "",
       billingContactPhone: "",
       billingContactMobile: "",
-      leadSource: "",
     },
   });
+  const [leadSource, setLeadSource] = useState("");
+  const leadSourceRef = useRef("");
   const [leadSourcePromptOpen, setLeadSourcePromptOpen] = useState(false);
   const pendingCreateRef = useRef<JobFormData | null>(null);
 
@@ -222,7 +222,7 @@ export function ServiceJobForm({
         assignedTeam: [],
         equipment: [],
         specialInstructions: "",
-        leadSource: data.leadSource || undefined,
+        leadSource: leadSourceRef.current || undefined,
       };
 
       const response = await apiRequest("POST", "/api/jobs", jobData);
@@ -265,7 +265,7 @@ export function ServiceJobForm({
   };
 
   const onSubmit = (data: JobFormData) => {
-    if (!data.leadSource) {
+    if (!leadSource) {
       pendingCreateRef.current = data;
       setLeadSourcePromptOpen(true);
       return;
@@ -628,31 +628,28 @@ export function ServiceJobForm({
                     )}
                   />
 
-                  <FormField
-                    control={form.control}
-                    name="leadSource"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Lead Source</FormLabel>
-                        <FormControl>
-                          <select
-                            value={field.value || ""}
-                            onChange={(e) => field.onChange(e.target.value)}
-                            className="w-full appearance-none bg-card border border-border rounded-lg pl-3 pr-8 py-2.5 text-[14px] font-semibold text-foreground outline-none focus:ring-2 focus:ring-ring"
-                            data-testid="select-lead-source"
-                          >
-                            {!field.value ? <option value="">Select source</option> : null}
-                            {leadSourceSelectOptions(field.value).map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium" htmlFor="service-job-lead-source">
+                      Lead Source
+                    </label>
+                    <select
+                      id="service-job-lead-source"
+                      value={leadSource}
+                      onChange={(e) => {
+                        leadSourceRef.current = e.target.value;
+                        setLeadSource(e.target.value);
+                      }}
+                      className="w-full appearance-none bg-card border border-border rounded-lg pl-3 pr-8 py-2.5 text-[14px] font-semibold text-foreground outline-none focus:ring-2 focus:ring-ring"
+                      data-testid="select-lead-source"
+                    >
+                      {!leadSource ? <option value="">Select source</option> : null}
+                      {leadSourceSelectOptions(leadSource).map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <FormField
@@ -1218,9 +1215,10 @@ export function ServiceJobForm({
           const pending = pendingCreateRef.current;
           setLeadSourcePromptOpen(false);
           pendingCreateRef.current = null;
-          form.setValue("leadSource", value);
+          leadSourceRef.current = value;
+          setLeadSource(value);
           if (pending) {
-            createJobMutation.mutate({ ...pending, leadSource: value });
+            createJobMutation.mutate(pending);
           }
         }}
         onSkip={() => {

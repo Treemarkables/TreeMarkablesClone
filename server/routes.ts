@@ -4331,10 +4331,12 @@ Sitemap: https://www.treemarkables.co.nz/sitemap.xml`);
         metricsStartDate: new Date(),
         jobContactPhone: isMobileNumber ? '' : (phone || ''),
         jobContactMobile: isMobileNumber ? (phone || '') : '',
-        ...clipJobAttribution({
-          ...carriedAttribution,
-          sourceConversationId: conversationId || carriedAttribution.sourceConversationId,
-        }),
+        ...Object.fromEntries(
+          Object.entries(clipJobAttribution({
+            ...carriedAttribution,
+            sourceConversationId: conversationId || carriedAttribution.sourceConversationId,
+          })).filter(([, value]) => value != null),
+        ),
       };
       Object.assign(jobData, fillEmptyJobContactFromSources(jobData, [
         { name, email, phone },
@@ -26098,7 +26100,6 @@ Transcription: ${transcriptText}`;
             source: isForwardingAddress ? 'email_forwarded' : 'email',
             priority: 'medium',
             lastMessageBy: 'customer',
-            lastMessageAt: new Date()
           });
 
           // Create notification bell entry for new email conversation
@@ -26502,7 +26503,6 @@ Transcription: ${transcriptText}`;
         serviceType: serviceType,
         urgency: urgency,
         lastMessageBy: 'customer',
-        lastMessageAt: new Date()
       });
       
       // Create notification bell entry

@@ -866,7 +866,12 @@ export interface IStorage {
     search?: string;
     limit?: number;
     offset?: number;
-  }): Promise<Conversation[]>;
+  }): Promise<Array<Conversation & {
+    customerName?: string | null;
+    customerEmail?: string | null;
+    customerPhone?: string | null;
+    senderContact?: string | null;
+  }>>;
   getConversationsByLead(leadId: string): Promise<Conversation[]>;
   getConversationsByCustomer(customerId: string): Promise<Conversation[]>;
   convertConversationToQuote(id: string, quoteId: string): Promise<Conversation>;
@@ -6203,7 +6208,12 @@ class DatabaseStorage implements IStorage {
     search?: string;
     limit?: number;
     offset?: number;
-  }): Promise<Conversation[]> {
+  }): Promise<Array<Conversation & {
+    customerName?: string | null;
+    customerEmail?: string | null;
+    customerPhone?: string | null;
+    senderContact?: string | null;
+  }>> {
     const conditions: any[] = [];
 
     // Session-less callers (webhooks under runWithBusiness) ride the owner
@@ -6280,7 +6290,7 @@ class DatabaseStorage implements IStorage {
       customerEmail: row.customerEmail,
       customerPhone: row.customerPhone || row.customerMobile,
       senderContact: row.senderContact
-    })) as Conversation[];
+    }));
   }
 
   async getConversationsByLead(leadId: string): Promise<Conversation[]> {

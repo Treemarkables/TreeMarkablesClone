@@ -3292,7 +3292,10 @@ export const insertConversationSchema = createInsertSchema(conversations).omit({
   updatedAt: true
 });
 
-export const updateConversationSchema = insertConversationSchema.partial();
+export const updateConversationSchema = insertConversationSchema.partial().extend({
+  lastMessageAt: z.date().optional().nullable(),
+  unreadCount: z.number().optional().nullable(),
+});
 
 export const insertConversationMessageSchema = createInsertSchema(conversationMessages).omit({
   id: true,

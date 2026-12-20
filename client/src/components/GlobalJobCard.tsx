@@ -4327,7 +4327,12 @@ The Treemarkables Team`;
       console.log("Form data after safety fix:", formData);
     }
 
-    const currentLeadSource = (form.getValues("leadSource") || editingJob?.leadSource || "").trim();
+    const formLeadSource = form.getValues("leadSource");
+    const currentLeadSource = (
+      (typeof formLeadSource === "string" ? formLeadSource : "") ||
+      editingJob?.leadSource ||
+      ""
+    ).trim();
     if (
       !currentLeadSource &&
       (mode === "create" || promptLeadSourceIfEmpty) &&
@@ -4634,7 +4639,11 @@ The Treemarkables Team`;
 
     const formData = form.getValues();
 
-    const currentLeadSource = (formData.leadSource || editingJob?.leadSource || "").trim();
+    const currentLeadSource = (
+      (typeof formData.leadSource === "string" ? formData.leadSource : "") ||
+      editingJob?.leadSource ||
+      ""
+    ).trim();
     if (
       !currentLeadSource &&
       (mode === "create" || promptLeadSourceIfEmpty) &&
@@ -4752,7 +4761,7 @@ The Treemarkables Team`;
 
   // Handle dialog close - save pending changes before closing
   const applyLeadSourcePick = async (value: StandardLeadSource) => {
-    form.setValue("leadSource", value, { shouldDirty: true });
+    form.setValue("leadSource", value as never, { shouldDirty: true });
     const jobIdToPatch = editingJob?.id || createdJobId || jobId;
     if (jobIdToPatch) {
       try {
@@ -4777,8 +4786,14 @@ The Treemarkables Team`;
     next?.();
   };
 
-  const currentJobLeadSource = () =>
-    (form.getValues("leadSource") || editingJob?.leadSource || "").trim();
+  const currentJobLeadSource = () => {
+    const formLeadSource = form.getValues("leadSource");
+    return (
+      (typeof formLeadSource === "string" ? formLeadSource : "") ||
+      editingJob?.leadSource ||
+      ""
+    ).trim();
+  };
 
   // Handle dialog close - save pending changes before closing
   const handleDialogClose = (open: boolean) => {
@@ -7624,7 +7639,7 @@ The Treemarkables Team`;
                                         <SelectValue placeholder="Select source" />
                                       </SelectTrigger>
                                       <SelectContent>
-                                        {leadSourceSelectOptions(field.value).map((option) => (
+                                        {leadSourceSelectOptions(typeof field.value === "string" ? field.value : "").map((option) => (
                                           <SelectItem key={option.value} value={option.value}>
                                             {option.label}
                                           </SelectItem>
@@ -10984,7 +10999,9 @@ The Treemarkables Team`;
                   ? carriedInvoiceDescription
                   : invoiceJobDescriptionFromDraft(
                       readJobDescriptionDraft(editingJob.id),
-                      form.getValues("description"),
+                      typeof form.getValues("description") === "string"
+                        ? form.getValues("description")
+                        : editingJob.description,
                       editingJob.description,
                     ),
               notes: form.getValues("notes") ?? editingJob.notes,
