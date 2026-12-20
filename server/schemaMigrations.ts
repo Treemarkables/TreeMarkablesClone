@@ -1453,6 +1453,26 @@ const MIGRATIONS: Migration[] = [
       `ALTER TABLE business_settings ADD COLUMN IF NOT EXISTS voice_agent_calendar_id text DEFAULT 'primary'`,
     ],
   },
+  {
+    // Website UTM / click-ID attribution. Nullable, no backfill. Same SQL as
+    // migrations/manual/20261220_jobs_attribution.sql. conversations.lead_source
+    // stores the mapped standard key; conversations.attribution stores the
+    // validated enquiry payload for staff carry-through onto the job card.
+    name: "jobs-conversations-attribution",
+    statements: [
+      `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS utm_source text`,
+      `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS utm_medium text`,
+      `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS utm_campaign text`,
+      `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS utm_content text`,
+      `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS utm_term text`,
+      `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS gclid text`,
+      `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS fbclid text`,
+      `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS landing_page_url text`,
+      `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS source_conversation_id varchar`,
+      `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS lead_source text`,
+      `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS attribution jsonb`,
+    ],
+  },
 ];
 
 function textOrNull(value: unknown): string | null {
