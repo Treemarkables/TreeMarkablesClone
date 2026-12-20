@@ -18,7 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
-- Lead source + UTM attribution — branch `cursor/lead-source-attribution-52f9` — 2026-12-20 — Standardise jobs.lead_source to 8 keys, capture UTM/click IDs on enquiry, carry attribution onto the job card. Additive schema via boot migration. GDC handling unchanged. Do not merge — main autodeploys.
+- Lead source + UTM attribution — branch `cursor/lead-source-attribution-52f9` — 2026-12-20 — Standardise jobs.lead_source to 8 keys, capture UTM/click IDs on enquiry, carry attribution onto the job card. Additive schema via boot migration. GDC handling unchanged. Do not merge — main autodeploys. [PR #700]
 - AI receptionist — branch `cursor/ai-receptionist-upgrade-d7e1` — 2026-12-20 — Per-business AI receptionist: missed-call and after-hours answer modes, Google Calendar site-visit booking (not dispatch), urgent SMS, post-call logging/recording/SMS, settings UI. Schema via boot migration. Do not merge — main autodeploys. [PR #699]
 - Meta Pixel — branch `cursor/meta-pixel-install-f539` — 2026-12-19 — Install Meta Pixel 1982874188880996 on Treemarkables marketing HTML for website-visitor retargeting and quote Lead events. SPA PageView, CSP allowlist. No schema. Do not merge — main autodeploys. [PR #696]
 - Job delete diary photos — branch `cursor/job-delete-diary-photos-7134` — 2026-12-19 — Job delete (single and bulk) fails when photos/videos/call records still point at job_diary_entries. Reorder child deletes so FK constraints succeed. No schema. Do not merge — main autodeploys. [PR #695]
