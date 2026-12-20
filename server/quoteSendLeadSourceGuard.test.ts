@@ -92,9 +92,11 @@ describe("quote send routes enforce the lead-source gate", () => {
     const sendQuoteSlice = routes.slice(sendQuote, sendQuote + 4500);
     const emailsSlice = routes.slice(emailsSend, emailsSend + 3500);
     const smsSlice = routes.slice(smsSend, smsSend + 2500);
+    const diarySms = readFileSync(new URL("./jobDiarySend.ts", import.meta.url), "utf8");
     assert.match(sendEmailSlice, /rejectQuoteSendIfLeadSourceMissing/);
     assert.match(sendQuoteSlice, /rejectQuoteSendIfLeadSourceMissing/);
     assert.match(emailsSlice, /rejectQuoteSendIfLeadSourceMissing/);
-    assert.match(smsSlice, /rejectQuoteSendIfLeadSourceMissing/);
+    assert.match(smsSlice, /sendDiarySms/);
+    assert.match(diarySms, /rejectQuoteSendIfLeadSourceMissing/);
   });
 });
