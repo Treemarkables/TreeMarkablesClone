@@ -19,7 +19,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { PhotoCaptureModal } from "@/components/PhotoCaptureModal";
-import { useToast } from "@/hooks/use-toast";
 import {
   JOB_PHOTO_REMINDER_EVENT,
   notifyAfterPhotoReminderDone,
@@ -51,7 +50,6 @@ type RunningTimer = {
 };
 
 export function JobPhotoReminderHost({ jobId }: { jobId: string }) {
-  const { toast } = useToast();
   const queryClient = useQueryClient();
   const [afterOpen, setAfterOpen] = useState(false);
   const [captureRole, setCaptureRole] = useState<"before" | "after" | null>(null);
@@ -161,17 +159,12 @@ export function JobPhotoReminderHost({ jobId }: { jobId: string }) {
       ) {
         saveNudgeState(jobId, { lastNudgeAt: Date.now(), dismissed: false });
         setNudgeVisible(true);
-        toast({
-          title: "Before & After photos",
-          description: photoReminderStatusLabel(status),
-          duration: 12_000,
-        });
       }
     };
     tick();
-    const id = window.setInterval(tick, 15_000);
+    const id = window.setInterval(tick, 5_000);
     return () => window.clearInterval(id);
-  }, [jobId, status, timerRunning, timerStartedAt, toast]);
+  }, [jobId, status, timerRunning, timerStartedAt]);
 
   const bannerVisible = shouldShowRunningBanner(timerRunning, status);
   const nextRole = missingPhotoRole(status);
@@ -188,7 +181,8 @@ export function JobPhotoReminderHost({ jobId }: { jobId: string }) {
           className="mx-3 mb-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-50"
           data-testid="banner-photo-reminder"
         >
-          <div className="flex items-start gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+            <div className="flex min-w-0 flex-1 items-start gap-2">
             <Camera className="mt-0.5 h-4 w-4 flex-shrink-0" />
             <div className="min-w-0 flex-1">
               <div className="text-sm font-semibold">Before & After photos</div>
@@ -217,10 +211,11 @@ export function JobPhotoReminderHost({ jobId }: { jobId: string }) {
                 </span>
               </div>
             </div>
+            </div>
             {nextRole && (
               <Button
                 size="sm"
-                className="h-9 flex-shrink-0"
+                className="h-11 w-full sm:h-9 sm:w-auto sm:flex-shrink-0"
                 onClick={() => openCapture(nextRole)}
                 data-testid="button-photo-reminder-upload"
               >

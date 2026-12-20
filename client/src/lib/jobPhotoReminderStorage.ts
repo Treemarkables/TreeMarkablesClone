@@ -44,12 +44,26 @@ export function dismissStartReminder(jobId: string): void {
   writeStartReminderDismissed(sessionReminderStore(), jobId);
 }
 
+function nudgeDismissedKey(jobId: string): string {
+  return `job-photo-reminder:nudge-dismissed:${jobId}`;
+}
+
 export function loadNudgeState(jobId: string): PhotoReminderNudgeState {
-  return readNudgeState(localReminderStore(), jobId);
+  const stored = readNudgeState(localReminderStore(), jobId);
+  return {
+    lastNudgeAt: stored.lastNudgeAt,
+    dismissed: sessionReminderStore().getItem(nudgeDismissedKey(jobId)) === "1",
+  };
 }
 
 export function saveNudgeState(jobId: string, state: PhotoReminderNudgeState): void {
-  writeNudgeState(localReminderStore(), jobId, state);
+  writeNudgeState(localReminderStore(), jobId, {
+    lastNudgeAt: state.lastNudgeAt,
+    dismissed: false,
+  });
+  if (state.dismissed) {
+    sessionReminderStore().setItem(nudgeDismissedKey(jobId), "1");
+  }
 }
 
 export function currentNudgeIntervalMs(): number {

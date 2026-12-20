@@ -178,6 +178,12 @@ describe("photo reminder storage", () => {
     assert.deepEqual(readNudgeState(store, "job-2"), { lastNudgeAt: null, dismissed: false });
   });
 
+  it("keeps last nudge time in the long-lived store payload", () => {
+    const store = memoryStore();
+    writeNudgeState(store, "job-1", { lastNudgeAt: 99, dismissed: false });
+    assert.equal(readNudgeState(store, "job-1").lastNudgeAt, 99);
+  });
+
   it("reads uploaded diary photo URLs from the existing diary-photos payload", () => {
     assert.deepEqual(
       diaryPhotoUrlsFromUpload({
