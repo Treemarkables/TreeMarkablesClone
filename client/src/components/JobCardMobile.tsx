@@ -88,6 +88,7 @@ import { ProgressRecapDialog } from "@/components/ProgressRecapDialog";
 import { ShareTimelineDialog } from "@/components/ShareTimelineDialog";
 import { openPhotoReport } from "@/lib/openPhotoReport";
 import { EmailComposerModal } from "@/components/EmailComposerModal";
+import { JobPhotoReminderHost } from "@/components/JobPhotoReminderHost";
 
 export type JobCardMobileTab =
   | "details"
@@ -450,6 +451,8 @@ export function JobCardMobile({
         job={emailJobClockFromRecord(job)}
         className="px-4 pb-2 text-sm text-muted-foreground"
       />
+
+      <JobPhotoReminderHost jobId={jobId} />
 
       {job && (
         <div className="px-4 pb-2" data-testid="job-card-mobile-risk">

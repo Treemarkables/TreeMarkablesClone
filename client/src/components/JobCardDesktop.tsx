@@ -117,6 +117,7 @@ import { invoicePrintTarget } from "@/lib/printInvoice";
 import { usePrintInvoice } from "@/hooks/usePrintInvoice";
 import { EmailComposerModal } from "@/components/EmailComposerModal";
 import { moreMenuPress } from "@/components/jobCardMoreMenu";
+import { JobPhotoReminderHost } from "@/components/JobPhotoReminderHost";
 
 export type JobCardDesktopTab =
   | "details"
@@ -612,6 +613,8 @@ export function JobCardDesktop({
           className="px-6 pb-2 text-sm text-muted-foreground"
         />
         </div>
+
+        <JobPhotoReminderHost jobId={jobId} />
 
         {/* ── Split-screen body ── */}
         <div
