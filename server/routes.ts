@@ -4342,8 +4342,17 @@ Sitemap: https://www.treemarkables.co.nz/sitemap.xml`);
         { name, email, phone },
         { name: customer.name, email: customer.email, phone: customer.phone, mobile: customer.mobile },
       ]));
+
+      const parsedLeadJob = insertJobSchema.safeParse(jobData);
+      if (!parsedLeadJob.success) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid lead job data',
+          errors: parsedLeadJob.error.errors,
+        });
+      }
       
-      const job = await storage.createJob(jobData);
+      const job = await storage.createJob(parsedLeadJob.data);
 
       // Mark the source conversation as converted if one was provided
       if (conversationId) {
