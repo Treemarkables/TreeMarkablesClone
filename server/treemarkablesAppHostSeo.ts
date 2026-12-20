@@ -16,7 +16,20 @@
  *
  * A staff session cookie also skips the 301, so a logged-in full page load
  * of a marketing URL stays in the app. Googlebot does not send that cookie.
- * Those responses, and `/`, carry X-Robots-Tag: noindex plus a canonical to www.
+ *
+ * Every response on this host carries `X-Robots-Tag: noindex, nofollow`.
+ * HTML also gets `<meta name="robots" content="noindex, nofollow">`. `/` and
+ * leftover marketing HTML keep a canonical to the matching www URL.
+ *
+ * robots.txt on this host stays crawlable (no `Disallow: /`) and omits the
+ * www Sitemap line, so Googlebot can fetch pages, see noindex, and drop them.
+ * Blocking crawl would leave URLs indexed as "Indexed, though blocked by
+ * robots.txt".
+ *
+ * Host detection uses Host, then X-Forwarded-Host when Host is a platform
+ * name such as plankton-app.ondigitalocean.app. A custom Host of
+ * app.treemarkables.co.nz, www, or app.inflowapp.co.nz wins over a forwarded
+ * value. Hostnames are lowercased and the port is stripped.
  *
  * http://www.treemarkables.co.nz → https://www.treemarkables.co.nz is outside
  * this repo. Checked 18 Nov 2026: that URL 301s at Cloudflare (HTML body
@@ -36,20 +49,25 @@ import {
   TREEMARKABLES_WWW_ORIGIN,
   isAppHostMarketingRedirectPath,
   isTreemarkablesAppHostName,
+  isTreemarkablesPublicPath,
   normalisePublicPath,
   retiredMarketingRedirectPath,
 } from "../shared/treemarkablesMarketingPaths";
+
+export const APP_HOST_ROBOTS_TAG = "noindex, nofollow";
 
 const NOINDEX_MARK = "<!-- app-host-noindex -->";
 
 const APP_HOST_ROBOTS_HEADER = [
   "# app.treemarkables.co.nz is the staff app, including the iOS shell.",
   "# Public tree-care pages 301 to https://www.treemarkables.co.nz.",
+  "# Crawling stays allowed so Googlebot can read X-Robots-Tag: noindex, nofollow.",
   "# This file does not advertise that site's sitemap.",
   "",
 ].join("\n");
 
 const APP_HOST_ROBOTS_FALLBACK = `${APP_HOST_ROBOTS_HEADER}User-agent: *
+Allow: /
 Disallow: /api/
 Disallow: /login
 Disallow: /dashboard
@@ -137,12 +155,17 @@ function upsertCanonical(html: string, href: string): string {
   return html.replace(/<\/head>/i, `    ${tag}\n  </head>`);
 }
 
-/** First HTML byte on the app host: noindex, and point Google at the www URL. */
-export function applyAppHostNoindex(html: string, canonicalUrl: string): string {
+function shouldCanonicaliseAppHostPath(pathname: string): boolean {
+  const path = normalisePublicPath(pathname);
+  return path === "/" || isTreemarkablesPublicPath(path);
+}
+
+/** First HTML byte on the app host: noindex, nofollow, and optionally point Google at www. */
+export function applyAppHostNoindex(html: string, canonicalUrl?: string): string {
   if (!looksLikeHtmlDocument(html)) return html;
   if (html.includes(NOINDEX_MARK)) return html;
-  let next = upsertMetaRobots(html, "noindex, follow");
-  next = upsertCanonical(next, canonicalUrl);
+  let next = upsertMetaRobots(html, APP_HOST_ROBOTS_TAG);
+  if (canonicalUrl) next = upsertCanonical(next, canonicalUrl);
   if (!next.includes(NOINDEX_MARK)) {
     next = next.replace(/<\/head>/i, `    ${NOINDEX_MARK}\n  </head>`);
   }
@@ -165,7 +188,7 @@ function invokeSendFileCallback(optionsOrCb: unknown, maybeCb: unknown, err?: Er
   }
 }
 
-function interceptHtml(res: Response, canonicalUrl: string): void {
+function interceptHtml(res: Response, canonicalUrl: string | undefined): void {
   const originalSend = res.send.bind(res);
   const originalSendFile = res.sendFile.bind(res);
   const originalEnd = res.end.bind(res);
@@ -220,6 +243,8 @@ export function createTreemarkablesAppHostSeoMiddleware(options?: { robotsTxt?: 
     const host = hostFromHeaders(req.headers, req.hostname);
     if (!isTreemarkablesAppHostName(host)) return next();
 
+    res.setHeader("X-Robots-Tag", APP_HOST_ROBOTS_TAG);
+
     const method = (req.method || "GET").toUpperCase();
     const pathOnly = (req.path || "/").split("?")[0] || "/";
     const originalUrl = req.originalUrl || pathOnly;
@@ -231,7 +256,6 @@ export function createTreemarkablesAppHostSeoMiddleware(options?: { robotsTxt?: 
       res.status(200);
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
-      res.setHeader("X-Robots-Tag", "noindex");
       if (method === "HEAD") {
         res.end();
         return;
@@ -251,14 +275,10 @@ export function createTreemarkablesAppHostSeoMiddleware(options?: { robotsTxt?: 
       return;
     }
 
-    const normalised = normalisePublicPath(pathOnly);
-    const indexableMarketingLeftInPlace =
-      (method === "GET" || method === "HEAD") &&
-      (normalised === "/" || isAppHostMarketingRedirectPath(pathOnly));
-    if (indexableMarketingLeftInPlace) {
-      res.setHeader("X-Robots-Tag", "noindex, follow");
-      interceptHtml(res, appHostCanonicalUrl(pathOnly));
-    }
+    const canonicalUrl = shouldCanonicaliseAppHostPath(pathOnly)
+      ? appHostCanonicalUrl(pathOnly)
+      : undefined;
+    interceptHtml(res, canonicalUrl);
 
     next();
   };
