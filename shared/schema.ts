@@ -1648,6 +1648,18 @@ export const businessSettings = pgTable("business_settings", {
   voiceAgentVoice: text("voice_agent_voice").default("marin"), // OpenAI Realtime voice id
   voiceAgentExtraInstructions: text("voice_agent_extra_instructions").default(""),
   voiceAgentMaxMinutes: integer("voice_agent_max_minutes").default(10),
+  // AI Receptionist (per-business). Default answer mode `ivr` keeps the
+  // existing press-1 / press-2 menu until a business opts into missed-call
+  // or always-on receptionist routing.
+  voiceAgentAnswerMode: text("voice_agent_answer_mode").default("ivr"), // ivr | missed_after_hours | always | off
+  voiceAgentTimezone: text("voice_agent_timezone").default("Pacific/Auckland"),
+  voiceAgentBusinessHours: jsonb("voice_agent_business_hours").$type<Record<string, { enabled: boolean; start: string; end: string }>>().default(sql`'{"sun":{"enabled":false,"start":"08:00","end":"17:00"},"mon":{"enabled":true,"start":"08:00","end":"17:00"},"tue":{"enabled":true,"start":"08:00","end":"17:00"},"wed":{"enabled":true,"start":"08:00","end":"17:00"},"thu":{"enabled":true,"start":"08:00","end":"17:00"},"fri":{"enabled":true,"start":"08:00","end":"17:00"},"sat":{"enabled":false,"start":"08:00","end":"17:00"}}'::jsonb`),
+  voiceAgentQuoteHours: jsonb("voice_agent_quote_hours").$type<Record<string, { enabled: boolean; start: string; end: string }>>().default(sql`'{"sun":{"enabled":false,"start":"08:00","end":"17:00"},"mon":{"enabled":true,"start":"08:00","end":"17:00"},"tue":{"enabled":true,"start":"08:00","end":"17:00"},"wed":{"enabled":true,"start":"08:00","end":"17:00"},"thu":{"enabled":true,"start":"08:00","end":"17:00"},"fri":{"enabled":true,"start":"08:00","end":"17:00"},"sat":{"enabled":false,"start":"08:00","end":"17:00"}}'::jsonb`),
+  voiceAgentSlotMinutes: integer("voice_agent_slot_minutes").default(30),
+  voiceAgentTravelBufferMinutes: integer("voice_agent_travel_buffer_minutes").default(15),
+  voiceAgentUrgentAlertPhone: text("voice_agent_urgent_alert_phone").default(""),
+  voiceAgentServiceAreaNote: text("voice_agent_service_area_note").default(""),
+  voiceAgentCalendarId: text("voice_agent_calendar_id").default("primary"),
 
   // Shared AI knowledge document — business facts (services, service area,
   // policies, FAQs) injected into every AI prompt via buildBusinessKnowledgeBlock()
@@ -1716,6 +1728,23 @@ export const insertBusinessSettingsSchema = createInsertSchema(businessSettings)
   voiceAgentGreeting: z.string().max(500).optional(),
   voiceAgentExtraInstructions: z.string().max(2000).optional(),
   voiceAgentMaxMinutes: z.number().int().min(2).max(30).optional(),
+  voiceAgentAnswerMode: z.enum(["ivr", "missed_after_hours", "always", "off"]).optional(),
+  voiceAgentTimezone: z.string().max(80).optional(),
+  voiceAgentBusinessHours: z.record(z.object({
+    enabled: z.boolean(),
+    start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24h HH:MM format"),
+    end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24h HH:MM format"),
+  })).optional(),
+  voiceAgentQuoteHours: z.record(z.object({
+    enabled: z.boolean(),
+    start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24h HH:MM format"),
+    end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24h HH:MM format"),
+  })).optional(),
+  voiceAgentSlotMinutes: z.number().int().min(15).max(120).optional(),
+  voiceAgentTravelBufferMinutes: z.number().int().min(0).max(120).optional(),
+  voiceAgentUrgentAlertPhone: z.string().max(50).optional(),
+  voiceAgentServiceAreaNote: z.string().max(1000).optional(),
+  voiceAgentCalendarId: z.string().max(200).optional(),
   aiKnowledge: z.string().max(20000).optional(),
 });
 

@@ -28,6 +28,8 @@ import { buildBusinessKnowledgeBlock } from "../aiKnowledge";
 import { getTradePreset } from "../trades/presets";
 import { getTwilioClient } from "./twilioClient";
 import { processVoiceAgentCall, type CapturedLead, type TranscriptTurn } from "./voiceAgentLead";
+import { bookSiteVisit, checkSiteVisitSlots } from "./voiceReceptionistCalendar";
+import { sendReceptionistSms } from "./voiceReceptionistSms";
 import type { BusinessSettings } from "@shared/schema";
 
 const STREAM_TOKEN_TTL_MS = 5 * 60 * 1000;
@@ -79,25 +81,27 @@ function buildAgentInstructions(settings: BusinessSettings | null, callerPhone: 
   const identity = getBusinessIdentity(settings);
   const preset = getTradePreset(settings?.industry);
   const extra = (settings?.voiceAgentExtraInstructions || "").trim();
+  const serviceArea = (settings?.voiceAgentServiceAreaNote || "").trim();
   return [
-    `You are the friendly phone assistant for ${identity.name}, a New Zealand ${identity.discipline} business. You are speaking with a caller who pressed 1 for a quick quote. Speak naturally and concisely — this is a phone call, so keep each reply to one or two short sentences. Use New Zealand English.`,
+    `You are the friendly phone receptionist for ${identity.name}, a New Zealand ${identity.discipline} business. Speak naturally and concisely — this is a phone call, so keep each reply to one or two short sentences. Use New Zealand English.`,
     ``,
-    `Your job is to gather the details ${identity.ownerName} needs to prepare a quote. Work through these one at a time (don't interrogate — keep it conversational):`,
+    `Your job is to take the enquiry, collect the details ${identity.ownerName || "the owner"} needs, and book a site visit when it is safe to do so. Work through these one at a time (don't interrogate — keep it conversational):`,
     `1. The caller's name.`,
-    `2. The address of the property where the work is needed (street, suburb, town).`,
-    `3. What work they need done. Relevant terms for this trade: ${preset.aiVocabulary}.`,
-    `4. Details of the job — for example how many trees, roughly how big, species if known.`,
-    `5. Access — can a truck or machinery get close, or is it tight access?`,
-    `6. How urgent it is (emergency, this week, whenever suits).`,
-    `7. Preferred timing for the work or for a site visit.`,
-    `8. Anything else they'd like ${identity.ownerName} to know.`,
+    `2. Confirm the best phone number. The caller ID is ${callerPhone || "unknown"}. Confirm it is the best number to reach them on — do not ask them to read out their number unless they say it isn't.`,
+    `3. The site address (street, suburb, town).`,
+    `4. A clear description of what they need done. Relevant terms for this trade: ${preset.aiVocabulary}.`,
+    `5. Access, urgency, and anything else ${identity.ownerName || "the owner"} should know.`,
     ``,
     `Rules:`,
-    `- NEVER give a price, estimate, price range, or guess at cost — not even a rough idea. If asked, say ${identity.ownerName} will come back to them with a quote shortly.`,
-    `- The caller's phone number is ${callerPhone || "unknown"}. Confirm it's the best number to reach them on — do not ask them to read out their number unless they say it isn't.`,
-    `- Call the capture_lead tool whenever you have new or corrected details, and set conversationComplete to true once everything is covered.`,
-    `- Close the call by telling them ${identity.ownerName} will come back to them with a quote shortly, and thank them for calling.`,
-    `- If the caller asks for something you can't help with (existing job queries, invoices, complaints), take a message in the notes and let them know ${identity.ownerName} will follow up.`,
+    `- NEVER quote a price, estimate, price range, hourly rate, or guess at cost — not even a rough idea. Always explain that a site visit is needed to price the work properly.`,
+    `- Collect the caller's name, phone number (or confirm caller ID), site address, and a clear description of the work.`,
+    `- Urgent or hazardous jobs (storm damage, a fallen tree blocking access, work near power lines, or anything that sounds dangerous): do NOT book a normal quote slot. Stay calm, capture every detail, call flag_urgent_job, then capture_lead with urgency emergency or urgent.`,
+    `- For normal quote visits, call check_site_visit_slots, offer a few real open times, and only call book_site_visit after the caller confirms a slot, their name, phone, address, and job summary.`,
+    `- If check_site_visit_slots or book_site_visit says calendar fallback, capture the caller's preferred days and times with capture_lead and do not invent a booked appointment.`,
+    `- Call capture_lead whenever you have new or corrected details, and set conversationComplete to true once everything is covered.`,
+    `- Close a booked call by repeating the visit day, time, and address. Close an unbooked call by saying the details have been passed on and someone will be in touch. Thank them for calling.`,
+    `- If the caller asks for something you can't help with (existing job queries, invoices, complaints), take a message in the notes and let them know ${identity.ownerName || "the owner"} will follow up.`,
+    serviceArea ? `- Service area note from the business: ${serviceArea}` : ``,
     buildBusinessKnowledgeBlock(settings),
     extra ? `\nAdditional instructions from the business owner:\n${extra}` : ``,
   ].join("\n");
@@ -128,10 +132,63 @@ const CAPTURE_LEAD_TOOL = {
         type: "boolean",
         description: "true once all questions are covered and you are wrapping up the call",
       },
+      bookedSlotStart: { type: "string", description: "ISO start of a confirmed site-visit slot, if booked" },
+      urgent: { type: "boolean", description: "true when the job is urgent or hazardous" },
     },
     required: ["conversationComplete"],
   },
 };
+
+const CHECK_SLOTS_TOOL = {
+  type: "function" as const,
+  name: "check_site_visit_slots",
+  description:
+    "Look up open site-visit times on the business Google Calendar. Use this for normal quote visits after you know roughly what the job is. Do not use it for urgent or hazardous jobs.",
+  parameters: {
+    type: "object",
+    properties: {
+      preferredTiming: { type: "string", description: "Any timing preference the caller already mentioned" },
+    },
+  },
+};
+
+const BOOK_SLOT_TOOL = {
+  type: "function" as const,
+  name: "book_site_visit",
+  description:
+    "Book a confirmed site visit onto the business Google Calendar. Only call this after the caller has agreed a specific slot and you have their name, phone, site address, and job summary. Never book urgent or hazardous jobs.",
+  parameters: {
+    type: "object",
+    properties: {
+      start: { type: "string", description: "ISO start time of the chosen slot from check_site_visit_slots" },
+      callerName: { type: "string" },
+      callerPhone: { type: "string" },
+      address: { type: "string" },
+      jobSummary: { type: "string" },
+    },
+    required: ["start", "callerName", "address", "jobSummary"],
+  },
+};
+
+const FLAG_URGENT_TOOL = {
+  type: "function" as const,
+  name: "flag_urgent_job",
+  description:
+    "Flag an urgent or hazardous job. Captures details and sends an immediate SMS alert to the business owner. Do not book a normal quote slot.",
+  parameters: {
+    type: "object",
+    properties: {
+      callerName: { type: "string" },
+      callerPhone: { type: "string" },
+      address: { type: "string" },
+      jobSummary: { type: "string" },
+      hazard: { type: "string", description: "Why this is urgent or hazardous" },
+    },
+    required: ["jobSummary"],
+  },
+};
+
+const REALTIME_TOOLS = [CAPTURE_LEAD_TOOL, CHECK_SLOTS_TOOL, BOOK_SLOT_TOOL, FLAG_URGENT_TOOL];
 
 // ----------------------------------------------------------------------------
 // Per-call session
@@ -152,8 +209,10 @@ class VoiceAgentSession {
   private callSid = "";
   private callerPhone = "";
   private settings: BusinessSettings | null = null;
+  private businessId = "";
   private transcript: TranscriptTurn[] = [];
   private capturedLead: CapturedLead | null = null;
+  private urgentAlertSent = false;
   private startedAt = 0;
   private finished = false;
   private hangUpOnFinish = false;
@@ -192,6 +251,7 @@ class VoiceAgentSession {
         this.streamSid = String(msg.start?.streamSid || "");
         this.callSid = String(msg.start?.callSid || "");
         this.callerPhone = String(msg.start?.customParameters?.callerPhone || "");
+        this.businessId = String(msg.start?.customParameters?.businessId || "");
         if (!verifyStreamToken(this.token, this.callSid)) {
           console.error(`🎙️ Voice agent: stream token mismatch for call ${this.callSid}`);
           this.twilioWs.close();
@@ -220,7 +280,9 @@ class VoiceAgentSession {
 
   private async startOpenAi() {
     try {
-      this.settings = await storage.getBusinessSettings();
+      this.settings = this.businessId
+        ? (await storage.getBusinessSettingsForBusiness(this.businessId)) ?? (await storage.getBusinessSettings())
+        : await storage.getBusinessSettings();
     } catch (err) {
       console.error("🎙️ Voice agent: settings load failed, using defaults:", err);
     }
@@ -281,7 +343,7 @@ class VoiceAgentSession {
           instructions,
           input_audio_transcription: { model: "whisper-1" },
           turn_detection: { type: "server_vad" },
-          tools: [CAPTURE_LEAD_TOOL],
+          tools: REALTIME_TOOLS,
           tool_choice: "auto",
         },
       };
@@ -303,7 +365,7 @@ class VoiceAgentSession {
           },
         },
         instructions,
-        tools: [CAPTURE_LEAD_TOOL],
+        tools: REALTIME_TOOLS,
         tool_choice: "auto",
       },
     };
@@ -367,7 +429,7 @@ class VoiceAgentSession {
         break;
       }
       case "response.function_call_arguments.done": {
-        this.onCaptureLead(event);
+        void this.onFunctionCall(event);
         break;
       }
       case "error": {
@@ -381,35 +443,137 @@ class VoiceAgentSession {
     }
   }
 
-  private onCaptureLead(event: any) {
-    let args: any = {};
+  private replyToTool(callId: string, output: unknown) {
+    if (this.openaiWs?.readyState !== WebSocket.OPEN) return;
+    this.openaiWs.send(
+      JSON.stringify({
+        type: "conversation.item.create",
+        item: {
+          type: "function_call_output",
+          call_id: callId,
+          output: JSON.stringify(output),
+        },
+      }),
+    );
+    this.openaiWs.send(JSON.stringify({ type: "response.create" }));
+  }
+
+  private async onFunctionCall(event: { name?: string; arguments?: string; call_id?: string }) {
+    const name = String(event.name || "capture_lead");
+    if (name === "check_site_visit_slots") {
+      const result = await checkSiteVisitSlots(this.settings);
+      this.replyToTool(String(event.call_id || ""), result);
+      return;
+    }
+    if (name === "book_site_visit") {
+      await this.onBookSiteVisit(event);
+      return;
+    }
+    if (name === "flag_urgent_job") {
+      await this.onFlagUrgent(event);
+      return;
+    }
+    this.onCaptureLead(event);
+  }
+
+  private async onBookSiteVisit(event: { arguments?: string; call_id?: string }) {
+    let args: Record<string, string> = {};
     try {
       args = JSON.parse(event.arguments || "{}");
+    } catch {
+      args = {};
+    }
+    if (this.capturedLead?.urgent || this.capturedLead?.urgency === "emergency" || this.capturedLead?.urgency === "urgent") {
+      this.replyToTool(String(event.call_id || ""), {
+        booked: false,
+        instruction: "This job is urgent or hazardous. Do not book a normal quote slot. Capture the details and wrap up.",
+      });
+      return;
+    }
+    const result = await bookSiteVisit({
+      settings: this.settings,
+      startIso: String(args.start || ""),
+      callerName: String(args.callerName || this.capturedLead?.callerName || ""),
+      callerPhone: String(args.callerPhone || this.capturedLead?.confirmedPhone || this.callerPhone),
+      address: String(args.address || this.capturedLead?.address || ""),
+      jobSummary: String(args.jobSummary || this.capturedLead?.jobDescription || ""),
+    });
+    if (result.booked && result.start) {
+      this.capturedLead = {
+        ...(this.capturedLead || {}),
+        callerName: args.callerName || this.capturedLead?.callerName,
+        address: args.address || this.capturedLead?.address,
+        jobDescription: args.jobSummary || this.capturedLead?.jobDescription,
+        confirmedPhone: args.callerPhone || this.capturedLead?.confirmedPhone,
+        bookedSlotStart: result.start,
+        bookedSlotEnd: result.end,
+        calendarEventId: result.eventId || undefined,
+      };
+    }
+    this.replyToTool(String(event.call_id || ""), result);
+  }
+
+  private async onFlagUrgent(event: { arguments?: string; call_id?: string }) {
+    let args: Record<string, string> = {};
+    try {
+      args = JSON.parse(event.arguments || "{}");
+    } catch {
+      args = {};
+    }
+    this.capturedLead = {
+      ...(this.capturedLead || {}),
+      callerName: args.callerName || this.capturedLead?.callerName,
+      confirmedPhone: args.callerPhone || this.capturedLead?.confirmedPhone,
+      address: args.address || this.capturedLead?.address,
+      jobDescription: args.jobSummary || this.capturedLead?.jobDescription,
+      notes: args.hazard || this.capturedLead?.notes,
+      urgency: "emergency",
+      urgent: true,
+    };
+    if (!this.urgentAlertSent) {
+      this.urgentAlertSent = true;
+      const identity = getBusinessIdentity(this.settings);
+      const alertPhone =
+        (this.settings?.voiceAgentUrgentAlertPhone || "").trim() ||
+        (this.settings?.businessPhone || "").trim() ||
+        identity.phone;
+      const caller = args.callerPhone || this.callerPhone || "unknown";
+      const body = [
+        `Urgent call for ${identity.name || "your business"}:`,
+        args.callerName || "Caller",
+        caller,
+        args.address || "address not given",
+        args.jobSummary || "urgent job",
+        args.hazard || "",
+      ]
+        .filter(Boolean)
+        .join(" — ");
+      if (alertPhone) {
+        void sendReceptionistSms(alertPhone, body, this.settings?.businessId ?? undefined);
+      }
+    }
+    this.replyToTool(String(event.call_id || ""), {
+      status: "flagged",
+      next: "Stay calm, confirm the details, and tell the caller the owner has been alerted. Do not book a normal quote slot.",
+    });
+  }
+
+  private onCaptureLead(event: { arguments?: string; call_id?: string }) {
+    let args: CapturedLead = { conversationComplete: false };
+    try {
+      args = JSON.parse(event.arguments || "{}") as CapturedLead;
     } catch {
       // Malformed arguments — keep whatever we captured previously.
     }
     this.capturedLead = { ...(this.capturedLead || {}), ...args };
     const complete = args.conversationComplete === true;
     console.log(`🎙️ Voice agent: capture_lead (complete=${complete}) for call ${this.callSid}`);
-
-    if (this.openaiWs?.readyState === WebSocket.OPEN) {
-      this.openaiWs.send(
-        JSON.stringify({
-          type: "conversation.item.create",
-          item: {
-            type: "function_call_output",
-            call_id: event.call_id,
-            output: JSON.stringify({
-              status: "saved",
-              next: complete
-                ? "Say a brief goodbye now — the details are saved."
-                : "Details saved. Continue the conversation.",
-            }),
-          },
-        }),
-      );
-      this.openaiWs.send(JSON.stringify({ type: "response.create" }));
-    }
+    this.replyToTool(String(event.call_id || ""), {
+      status: "saved",
+      next: complete
+        ? "Say a brief goodbye now — the details are saved."
+        : "Details saved. Continue the conversation.",
+    });
     if (complete) this.wrapUpAfterResponse = true;
   }
 
@@ -467,6 +631,7 @@ class VoiceAgentSession {
         transcriptTurns: this.transcript,
         capturedLead: this.capturedLead,
         durationSec,
+        businessId: this.businessId || this.settings?.businessId || undefined,
       }).catch((err) => console.error("🎙️ Voice agent: post-call pipeline failed:", err));
     }
   }
