@@ -99,6 +99,8 @@ import { useRoleChecklistFeature } from "@/hooks/useRoleChecklistFeature";
 import { JobQuotingPanel } from "./JobQuotingPanel";
 import { JobCardMobile } from "./JobCardMobile";
 import { JobCardDesktop } from "./JobCardDesktop";
+import { LeadSourcePrompt } from "./LeadSourcePrompt";
+import { leadSourceSelectOptions, type StandardLeadSource } from "@shared/leadSource";
 import { EmailJobReceivedLine } from "./EmailJobReceivedLine";
 import { StaffTimeManager } from "./StaffTimeManager";
 import { StaffTimeTracker } from "./StaffTimeTracker";
@@ -413,6 +415,8 @@ interface GlobalJobCardProps {
   initialSidebarTab?: SidebarTab; // Deep-link from push notifications
   /** Despatch → New → Invoice. Open the invoice builder once a customer is on the job. */
   initialOpenInvoice?: boolean;
+  /** New Job / New Quote drafts: prompt for a lead source on close if still empty. */
+  promptLeadSourceIfEmpty?: boolean;
 }
 
 export function GlobalJobCard({
@@ -428,6 +432,7 @@ export function GlobalJobCard({
   renderInline = false,
   initialSidebarTab,
   initialOpenInvoice = false,
+  promptLeadSourceIfEmpty = false,
 }: GlobalJobCardProps) {
   const [checklist, setChecklist] = useState<ChecklistItem[]>(
     Array.isArray(job?.checklist) ? job.checklist : [],
@@ -739,6 +744,9 @@ export function GlobalJobCard({
   // useRef is synchronous so a second click in the same render cycle can't slip through
   const isSavingRef = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [leadSourcePromptOpen, setLeadSourcePromptOpen] = useState(false);
+  const pendingLeadSourceActionRef = useRef<null | (() => void)>(null);
+  const leadSourcePromptDismissedRef = useRef(false);
 
   // Quote presentation method local state (for immediate UI update)
   const [localQuoteMethod, setLocalQuoteMethod] = useState<string>("");
@@ -4319,6 +4327,25 @@ The Treemarkables Team`;
       console.log("Form data after safety fix:", formData);
     }
 
+    const formLeadSource = form.getValues("leadSource");
+    const currentLeadSource = (
+      (typeof formLeadSource === "string" ? formLeadSource : "") ||
+      editingJob?.leadSource ||
+      ""
+    ).trim();
+    if (
+      !currentLeadSource &&
+      (mode === "create" || promptLeadSourceIfEmpty) &&
+      !leadSourcePromptDismissedRef.current
+    ) {
+      isSavingRef.current = false;
+      pendingLeadSourceActionRef.current = () => {
+        void handleSave();
+      };
+      setLeadSourcePromptOpen(true);
+      return;
+    }
+
     // TRANSFORM LEGACY LINE ITEMS: Convert old format to new schema format before validation
     const lineItems = formData.lineItems || [];
     if (lineItems.length > 0) {
@@ -4612,6 +4639,24 @@ The Treemarkables Team`;
 
     const formData = form.getValues();
 
+    const currentLeadSource = (
+      (typeof formData.leadSource === "string" ? formData.leadSource : "") ||
+      editingJob?.leadSource ||
+      ""
+    ).trim();
+    if (
+      !currentLeadSource &&
+      (mode === "create" || promptLeadSourceIfEmpty) &&
+      !leadSourcePromptDismissedRef.current
+    ) {
+      isSavingRef.current = false;
+      pendingLeadSourceActionRef.current = () => {
+        void handleSaveAndClose();
+      };
+      setLeadSourcePromptOpen(true);
+      return;
+    }
+
     // Preserve original description only if the field was never touched (not intentionally cleared)
     if (mode === "edit" && !formData.description && editingJob?.description && !form.formState.dirtyFields.description) {
       formData.description = editingJob.description;
@@ -4715,8 +4760,54 @@ The Treemarkables Team`;
   };
 
   // Handle dialog close - save pending changes before closing
+  const applyLeadSourcePick = async (value: StandardLeadSource) => {
+    form.setValue("leadSource", value as never, { shouldDirty: true });
+    const jobIdToPatch = editingJob?.id || createdJobId || jobId;
+    if (jobIdToPatch) {
+      try {
+        await apiRequest("PATCH", `/api/jobs/${jobIdToPatch}`, { leadSource: value });
+        queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/jobs", jobIdToPatch] });
+      } catch (error) {
+        console.error("Error saving lead source:", error);
+      }
+    }
+    setLeadSourcePromptOpen(false);
+    const next = pendingLeadSourceActionRef.current;
+    pendingLeadSourceActionRef.current = null;
+    next?.();
+  };
+
+  const skipLeadSourcePrompt = () => {
+    leadSourcePromptDismissedRef.current = true;
+    setLeadSourcePromptOpen(false);
+    const next = pendingLeadSourceActionRef.current;
+    pendingLeadSourceActionRef.current = null;
+    next?.();
+  };
+
+  const currentJobLeadSource = () => {
+    const formLeadSource = form.getValues("leadSource");
+    return (
+      (typeof formLeadSource === "string" ? formLeadSource : "") ||
+      editingJob?.leadSource ||
+      ""
+    ).trim();
+  };
+
+  // Handle dialog close - save pending changes before closing
   const handleDialogClose = (open: boolean) => {
     if (!open) {
+      if (
+        promptLeadSourceIfEmpty &&
+        !currentJobLeadSource() &&
+        !leadSourcePromptOpen &&
+        !leadSourcePromptDismissedRef.current
+      ) {
+        pendingLeadSourceActionRef.current = () => handleDialogClose(false);
+        setLeadSourcePromptOpen(true);
+        return;
+      }
       // CRITICAL: Clear loading ref when closing to prevent stale state on next open
       isLoadingDataRef.current = false;
       const hadChanges = hasUserChangedRef.current;
@@ -7548,51 +7639,11 @@ The Treemarkables Team`;
                                         <SelectValue placeholder="Select source" />
                                       </SelectTrigger>
                                       <SelectContent>
-                                        <SelectItem value="website">
-                                          Website
-                                        </SelectItem>
-                                        <SelectItem value="referral">
-                                          Referral
-                                        </SelectItem>
-                                        <SelectItem value="friend">
-                                          Friend
-                                        </SelectItem>
-                                        <SelectItem value="saw_working">
-                                          Saw you working
-                                        </SelectItem>
-                                        <SelectItem value="repeat">
-                                          Repeat
-                                        </SelectItem>
-                                        <SelectItem value="google">
-                                          Google Search
-                                        </SelectItem>
-                                        <SelectItem value="ppc">
-                                          PPC (Google Ads)
-                                        </SelectItem>
-                                        <SelectItem value="google_maps">
-                                          Google Maps
-                                        </SelectItem>
-                                        <SelectItem value="seo">
-                                          SEO (Organic)
-                                        </SelectItem>
-                                        <SelectItem value="facebook">
-                                          Facebook
-                                        </SelectItem>
-                                        <SelectItem value="phone">
-                                          Phone Call
-                                        </SelectItem>
-                                        <SelectItem value="direct">
-                                          Direct
-                                        </SelectItem>
-                                        <SelectItem value="advertisement">
-                                          Advertisement
-                                        </SelectItem>
-                                        <SelectItem value="council">
-                                          Council
-                                        </SelectItem>
-                                        <SelectItem value="other">
-                                          Other
-                                        </SelectItem>
+                                        {leadSourceSelectOptions(typeof field.value === "string" ? field.value : "").map((option) => (
+                                          <SelectItem key={option.value} value={option.value}>
+                                            {option.label}
+                                          </SelectItem>
+                                        ))}
                                       </SelectContent>
                                     </Select>
                                   </FormControl>
@@ -10784,6 +10835,13 @@ The Treemarkables Team`;
 
   return (
     <>
+      <LeadSourcePrompt
+        open={leadSourcePromptOpen}
+        onPick={(value) => {
+          void applyLeadSourcePick(value);
+        }}
+        onSkip={skipLeadSourcePrompt}
+      />
       {showMobileCard ? (
         <JobCardMobile
           jobId={editingJob!.id}
@@ -10941,7 +10999,9 @@ The Treemarkables Team`;
                   ? carriedInvoiceDescription
                   : invoiceJobDescriptionFromDraft(
                       readJobDescriptionDraft(editingJob.id),
-                      form.getValues("description"),
+                      typeof form.getValues("description") === "string"
+                        ? form.getValues("description")
+                        : editingJob.description,
                       editingJob.description,
                     ),
               notes: form.getValues("notes") ?? editingJob.notes,

@@ -78,6 +78,14 @@ import { eq, desc, sql, inArray, notInArray, and, gte, lt, lte, ne, asc } from "
 import { invoices, customers, jobs, documentTemplates } from "@shared/schema";
 import { 
   leadSourceSchema, contactFormSchema, type InsertLeadSubmission, type LeadSource,
+} from "@shared/schema";
+import {
+  attributionFromLeadSourceJson,
+  clipJobAttribution,
+  JOB_ATTRIBUTION_FIELDS,
+  mapAttributionToLeadSource,
+} from "@shared/leadSource";
+import {
   insertCustomerSchema, insertCustomerContactSchema, updateCustomerContactSchema,
   insertTaskSchema, updateTaskSchema,
   insertLeadSchema, insertCallSchema, insertQuoteSchema,
@@ -3872,17 +3880,42 @@ Sitemap: https://www.treemarkables.co.nz/sitemap.xml`);
             ? message.trim().substring(0, 100) + (message.length > 100 ? '...' : '')
             : `New inquiry from ${trimmedName}`;
 
-          conversation = await storage.createConversation({
-            customerId: customer?.id,
-            title: conversationTitle,
-            status: 'open',
-            priority: 'medium',
-            source: 'web_form',
-            tags: ['contact-form', 'website']
-          });
+          const mappedLeadSource = mapAttributionToLeadSource(validatedLeadSource ?? {}, hearAbout);
+          try {
+            conversation = await storage.createConversation({
+              customerId: customer?.id,
+              title: conversationTitle,
+              status: 'open',
+              priority: 'medium',
+              source: 'web_form',
+              tags: ['contact-form', 'website'],
+              leadSource: mappedLeadSource,
+              attribution: validatedLeadSource ?? null,
+            });
+          } catch (attrErr) {
+            console.error('[contact] Failed to persist attribution on conversation, retrying without it:', attrErr);
+            conversation = await storage.createConversation({
+              customerId: customer?.id,
+              title: conversationTitle,
+              status: 'open',
+              priority: 'medium',
+              source: 'web_form',
+              tags: ['contact-form', 'website']
+            });
+          }
           console.log(`✅ Created new conversation for contact form submission: ${conversation.id}`);
         } else {
           console.log(`✅ Found existing open conversation for ${email}, adding message to: ${conversation.id}`);
+          if (validatedLeadSource) {
+            try {
+              await storage.updateConversation(conversation.id, {
+                leadSource: mapAttributionToLeadSource(validatedLeadSource, hearAbout),
+                attribution: validatedLeadSource,
+              });
+            } catch (attrErr) {
+              console.error('[contact] Failed to update conversation attribution:', attrErr);
+            }
+          }
         }
 
         // Step 3: append the inbound message to the conversation thread.
@@ -4227,6 +4260,21 @@ Sitemap: https://www.treemarkables.co.nz/sitemap.xml`);
   app.post('/api/leads', async (req: Request, res: Response) => {
     try {
       const { name, email, phone, address, serviceRequested, notes, status, conversationId } = req.body;
+      let conversationForLead: Awaited<ReturnType<typeof storage.getConversation>> | undefined;
+      if (conversationId) {
+        try {
+          conversationForLead = await storage.getConversation(conversationId);
+        } catch (convErr) {
+          console.error('[leads] Failed to load conversation attribution:', convErr);
+        }
+      }
+      const carriedAttribution = conversationForLead
+        ? attributionFromLeadSourceJson(conversationForLead.attribution ?? undefined)
+        : attributionFromLeadSourceJson(req.body?.attribution ?? req.body?.leadSource);
+      const mappedFromConversation = conversationForLead?.leadSource
+        || (conversationForLead?.attribution
+          ? mapAttributionToLeadSource(conversationForLead.attribution as LeadSource, undefined)
+          : undefined);
       
       // First, create or find the customer. Try phone (indexed) first, then
       // fall back to email so existing clients aren't duplicated when their
@@ -4277,19 +4325,36 @@ Sitemap: https://www.treemarkables.co.nz/sitemap.xml`);
         address: address || 'Address not specified',
         status: status || 'lead',
         priority: 'medium' as const,
-        leadSource: 'website' as const,
+        leadSource: (req.body?.leadSource && typeof req.body.leadSource === 'string'
+          ? req.body.leadSource
+          : mappedFromConversation) || 'website',
         totalAmount: '0.00',
         metricsEligible: true,
         metricsStartDate: new Date(),
         jobContactPhone: isMobileNumber ? '' : (phone || ''),
         jobContactMobile: isMobileNumber ? (phone || '') : '',
+        ...Object.fromEntries(
+          Object.entries(clipJobAttribution({
+            ...carriedAttribution,
+            sourceConversationId: conversationId || carriedAttribution.sourceConversationId,
+          })).filter(([, value]) => value != null),
+        ),
       };
       Object.assign(jobData, fillEmptyJobContactFromSources(jobData, [
         { name, email, phone },
         { name: customer.name, email: customer.email, phone: customer.phone, mobile: customer.mobile },
       ]));
+
+      const parsedLeadJob = insertJobSchema.safeParse(jobData);
+      if (!parsedLeadJob.success) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid lead job data',
+          errors: parsedLeadJob.error.errors,
+        });
+      }
       
-      const job = await storage.createJob(jobData);
+      const job = await storage.createJob(parsedLeadJob.data);
 
       // Mark the source conversation as converted if one was provided
       if (conversationId) {
@@ -5877,6 +5942,35 @@ Use empty string if a field cannot be determined.`
       // Set lastActivityAt for proper dispatch board sorting (new jobs appear at top)
       processedBody.lastActivityAt = new Date();
       
+      Object.assign(processedBody, clipJobAttribution(processedBody));
+      const sourceConversationId = processedBody.sourceConversationId || processedBody.conversationId;
+      if (sourceConversationId && typeof sourceConversationId === 'string') {
+        processedBody.sourceConversationId = sourceConversationId.slice(0, 255);
+        try {
+          const sourceConversation = await storage.getConversation(sourceConversationId);
+          if (sourceConversation) {
+            const carried = attributionFromLeadSourceJson(sourceConversation.attribution ?? undefined);
+            for (const field of JOB_ATTRIBUTION_FIELDS) {
+              if (field === 'sourceConversationId') continue;
+              if (!processedBody[field] && carried[field]) {
+                processedBody[field] = carried[field];
+              }
+            }
+            if (!processedBody.leadSource && sourceConversation.leadSource) {
+              processedBody.leadSource = sourceConversation.leadSource;
+            } else if (!processedBody.leadSource && sourceConversation.attribution) {
+              processedBody.leadSource = mapAttributionToLeadSource(
+                sourceConversation.attribution as LeadSource,
+              );
+            }
+          }
+        } catch (convErr) {
+          console.error('[jobs] Failed to carry conversation attribution:', convErr);
+        }
+      } else if (!processedBody.leadSource && (processedBody.gclid || processedBody.fbclid || processedBody.utmSource)) {
+        processedBody.leadSource = mapAttributionToLeadSource(processedBody);
+      }
+
       // Auto-populate address and lead source from the linked customer.
       // Repeat-business detection keys off whether the customer already has
       // PRIOR jobs on file — NOT the client-supplied isNewCustomer flag. The
@@ -5934,6 +6028,7 @@ Use empty string if a field cannot be determined.`
           errors: validation.error.errors
         });
       }
+      Object.assign(validation.data, clipJobAttribution(processedBody));
 
       // Defensive: re-add tenant contact fields after Zod's .strip() in case the
       // server process was started before these columns were added to the schema.
@@ -7008,9 +7103,18 @@ Use empty string if a field cannot be determined.`
       if (!validation.success) {
         return res.status(400).json({
           success: false,
-          message: 'Invalid job data',
+          message: 'Invalid update data',
           errors: validation.error.errors
         });
+      }
+      Object.assign(validation.data, clipJobAttribution(processedBody));
+      for (const field of JOB_ATTRIBUTION_FIELDS) {
+        if (!(field in req.body) && field !== 'sourceConversationId') {
+          delete (validation.data as any)[field];
+        }
+      }
+      if (!('sourceConversationId' in req.body) && !('conversationId' in req.body)) {
+        delete (validation.data as any).sourceConversationId;
       }
 
       // Defensive: Zod's default .strip() drops unknown keys, which silently erases
@@ -7064,7 +7168,9 @@ Use empty string if a field cannot be determined.`
           'billingAddress', 'billingContactPhone', 'billingContactMobile',
           'billingContactEmail', 'invoiceDescription', 'totalAmount', 'paidAmount',
           'title', 'priority', 'estimatedManHours', 'scheduledDate',
-          'equipment'
+          'equipment',
+          'utmSource', 'utmMedium', 'utmCampaign', 'utmContent', 'utmTerm',
+          'gclid', 'fbclid', 'landingPageUrl', 'sourceConversationId',
         ];
         const fieldsInRequest = Object.keys(req.body);
         const explicitClears: string[] = req.body._clearFields || [];
@@ -7598,6 +7704,15 @@ Use empty string if a field cannot be determined.`
           errors: validation.error.errors
         });
       }
+      Object.assign(validation.data, clipJobAttribution(processedBody));
+      for (const field of JOB_ATTRIBUTION_FIELDS) {
+        if (!(field in req.body) && field !== 'sourceConversationId') {
+          delete (validation.data as any)[field];
+        }
+      }
+      if (!('sourceConversationId' in req.body) && !('conversationId' in req.body)) {
+        delete (validation.data as any).sourceConversationId;
+      }
 
       // Defensive: re-add tenant contact fields after Zod's .strip() in case the
       // server process was started before these columns were added to the schema.
@@ -7624,7 +7739,9 @@ Use empty string if a field cannot be determined.`
           'jobContactPhone', 'jobContactMobile', 'billingNameOverride',
           'billingAddress', 'billingContactPhone', 'billingContactMobile',
           'billingContactEmail', 'invoiceDescription', 'totalAmount', 'paidAmount',
-          'title', 'priority', 'estimatedManHours', 'scheduledDate'
+          'title', 'priority', 'estimatedManHours', 'scheduledDate',
+          'utmSource', 'utmMedium', 'utmCampaign', 'utmContent', 'utmTerm',
+          'gclid', 'fbclid', 'landingPageUrl', 'sourceConversationId',
         ];
         const explicitClears: string[] = req.body._clearFields || [];
         for (const field of preserveFields) {
@@ -26000,7 +26117,6 @@ Transcription: ${transcriptText}`;
             source: isForwardingAddress ? 'email_forwarded' : 'email',
             priority: 'medium',
             lastMessageBy: 'customer',
-            lastMessageAt: new Date()
           });
 
           // Create notification bell entry for new email conversation
@@ -26404,7 +26520,6 @@ Transcription: ${transcriptText}`;
         serviceType: serviceType,
         urgency: urgency,
         lastMessageBy: 'customer',
-        lastMessageAt: new Date()
       });
       
       // Create notification bell entry

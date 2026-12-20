@@ -24,6 +24,7 @@ import { isAppBooted, watchUntilRealPagePainted } from "@/lib/nativeBootRecovery
 import { useMarkAppBooted } from "@/lib/useMarkAppBooted";
 import { isTreemarkablesPublicPath } from "@shared/treemarkablesMarketingPaths";
 import MetaPixelRouteTracker from "@/components/MetaPixelRouteTracker";
+import { initAttribution } from "@/lib/attribution";
 
 // ---------------------------------------------------------------------------
 // Flash-free navigation. Wouter v3 reads the browser location through
@@ -2087,6 +2088,15 @@ function Router() {
 
 
 function App() {
+  // Capture UTM / click IDs on first paint so later enquiry forms can attach them.
+  useEffect(() => {
+    try {
+      initAttribution();
+    } catch (error) {
+      console.error("Failed to capture visit attribution:", error);
+    }
+  }, []);
+
   // Initialize Firebase on app startup for push notifications
   useEffect(() => {
     try {

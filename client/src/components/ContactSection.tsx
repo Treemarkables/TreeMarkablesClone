@@ -7,6 +7,7 @@ import TurnstileCaptcha, {
   useCaptchaConfig,
 } from "@/components/TurnstileCaptcha";
 import { trackGenerateLead } from "@/lib/marketingTracking";
+import { getEnquiryLeadSource, initAttribution } from "@/lib/attribution";
 
 // Declare gtag for TypeScript
 declare global {
@@ -40,84 +41,10 @@ export default function ContactSection() {
   const { enabled: captchaEnabled } = useCaptchaConfig();
   const { toast } = useToast();
 
-  // Capture lead source data on component mount
+  // Capture lead source data on component mount via the shared helper.
   useEffect(() => {
-    const captureLeadSource = () => {
-      const urlParams = new URLSearchParams(window.location.search);
-
-      const currentSource: LeadSource = {
-        pagePath: window.location.pathname,
-        pageUrl: window.location.href,
-        referrer: document.referrer || undefined,
-        utmSource: urlParams.get("utm_source") || undefined,
-        utmMedium: urlParams.get("utm_medium") || undefined,
-        utmCampaign: urlParams.get("utm_campaign") || undefined,
-        utmTerm: urlParams.get("utm_term") || undefined,
-        utmContent: urlParams.get("utm_content") || undefined,
-        gclid: urlParams.get("gclid") || undefined,
-      };
-
-      // Try to get GA client ID if available
-      if (window.gtag) {
-        try {
-          window.gtag(
-            "get",
-            "G-VK3PPB6SFW",
-            "client_id",
-            (clientId: string) => {
-              if (clientId) {
-                currentSource.gaClientId = clientId;
-              }
-            },
-          );
-        } catch (error) {
-          console.log("Could not capture GA client ID:", error);
-        }
-      }
-
-      // Handle first-touch attribution
-      const firstTouchKey = "tm_first_touch";
-      const existingFirstTouch = localStorage.getItem(firstTouchKey);
-
-      if (!existingFirstTouch) {
-        // This is the first visit - store first-touch data
-        const firstTouchData = {
-          pagePath: currentSource.pagePath,
-          pageUrl: currentSource.pageUrl,
-          referrer: currentSource.referrer,
-          utmSource: currentSource.utmSource,
-          utmMedium: currentSource.utmMedium,
-          utmCampaign: currentSource.utmCampaign,
-          timestamp: new Date().toISOString(),
-        };
-        localStorage.setItem(firstTouchKey, JSON.stringify(firstTouchData));
-
-        // Set first-touch fields to current values
-        currentSource.firstTouchPagePath = currentSource.pagePath;
-        currentSource.firstTouchPageUrl = currentSource.pageUrl;
-        currentSource.firstTouchReferrer = currentSource.referrer;
-        currentSource.firstTouchUtmSource = currentSource.utmSource;
-        currentSource.firstTouchUtmMedium = currentSource.utmMedium;
-        currentSource.firstTouchUtmCampaign = currentSource.utmCampaign;
-      } else {
-        // Parse existing first-touch data
-        try {
-          const firstTouchData = JSON.parse(existingFirstTouch);
-          currentSource.firstTouchPagePath = firstTouchData.pagePath;
-          currentSource.firstTouchPageUrl = firstTouchData.pageUrl;
-          currentSource.firstTouchReferrer = firstTouchData.referrer;
-          currentSource.firstTouchUtmSource = firstTouchData.utmSource;
-          currentSource.firstTouchUtmMedium = firstTouchData.utmMedium;
-          currentSource.firstTouchUtmCampaign = firstTouchData.utmCampaign;
-        } catch (error) {
-          console.log("Error parsing first-touch data:", error);
-        }
-      }
-
-      setLeadSource(currentSource);
-    };
-
-    captureLeadSource();
+    initAttribution();
+    setLeadSource(getEnquiryLeadSource());
   }, []);
 
   const handleInputChange = (
@@ -210,6 +137,7 @@ export default function ContactSection() {
             utm_term: leadSource.utmTerm,
             utm_content: leadSource.utmContent,
             gclid: leadSource.gclid,
+            fbclid: leadSource.fbclid,
           };
 
           window.gtag("event", "form_submit", gaEventParams);

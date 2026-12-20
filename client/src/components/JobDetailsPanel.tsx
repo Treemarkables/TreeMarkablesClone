@@ -52,6 +52,7 @@ import { patchDispatchJobInCache } from "@/lib/dispatchJobsCache";
 import { customerPickerUrl } from "@shared/customerSearch";
 import { EquipmentQuickPick, insertAtCaret } from "@/components/EquipmentQuickPick";
 import { JobEquipmentChips } from "@/components/JobEquipmentChips";
+import { leadSourceSelectOptions } from "@shared/leadSource";
 
 // The Web Speech API (webkitSpeechRecognition) is present on `window` inside the
 // iOS Capacitor WKWebView but is a silent no-op there — recognition never starts,
@@ -1098,15 +1099,8 @@ export function JobDetailsPanel({ jobId }: JobDetailsPanelProps) {
           value={job?.leadSource ?? ""}
           onChange={(v) => saveField.mutate({ leadSource: v || null })}
           options={[
-            { value: "", label: "—" },
-            { value: "phone", label: "Phone" },
-            { value: "website", label: "Website" },
-            { value: "referral", label: "Referral" },
-            { value: "repeat", label: "Repeat" },
-            { value: "google", label: "Google" },
-            { value: "facebook", label: "Facebook" },
-            { value: "direct", label: "Direct" },
-            { value: "other", label: "Other" },
+            ...(job?.leadSource ? [] : [{ value: "", label: "—" }]),
+            ...leadSourceSelectOptions(job?.leadSource),
           ]}
         />
         <SelectField
