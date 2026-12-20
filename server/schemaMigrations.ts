@@ -1437,6 +1437,22 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    // Per-business AI receptionist: answer mode, hours, slot rules, urgent SMS,
+    // service area, and target Google Calendar. Defaults keep the existing IVR.
+    name: "business-settings-voice-receptionist-columns",
+    statements: [
+      `ALTER TABLE business_settings ADD COLUMN IF NOT EXISTS voice_agent_answer_mode text DEFAULT 'ivr'`,
+      `ALTER TABLE business_settings ADD COLUMN IF NOT EXISTS voice_agent_timezone text DEFAULT 'Pacific/Auckland'`,
+      `ALTER TABLE business_settings ADD COLUMN IF NOT EXISTS voice_agent_business_hours jsonb DEFAULT '{"sun":{"enabled":false,"start":"08:00","end":"17:00"},"mon":{"enabled":true,"start":"08:00","end":"17:00"},"tue":{"enabled":true,"start":"08:00","end":"17:00"},"wed":{"enabled":true,"start":"08:00","end":"17:00"},"thu":{"enabled":true,"start":"08:00","end":"17:00"},"fri":{"enabled":true,"start":"08:00","end":"17:00"},"sat":{"enabled":false,"start":"08:00","end":"17:00"}}'::jsonb`,
+      `ALTER TABLE business_settings ADD COLUMN IF NOT EXISTS voice_agent_quote_hours jsonb DEFAULT '{"sun":{"enabled":false,"start":"08:00","end":"17:00"},"mon":{"enabled":true,"start":"08:00","end":"17:00"},"tue":{"enabled":true,"start":"08:00","end":"17:00"},"wed":{"enabled":true,"start":"08:00","end":"17:00"},"thu":{"enabled":true,"start":"08:00","end":"17:00"},"fri":{"enabled":true,"start":"08:00","end":"17:00"},"sat":{"enabled":false,"start":"08:00","end":"17:00"}}'::jsonb`,
+      `ALTER TABLE business_settings ADD COLUMN IF NOT EXISTS voice_agent_slot_minutes integer DEFAULT 30`,
+      `ALTER TABLE business_settings ADD COLUMN IF NOT EXISTS voice_agent_travel_buffer_minutes integer DEFAULT 15`,
+      `ALTER TABLE business_settings ADD COLUMN IF NOT EXISTS voice_agent_urgent_alert_phone text DEFAULT ''`,
+      `ALTER TABLE business_settings ADD COLUMN IF NOT EXISTS voice_agent_service_area_note text DEFAULT ''`,
+      `ALTER TABLE business_settings ADD COLUMN IF NOT EXISTS voice_agent_calendar_id text DEFAULT 'primary'`,
+    ],
+  },
 ];
 
 function textOrNull(value: unknown): string | null {

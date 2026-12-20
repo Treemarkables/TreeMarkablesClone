@@ -16,6 +16,9 @@ import { aiFailure, createChatCompletion } from "../openaiModels";
 import { storage } from "../storage";
 import { runWithBusiness } from "../tenancy/tenantStore";
 import * as notificationHelper from "./notificationHelper";
+import { sendReceptionistSms } from "./voiceReceptionistSms";
+import { formatSlotSmsWhen } from "@shared/voiceReceptionist";
+import { getBusinessIdentity } from "../businessIdentity";
 
 export interface TranscriptTurn {
   role: "caller" | "agent";
@@ -33,6 +36,10 @@ export interface CapturedLead {
   notes?: string;
   confirmedPhone?: string;
   conversationComplete?: boolean;
+  bookedSlotStart?: string;
+  bookedSlotEnd?: string;
+  calendarEventId?: string;
+  urgent?: boolean;
 }
 
 export interface VoiceAgentCallResult {
@@ -120,25 +127,44 @@ async function processInContext(result: VoiceAgentCallResult): Promise<void> {
     lead.urgency && `Urgency: ${lead.urgency}`,
     lead.preferredTiming && `Timing: ${lead.preferredTiming}`,
     lead.notes && `Notes: ${lead.notes}`,
+    lead.bookedSlotStart && `Site visit booked: ${lead.bookedSlotStart}`,
+    (lead.urgent || lead.urgency === "emergency" || lead.urgency === "urgent") && "URGENT",
   ].filter(Boolean) as string[];
   const summary = summaryParts.join("\n") || "AI phone assistant call — see transcript.";
 
-  // 1. Call record with the full transcript (no recording — the Realtime
-  // transcript is the source of truth for the AI leg).
+  // 1. Call record with the full transcript. Reuse a recording-webhook row
+  // when Twilio already stored the audio for this CallSid.
   let callRecordId: string | undefined;
+  let recordingUrl: string | undefined;
   try {
-    const call = await storage.createCall({
-      phoneNumber: callerPhone,
-      direction: "inbound",
-      status: "answered",
-      duration: durationSec,
-      transcriptText: transcript,
-      summary,
-      intent: "quote_request",
-      twilioCallSid: callSid,
-    });
-    callRecordId = call.id;
-    console.log(`🎙️ Voice agent pipeline: call record ${call.id} created`);
+    const existing = await storage.getCallByTwilioSid(callSid);
+    if (existing) {
+      recordingUrl = existing.recordingUrl || undefined;
+      const updated = await storage.updateCall(existing.id, {
+        phoneNumber: callerPhone || existing.phoneNumber,
+        status: "answered",
+        duration: durationSec || existing.duration,
+        transcriptText: transcript || existing.transcriptText,
+        summary,
+        intent: lead.urgent || lead.urgency === "emergency" || lead.urgency === "urgent" ? "emergency" : "quote_request",
+      });
+      callRecordId = updated.id;
+      recordingUrl = updated.recordingUrl || recordingUrl;
+      console.log(`🎙️ Voice agent pipeline: call record ${updated.id} updated`);
+    } else {
+      const call = await storage.createCall({
+        phoneNumber: callerPhone,
+        direction: "inbound",
+        status: "answered",
+        duration: durationSec,
+        transcriptText: transcript,
+        summary,
+        intent: lead.urgent || lead.urgency === "emergency" || lead.urgency === "urgent" ? "emergency" : "quote_request",
+        twilioCallSid: callSid,
+      });
+      callRecordId = call.id;
+      console.log(`🎙️ Voice agent pipeline: call record ${call.id} created`);
+    }
   } catch (callErr) {
     console.error("🎙️ Voice agent pipeline: call record creation failed (continuing):", callErr);
   }
@@ -210,14 +236,15 @@ async function processInContext(result: VoiceAgentCallResult): Promise<void> {
       jobId: job.id,
       entryType: "call",
       title: `📞 AI assistant call from ${callerName || customer.name}`,
-      description: `${summary}\n\nPhone: ${phoneForLookup || "unknown"}\nDuration: ${durationSec}s\n\nTranscript:\n${transcript}`,
+      description: `${summary}\n\nPhone: ${phoneForLookup || "unknown"}\nDuration: ${durationSec}s${recordingUrl ? `\nRecording: ${recordingUrl}` : ""}\n\nTranscript:\n${transcript}`,
       authorName: "AI Phone Assistant",
       authorRole: "system",
-      tags: ["call", "voice-agent"],
+      tags: lead.urgent || lead.urgency === "emergency" || lead.urgency === "urgent" ? ["call", "voice-agent", "urgent"] : ["call", "voice-agent"],
       metadata: {
         transcription: transcript,
         callSid,
         capturedLead: lead,
+        recordingUrl: recordingUrl || null,
       },
     });
     await storage.updateJob(job.id, { lastActivityAt: new Date() });
@@ -239,5 +266,29 @@ async function processInContext(result: VoiceAgentCallResult): Promise<void> {
     console.log(`🎙️ Voice agent pipeline: lead notification sent for job #${job.jobNumber}`);
   } catch (notifyErr) {
     console.error("🎙️ Voice agent pipeline: notification failed:", notifyErr);
+  }
+
+  // 6. Customer SMS confirmation via Twilio (fallback gateway if Twilio SMS is unavailable).
+  try {
+    const settings = result.businessId
+      ? await storage.getBusinessSettingsForBusiness(result.businessId)
+      : await storage.getBusinessSettings();
+    const identity = getBusinessIdentity(settings ?? null);
+    const businessName = identity.name || "us";
+    let smsBody: string;
+    if (lead.bookedSlotStart) {
+      const when = formatSlotSmsWhen(lead.bookedSlotStart, settings?.voiceAgentTimezone);
+      const address = (lead.address || "").trim() || "the site address you gave us";
+      smsBody = `Hi${callerName ? ` ${callerName.split(" ")[0]}` : ""}, your site visit with ${businessName} is booked for ${when} at ${address}. Reply to this message if you need to change it.`;
+    } else if (lead.urgent || lead.urgency === "emergency" || lead.urgency === "urgent") {
+      smsBody = `Hi${callerName ? ` ${callerName.split(" ")[0]}` : ""}, ${businessName} has received your urgent request. The team has been alerted and will contact you as soon as possible.`;
+    } else {
+      smsBody = `Hi${callerName ? ` ${callerName.split(" ")[0]}` : ""}, thanks for calling ${businessName}. We have received your enquiry and will be in touch shortly.`;
+    }
+    if (phoneForLookup) {
+      await sendReceptionistSms(phoneForLookup, smsBody, result.businessId || settings?.businessId || undefined);
+    }
+  } catch (smsErr) {
+    console.error("🎙️ Voice agent pipeline: confirmation SMS failed:", smsErr);
   }
 }

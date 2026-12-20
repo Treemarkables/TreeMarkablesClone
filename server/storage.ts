@@ -301,6 +301,7 @@ export interface IStorage {
   // Call Management  
   createCall(call: InsertCall): Promise<Call>;
   getCall(id: string): Promise<Call | undefined>;
+  getCallByTwilioSid(callSid: string): Promise<Call | undefined>;
   updateCall(id: string, updates: Partial<InsertCall>): Promise<Call>;
   getCallsByCustomer(customerId: string): Promise<Call[]>;
   getCallsByJobId(jobId: string): Promise<Call[]>;
@@ -2984,6 +2985,17 @@ class DatabaseStorage implements IStorage {
   async getCall(id: string): Promise<Call | undefined> {
     const calls = await db.select().from(schema.calls).where(andBusiness(schema.calls.businessId, eq(schema.calls.id, id)));
     return calls[0];
+  }
+
+  async getCallByTwilioSid(callSid: string): Promise<Call | undefined> {
+    if (!callSid) return undefined;
+    const rows = await db
+      .select()
+      .from(schema.calls)
+      .where(andBusiness(schema.calls.businessId, eq(schema.calls.twilioCallSid, callSid)))
+      .orderBy(desc(schema.calls.createdAt))
+      .limit(1);
+    return rows[0];
   }
   
   async updateCall(id: string, updates: Partial<InsertCall>): Promise<Call> {
