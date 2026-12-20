@@ -18,7 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
-- Facebook Page Messenger inbox — branch `cursor/facebook-messenger-inbox-bc93` — 2026-12-20 — Ingest Treemarkables Page Messenger into conversations/conversation_messages, staff replies via Graph API, Inbox badge/filter, webhook setup note. No schema. Do not merge — main autodeploys.
+- Facebook Page Messenger inbox — branch `cursor/facebook-messenger-inbox-bc93` — 2026-12-20 — Ingest Treemarkables Page Messenger into conversations/conversation_messages, staff replies via Graph API, Inbox badge/filter, webhook setup note. No schema. Do not merge — main autodeploys. [PR #704]
 - Job timer photo reminders — branch `cursor/job-photo-reminders-8919` — 2026-12-20 — Before/After photo reminders on job-card timer Start/Stop/Complete, in-card banner, hourly nudge. Uses existing photo tags. No schema. Do not merge — main autodeploys. [PR #702]
 - Lead source + UTM attribution — branch `cursor/lead-source-attribution-52f9` — 2026-12-20 — Standardise jobs.lead_source to 8 keys, capture UTM/click IDs on enquiry, carry attribution onto the job card. Additive schema via boot migration. GDC handling unchanged. Do not merge — main autodeploys. [PR #700]
 - AI receptionist — branch `cursor/ai-receptionist-upgrade-d7e1` — 2026-12-20 — Per-business AI receptionist: missed-call and after-hours answer modes, Google Calendar site-visit booking (not dispatch), urgent SMS, post-call logging/recording/SMS, settings UI. Schema via boot migration. Do not merge — main autodeploys. [PR #699]
