@@ -17,6 +17,7 @@ import TurnstileCaptcha, {
   useCaptchaConfig,
 } from "@/components/TurnstileCaptcha";
 import { trackGenerateLead } from "@/lib/marketingTracking";
+import { getEnquiryLeadSource } from "@/lib/attribution";
 
 interface InquiryFormProps {
   onCancel?: () => void;
@@ -59,6 +60,7 @@ export default function InquiryForm({
         phone: phone.trim(),
         hearAbout,
         message: message.trim(),
+        leadSource: getEnquiryLeadSource(),
         website,
         captchaToken,
       });

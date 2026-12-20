@@ -862,6 +862,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
   // Set when New → Invoice creates the draft. The card opens the invoice
   // builder for this job id only, once a customer is on it.
   const [invoiceLaunchJobId, setInvoiceLaunchJobId] = useState<string | null>(null);
+  const [promptLeadSourceIfEmpty, setPromptLeadSourceIfEmpty] = useState(false);
   const [globalJobCardMode, setGlobalJobCardMode] = useState<"create" | "edit">(
     "create",
   );
@@ -2675,6 +2676,7 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
       setJobToEdit({ jobId: newId, id: newId } as JobAssignment);
       setInitialJobData(null);
       setGlobalJobCardMode("edit");
+      setPromptLeadSourceIfEmpty(true);
       setInvoiceLaunchJobId(vars.openInvoice ? newId : null);
       setShowGlobalJobCard(true);
       vars.afterOpen?.();
@@ -4052,12 +4054,14 @@ export function DispatchBoard({ compact = false }: DispatchBoardProps) {
             jobId={jobToEdit?.jobId || jobToEdit?.id}
             initialData={initialJobData}
             initialSidebarTab={initialSidebarTab}
+            promptLeadSourceIfEmpty={promptLeadSourceIfEmpty}
             onClose={() => {
               setShowGlobalJobCard(false);
               setJobToEdit(null);
               setInitialJobData(null);
               setInitialSidebarTab(undefined);
               setInvoiceLaunchJobId(null);
+              setPromptLeadSourceIfEmpty(false);
             }}
             initialOpenInvoice={
               invoiceLaunchJobId != null &&

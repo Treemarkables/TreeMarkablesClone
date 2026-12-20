@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +39,8 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { ProposalGeneration } from "@/components/ProposalGeneration";
+import { LeadSourcePrompt } from "@/components/LeadSourcePrompt";
+import { leadSourceSelectOptions } from "@shared/leadSource";
 
 // Form schema with conditional customer creation fields
 const jobFormSchema = z
@@ -70,6 +72,7 @@ const jobFormSchema = z
     jobContactPhone: z.string().optional(),
     billingContactPhone: z.string().optional(),
     billingContactMobile: z.string().optional(),
+    leadSource: z.string().optional(),
   })
   .refine(
     (data) => {
@@ -149,8 +152,11 @@ export function ServiceJobForm({
       jobContactPhone: "",
       billingContactPhone: "",
       billingContactMobile: "",
+      leadSource: "",
     },
   });
+  const [leadSourcePromptOpen, setLeadSourcePromptOpen] = useState(false);
+  const pendingCreateRef = useRef<JobFormData | null>(null);
 
   // Get next job number
   const { data: jobsData } = useQuery({
@@ -216,6 +222,7 @@ export function ServiceJobForm({
         assignedTeam: [],
         equipment: [],
         specialInstructions: "",
+        leadSource: data.leadSource || undefined,
       };
 
       const response = await apiRequest("POST", "/api/jobs", jobData);
@@ -258,6 +265,11 @@ export function ServiceJobForm({
   };
 
   const onSubmit = (data: JobFormData) => {
+    if (!data.leadSource) {
+      pendingCreateRef.current = data;
+      setLeadSourcePromptOpen(true);
+      return;
+    }
     createJobMutation.mutate(data);
   };
 
@@ -610,6 +622,32 @@ export function ServiceJobForm({
                             mode="full"
                             data-testid="input-job-address"
                           />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="leadSource"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Lead Source</FormLabel>
+                        <FormControl>
+                          <select
+                            value={field.value || ""}
+                            onChange={(e) => field.onChange(e.target.value)}
+                            className="w-full appearance-none bg-card border border-border rounded-lg pl-3 pr-8 py-2.5 text-[14px] font-semibold text-foreground outline-none focus:ring-2 focus:ring-ring"
+                            data-testid="select-lead-source"
+                          >
+                            {!field.value ? <option value="">Select source</option> : null}
+                            {leadSourceSelectOptions(field.value).map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -1174,6 +1212,24 @@ export function ServiceJobForm({
           </div>
         </DialogContent>
       </Dialog>
+      <LeadSourcePrompt
+        open={leadSourcePromptOpen}
+        onPick={(value) => {
+          const pending = pendingCreateRef.current;
+          setLeadSourcePromptOpen(false);
+          pendingCreateRef.current = null;
+          form.setValue("leadSource", value);
+          if (pending) {
+            createJobMutation.mutate({ ...pending, leadSource: value });
+          }
+        }}
+        onSkip={() => {
+          const pending = pendingCreateRef.current;
+          setLeadSourcePromptOpen(false);
+          pendingCreateRef.current = null;
+          if (pending) createJobMutation.mutate(pending);
+        }}
+      />
     </>
   );
 }

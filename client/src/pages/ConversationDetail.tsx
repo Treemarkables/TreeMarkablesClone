@@ -7,6 +7,13 @@ import { useToast } from "@/hooks/use-toast";
 import type { Conversation, ConversationMessage, Job } from "@shared/schema";
 import { fillEmptyJobContact } from "@shared/jobContactFill";
 import {
+  jobAttributionFromConversation,
+  leadSourceSelectOptions,
+  mapHearAboutToLeadSource,
+  normalizeLeadSource,
+} from "@shared/leadSource";
+import { LeadSourcePrompt } from "@/components/LeadSourcePrompt";
+import {
   ArrowLeft,
   Send,
   Loader2,
@@ -132,7 +139,9 @@ export default function ConversationDetail() {
       | "proposal_sent"
       | "closed",
     notes: "",
+    leadSource: "",
   });
+  const [leadSourcePromptOpen, setLeadSourcePromptOpen] = useState(false);
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -303,32 +312,35 @@ export default function ConversationDetail() {
           const source = hearAboutMatch[1].trim();
           // Map common answers to lead source values
           const sourceMap: Record<string, string> = {
-            google: "google",
-            "google search": "google",
-            "google ads": "ppc",
-            ppc: "ppc",
-            "google maps": "google_maps",
-            seo: "seo",
-            organic: "seo",
+            google: "google_organic",
+            "google search": "google_organic",
+            "google ads": "google_ads",
+            ppc: "google_ads",
+            "google maps": "google_business_profile",
+            seo: "google_organic",
+            organic: "google_organic",
             facebook: "facebook",
-            instagram: "instagram",
+            instagram: "facebook",
             friend: "referral",
             referral: "referral",
             "word of mouth": "referral",
-            advertisement: "advertisement",
-            ad: "advertisement",
+            advertisement: "other",
+            ad: "other",
             website: "website",
             repeat: "repeat",
             "previous customer": "repeat",
             council: "council",
-            direct: "direct",
-            phone: "phone",
-            "saw you working": "saw_working",
+            direct: "website",
+            phone: "other",
+            "saw you working": "other",
             other: "other",
           };
 
           const sourceLower = source.toLowerCase();
-          leadSource = sourceMap[sourceLower] || "website";
+          leadSource =
+            sourceMap[sourceLower] ||
+            mapHearAboutToLeadSource(source) ||
+            "";
         }
       }
 
@@ -496,7 +508,22 @@ export default function ConversationDetail() {
 
       // Carry leadSource through from the original conversation extraction so
       // the new job records where the inquiry came from.
-      const extractedSource = extractContactDetails().leadSource || "website";
+      const conversationRecord = conversation as Conversation & {
+        leadSource?: string | null;
+        attribution?: Record<string, unknown> | null;
+      };
+      const carried = jobAttributionFromConversation({
+        id: conversationId,
+        attribution: conversationRecord?.attribution ?? null,
+        leadSource: conversationRecord?.leadSource ?? null,
+      });
+      const extractedSource = extractContactDetails().leadSource;
+      const resolvedLeadSource =
+        formValues.leadSource ||
+        conversationRecord?.leadSource ||
+        (extractedSource ? normalizeLeadSource(extractedSource) : null) ||
+        extractedSource ||
+        "";
 
       const jobData = {
         customerId,
@@ -506,12 +533,21 @@ export default function ConversationDetail() {
         address: formValues.address || "",
         status: "lead",
         priority: formValues.urgency || "medium",
-        leadSource: extractedSource,
+        leadSource: resolvedLeadSource || undefined,
         totalAmount: "0.00",
         paidAmount: "0.00",
         jobContactPhone: isMobileNumber ? "" : formValues.phone || "",
         jobContactMobile: isMobileNumber ? formValues.phone || "" : "",
         conversationId: conversationId,
+        sourceConversationId: conversationId,
+        utmSource: carried.utmSource,
+        utmMedium: carried.utmMedium,
+        utmCampaign: carried.utmCampaign,
+        utmContent: carried.utmContent,
+        utmTerm: carried.utmTerm,
+        gclid: carried.gclid,
+        fbclid: carried.fbclid,
+        landingPageUrl: carried.landingPageUrl,
       };
       // Phone alone was stored on the job; name and email stayed on the
       // customer, so Job Contact rendered blank while diary mail still had
@@ -687,6 +723,11 @@ export default function ConversationDetail() {
                     urgency: "medium",
                     status: "new_lead",
                     notes: `Lead from conversation: ${conversation?.title || ""}`,
+                    leadSource:
+                      (conversation as Conversation & { leadSource?: string | null })
+                        ?.leadSource ||
+                      extracted.leadSource ||
+                      "",
                   });
                   setShowCreateJob(true);
                 }}
@@ -926,6 +967,11 @@ export default function ConversationDetail() {
                     urgency: "medium",
                     status: "new",
                     notes: `Lead from conversation: ${conversation?.title || ""}`,
+                    leadSource:
+                      (conversation as Conversation & { leadSource?: string | null })
+                        ?.leadSource ||
+                      extracted.leadSource ||
+                      "",
                   });
                   setShowCreateJob(true);
                 }}
@@ -1091,6 +1137,25 @@ export default function ConversationDetail() {
               />
             </div>
             <div className="grid gap-2">
+              <Label htmlFor="job-lead-source">Lead Source</Label>
+              <select
+                id="job-lead-source"
+                value={leadForm.leadSource}
+                onChange={(e) =>
+                  setLeadForm({ ...leadForm, leadSource: e.target.value })
+                }
+                className="w-full appearance-none bg-card border border-border rounded-lg pl-3 pr-8 py-2.5 text-[14px] font-semibold text-foreground outline-none focus:ring-2 focus:ring-ring"
+                data-testid="select-lead-source"
+              >
+                {!leadForm.leadSource ? <option value="">Select source</option> : null}
+                {leadSourceSelectOptions(leadForm.leadSource).map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid gap-2">
               <Label htmlFor="job-notes">Notes</Label>
               <Textarea
                 id="job-notes"
@@ -1113,7 +1178,13 @@ export default function ConversationDetail() {
               Cancel
             </Button>
             <Button
-              onClick={() => createJobMutation.mutate(leadForm)}
+              onClick={() => {
+                if (!leadForm.leadSource) {
+                  setLeadSourcePromptOpen(true);
+                  return;
+                }
+                createJobMutation.mutate(leadForm);
+              }}
               disabled={createJobMutation.isPending}
               data-testid="button-submit-job"
             >
@@ -1122,6 +1193,20 @@ export default function ConversationDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <LeadSourcePrompt
+        open={leadSourcePromptOpen}
+        onPick={(value) => {
+          const next = { ...leadForm, leadSource: value };
+          setLeadForm(next);
+          setLeadSourcePromptOpen(false);
+          createJobMutation.mutate(next);
+        }}
+        onSkip={() => {
+          setLeadSourcePromptOpen(false);
+          createJobMutation.mutate(leadForm);
+        }}
+      />
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>

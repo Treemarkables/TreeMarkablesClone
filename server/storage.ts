@@ -117,6 +117,7 @@ import * as schema from "@shared/schema";
 import * as mailchimpService from "./services/mailchimpService";
 import { appendUniquePhotoUrls } from "@shared/treePins";
 import { sanitizeJobEquipment } from "@shared/jobEquipmentCatalogue";
+import { normalizeLeadSource } from "@shared/leadSource";
 
 // Compute an invoice's ex-GST revenue contribution.
 //
@@ -3959,7 +3960,7 @@ class DatabaseStorage implements IStorage {
       type MarginAccum = { revenueWithCostData: number; profitWithCostData: number };
       const allTimeMarginMap = new Map<string, MarginAccum>();
       for (const job of allCompletedJobs) {
-        const source = job.leadSource || 'other';
+        const source = normalizeLeadSource(job.leadSource) || 'other';
         if (!allTimeMarginMap.has(source)) allTimeMarginMap.set(source, { revenueWithCostData: 0, profitWithCostData: 0 });
         const acc = allTimeMarginMap.get(source)!;
 
@@ -4057,7 +4058,7 @@ class DatabaseStorage implements IStorage {
       }>();
 
       // Initialize all possible lead sources
-      const leadSources = ['website', 'phone', 'referral', 'friend', 'saw_working', 'repeat', 'google', 'facebook', 'direct', 'advertisement', 'council', 'other'];
+      const leadSources = ['google_ads', 'google_organic', 'google_business_profile', 'facebook', 'repeat', 'referral', 'website', 'other', 'council'];
       leadSources.forEach(source => {
         sourceMap.set(source, {
           count: 0,
@@ -4077,7 +4078,7 @@ class DatabaseStorage implements IStorage {
 
       // Process jobs — all returned jobs fall within the date window (pre-filtered by scheduledDate).
       jobs.forEach(job => {
-        const source = job.leadSource || 'other';
+        const source = normalizeLeadSource(job.leadSource) || 'other';
         const existing = sourceMap.get(source) || {
           count: 0,
           quotedCount: 0,

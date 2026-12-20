@@ -96,18 +96,20 @@ export interface BillingSummary {
 // Lead Source Tracking Schema
 export const leadSourceSchema = z.object({
   pagePath: z.string().max(512).optional(),
-  pageUrl: z.string().max(512).optional(), 
-  referrer: z.string().max(512).optional(),
+  pageUrl: z.string().max(2048).optional(), 
+  referrer: z.string().max(2048).optional(),
   utmSource: z.string().max(255).optional(),
   utmMedium: z.string().max(255).optional(),
   utmCampaign: z.string().max(255).optional(),
   utmTerm: z.string().max(255).optional(),
   utmContent: z.string().max(255).optional(),
   gclid: z.string().max(255).optional(),
+  fbclid: z.string().max(255).optional(),
+  landingPageUrl: z.string().max(2048).optional(),
   gaClientId: z.string().max(255).optional(),
   firstTouchPagePath: z.string().max(512).optional(),
-  firstTouchPageUrl: z.string().max(512).optional(),
-  firstTouchReferrer: z.string().max(512).optional(),
+  firstTouchPageUrl: z.string().max(2048).optional(),
+  firstTouchReferrer: z.string().max(2048).optional(),
   firstTouchUtmSource: z.string().max(255).optional(),
   firstTouchUtmMedium: z.string().max(255).optional(),
   firstTouchUtmCampaign: z.string().max(255).optional(),
@@ -157,7 +159,15 @@ export type InsertLeadSubmission = Omit<LeadSubmission, 'id' | 'createdAt'>;
 export const JobStatus = z.enum(['lead', 'quote', 'mulch', 'work_order', 'completed', 'unsuccessful']);
 export type JobStatusType = z.infer<typeof JobStatus>;
 
-export const LeadSourceType = z.enum(['phone', 'website', 'referral', 'friend', 'saw_working', 'repeat', 'google', 'facebook', 'direct', 'advertisement', 'council', 'other']);
+export const LeadSourceType = z.enum([
+  // Standard keys written by new jobs and website attribution.
+  'google_ads', 'google_organic', 'google_business_profile', 'facebook',
+  'repeat', 'referral', 'website', 'other',
+  // Legacy keys still accepted so existing rows load without a rewrite.
+  'ppc', 'google', 'seo', 'google_maps', 'instagram', 'friend',
+  'word_of_mouth', 'direct', 'quote_request', 'phone', 'sms',
+  'saw_working', 'advertisement', 'council',
+]);
 export type LeadSourceTypeType = z.infer<typeof LeadSourceType>;
 
 // Team Management
@@ -474,7 +484,16 @@ export const jobs = pgTable("jobs", {
   title: text("title"),
   description: text("description"),
   includeDescriptionInQuotesProposals: boolean("include_description_in_quotes_proposals").default(true),
-  leadSource: text("lead_source"), // phone, website, referral, google, facebook, direct, other
+  leadSource: text("lead_source"), // google_ads, google_organic, google_business_profile, facebook, repeat, referral, website, other (+ legacy keys)
+  utmSource: text("utm_source"),
+  utmMedium: text("utm_medium"),
+  utmCampaign: text("utm_campaign"),
+  utmContent: text("utm_content"),
+  utmTerm: text("utm_term"),
+  gclid: text("gclid"),
+  fbclid: text("fbclid"),
+  landingPageUrl: text("landing_page_url"),
+  sourceConversationId: varchar("source_conversation_id"),
   importSource: text("import_source").default('manual'), // manual, csv_import, servicem8_import
   externalId: text("external_id"), // Source-platform id (e.g. ServiceM8 job UUID) for import dedup
   address: text("address").notNull().default("Address not specified"),
@@ -3200,6 +3219,8 @@ export const conversations = pgTable("conversations", {
   status: text("status").notNull().default("open"), // open, qualified, converted, closed, archived
   priority: text("priority").default("medium"), // low, medium, high, urgent
   source: text("source").notNull(), // web_form, phone, email, social, referral, walk_in
+  leadSource: text("lead_source"), // mapped standard key from website attribution
+  attribution: jsonb("attribution"), // validated UTM / click-ID payload; staff-only
   
   // Lead qualification
   serviceType: text("service_type"), // tree_removal, pruning, emergency, etc.
