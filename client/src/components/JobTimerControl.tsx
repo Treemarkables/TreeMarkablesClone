@@ -54,6 +54,15 @@ import {
   type JobRiskAssessmentLink,
   type RiskAssessmentStatus,
 } from "@shared/jhaJobRisk";
+import {
+  photoReminderStatus,
+  shouldShowStartBeforeReminder,
+} from "@shared/jobPhotoReminders";
+import { requestJobPhotoReminder } from "@/lib/jobPhotoReminderBus";
+import {
+  dismissStartReminder,
+  wasStartReminderDismissed,
+} from "@/lib/jobPhotoReminderStorage";
 
 interface RunningTimer {
   id: string;
@@ -107,6 +116,9 @@ export function JobTimerControl({ jobId }: { jobId: string }) {
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [riskPromptOpen, setRiskPromptOpen] = useState(false);
+  const [photoStartOpen, setPhotoStartOpen] = useState(false);
+  const [awaitingBeforeCapture, setAwaitingBeforeCapture] = useState(false);
+  const [pendingOutstanding, setPendingOutstanding] = useState<OutstandingItem[] | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [roles, setRoles] = useState<Record<string, RoleKey[]>>({});
   // True once a chip in this dialog is tapped. Prefill from today's roles must
@@ -263,6 +275,7 @@ export function JobTimerControl({ jobId }: { jobId: string }) {
     onSuccess: (result) => {
       invalidateJob(jobId);
       queryClient.invalidateQueries({ queryKey: ["/api/timers/active"] });
+      requestJobPhotoReminder({ jobId, kind: "stop" });
       queryClient.invalidateQueries({
         predicate: (q) =>
           Array.isArray(q.queryKey)
@@ -273,7 +286,7 @@ export function JobTimerControl({ jobId }: { jobId: string }) {
       // someone else's timer shouldn't be handed that person's checklist.
       const outstanding = result?.data?.outstanding ?? [];
       if (outstanding.length > 0 && result?.data?.employeeId === currentUser?.id) {
-        setOutstanding(outstanding);
+        setPendingOutstanding(outstanding);
       }
     },
     onError: () => {
@@ -294,6 +307,7 @@ export function JobTimerControl({ jobId }: { jobId: string }) {
     onSuccess: (result) => {
       invalidateJob(jobId);
       queryClient.invalidateQueries({ queryKey: ["/api/timers/active"] });
+      requestJobPhotoReminder({ jobId, kind: "stop" });
       queryClient.invalidateQueries({
         predicate: (q) =>
           Array.isArray(q.queryKey)
@@ -303,7 +317,7 @@ export function JobTimerControl({ jobId }: { jobId: string }) {
       // The server only returns the requester's own items here; the rest of the
       // crew get theirs as a push, and the foreman gets one digest line.
       const items = result?.data?.outstanding ?? [];
-      if (items.length > 0) setOutstanding(items);
+      if (items.length > 0) setPendingOutstanding(items);
     },
     onError: () => {
       invalidateTimers();
@@ -345,8 +359,7 @@ export function JobTimerControl({ jobId }: { jobId: string }) {
     return { riskAssessmentStatus: "none", riskAssessmentId: null };
   };
 
-  // Soft reminder only. Continue anyway still opens the same clock-in picker.
-  const handleStartPress = async () => {
+  const continueStartFlow = async () => {
     let link = riskLink();
     const known = queryClient.getQueryData<{
       data?: { riskAssessmentStatus?: RiskAssessmentStatus };
@@ -373,6 +386,67 @@ export function JobTimerControl({ jobId }: { jobId: string }) {
     }
     setRiskPromptOpen(true);
   };
+
+  const loadPhotoStatus = async () => {
+    try {
+      const photos = await queryClient.fetchQuery<{
+        beforePhotos?: string[];
+        afterPhotos?: string[];
+      }>({
+        queryKey: ["/api/jobs", jobId, "photos"],
+        queryFn: async () => {
+          const response = await fetch(`/api/jobs/${jobId}/photos`, { credentials: "include" });
+          if (!response.ok) throw new Error("Could not load photo tags");
+          return response.json();
+        },
+      });
+      return photoReminderStatus(photos);
+    } catch {
+      return photoReminderStatus(null);
+    }
+  };
+
+  // Soft reminder only. Continue still opens the same clock-in picker, so
+  // pressing Start never loses the timer start action.
+  const handleStartPress = async () => {
+    if (timers.length === 0) {
+      const status = await loadPhotoStatus();
+      if (shouldShowStartBeforeReminder(status, wasStartReminderDismissed(jobId))) {
+        setPhotoStartOpen(true);
+        return;
+      }
+    }
+    await continueStartFlow();
+  };
+
+  const proceedAfterPhotoStartReminder = () => {
+    dismissStartReminder(jobId);
+    setPhotoStartOpen(false);
+    void continueStartFlow();
+  };
+
+  useEffect(() => {
+    const onCaptureClosed = (event: Event) => {
+      const detail = (event as CustomEvent<{ jobId?: string }>).detail;
+      if (detail?.jobId !== jobId || !awaitingBeforeCapture) return;
+      setAwaitingBeforeCapture(false);
+      void continueStartFlow();
+    };
+    const onAfterReminderDone = (event: Event) => {
+      const detail = (event as CustomEvent<{ jobId?: string }>).detail;
+      if (detail?.jobId !== jobId) return;
+      if (pendingOutstanding && pendingOutstanding.length > 0) {
+        setOutstanding(pendingOutstanding);
+        setPendingOutstanding(null);
+      }
+    };
+    window.addEventListener("job-photo-capture-closed", onCaptureClosed);
+    window.addEventListener("job-photo-after-reminder-done", onAfterReminderDone);
+    return () => {
+      window.removeEventListener("job-photo-capture-closed", onCaptureClosed);
+      window.removeEventListener("job-photo-after-reminder-done", onAfterReminderDone);
+    };
+  }, [awaitingBeforeCapture, jobId, pendingOutstanding]);
 
   return (
     <div
@@ -603,6 +677,48 @@ export function JobTimerControl({ jobId }: { jobId: string }) {
               ) : (
                 "Start"
               )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={photoStartOpen}
+        onOpenChange={(open) => {
+          if (!open && photoStartOpen && !awaitingBeforeCapture) {
+            proceedAfterPhotoStartReminder();
+            return;
+          }
+          setPhotoStartOpen(open);
+        }}
+      >
+        <DialogContent className="sm:max-w-md" data-testid="dialog-before-photo-reminder">
+          <DialogHeader>
+            <DialogTitle className="text-xl">Don't forget your Before & After photos!</DialogTitle>
+            <DialogDescription className="text-base text-foreground">
+              Snap Before photos now, before work starts. Take After photos once the job is finished.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              variant="outline"
+              className="h-11"
+              onClick={proceedAfterPhotoStartReminder}
+              data-testid="button-before-photo-continue"
+            >
+              Already done / Continue
+            </Button>
+            <Button
+              className="h-11"
+              onClick={() => {
+                dismissStartReminder(jobId);
+                setPhotoStartOpen(false);
+                setAwaitingBeforeCapture(true);
+                requestJobPhotoReminder({ jobId, kind: "upload", role: "before" });
+              }}
+              data-testid="button-before-photo-upload"
+            >
+              Take Before photos
             </Button>
           </DialogFooter>
         </DialogContent>
