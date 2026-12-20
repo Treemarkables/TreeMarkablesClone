@@ -262,6 +262,7 @@ import { runPendingMessageApproval } from "@shared/holdingMessageApproval";
 import { fillEmptyJobContactFromSources } from "@shared/jobContactFill";
 import { backfillEmptyJobContact } from "./jobContactBackfill";
 import { AutomatedTriggers } from "./services/automatedTriggers";
+import { registerUnansweredAlertRoutes } from "./unansweredAlertRoutes";
 import { runLaneEntryAutomations, onQuoteSentToLane } from "./services/laneAutomationService";
 import { workflowAutomationService } from "./services/workflowAutomation";
 import { businessIntelligenceService } from "./services/businessIntelligence";
@@ -23719,6 +23720,8 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
   // ========================================
   // CONVERSATION MANAGEMENT API ROUTES
   // ========================================
+
+  registerUnansweredAlertRoutes(app);
 
   // Get all conversations with filtering
   app.get('/api/conversations', async (req: Request, res: Response) => {

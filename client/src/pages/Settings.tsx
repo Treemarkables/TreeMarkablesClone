@@ -8,6 +8,7 @@ import {
   UserCog,
   UserCheck,
   Bell,
+  Clock,
   Shield,
   KeyRound,
   Package,
@@ -287,6 +288,13 @@ const settingsSections: SettingSection[] = [
         description: "Confirmation message sent when a customer submits a website quote form",
         icon: Reply,
         path: "/settings/inquiry-auto-reply"
+      },
+      {
+        id: "unanswered-alerts",
+        title: "Unanswered Alerts",
+        description: "Notify the owner when a lead or inbox message sits without a reply",
+        icon: Clock,
+        path: "/settings/unanswered-alerts"
       },
       {
         id: "quote-followup",
