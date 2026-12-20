@@ -121,6 +121,7 @@ import Papa from "papaparse";
 import twilio from "twilio";
 import { getTwilioClient } from "./services/twilioClient";
 import { mintStreamToken } from "./services/voiceAgent";
+import { decideAnswerRoute, shouldRouteMissedCallToReceptionist } from "@shared/voiceReceptionist";
 import { isBulkMail } from "./services/bulkMailDetector";
 import jwt from "jsonwebtoken";
 import path from "path";
@@ -13597,12 +13598,68 @@ ${phoneTarget}
 </Response>`);
   });
 
+  const loadVoiceAgentSettingsForCall = async (req: Request): Promise<{
+    settings: schema.BusinessSettings | null;
+    businessId: string | undefined;
+  }> => {
+    const inboundTo = String(req.body?.To || req.query.calledTo || '');
+    let businessId: string | undefined;
+    try {
+      businessId = (await resolveBusinessIdByChannel('phone', inboundTo)) ?? undefined;
+    } catch (resolveErr) {
+      console.error('Voice-agent tenant resolve failed:', resolveErr);
+    }
+    try {
+      if (businessId) {
+        const scoped = await storage.getBusinessSettingsForBusiness(businessId);
+        if (scoped) return { settings: scoped, businessId };
+      }
+      return { settings: await storage.getBusinessSettings(), businessId };
+    } catch (settingsErr) {
+      console.error('Voice-agent settings load failed — answering with dial flow:', settingsErr);
+      return { settings: null, businessId };
+    }
+  };
+
+  const buildReceptionistTwiml = (opts: {
+    req: Request;
+    callSid: string;
+    callerPhone: string;
+    calledTo: string;
+    businessId?: string;
+  }): string => {
+    const protocol = opts.req.headers['x-forwarded-proto'] || opts.req.protocol;
+    const host = opts.req.headers['x-forwarded-host'] || opts.req.headers.host;
+    const baseUrl = `${protocol}://${host}`;
+    const streamToken = mintStreamToken(opts.callSid);
+    const recordingCallbackUrl =
+      `${baseUrl}/api/webhooks/twilio-voice?callerFrom=${encodeURIComponent(opts.callerPhone)}&amp;calledTo=${encodeURIComponent(opts.calledTo)}&amp;source=voice_agent`;
+    const businessParam = opts.businessId
+      ? `\n      <Parameter name="businessId" value="${escapeTwimlXml(opts.businessId)}"/>`
+      : '';
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Start>
+    <Recording recordingStatusCallback="${recordingCallbackUrl}" recordingStatusCallbackEvent="completed"/>
+  </Start>
+  <Connect>
+    <Stream url="wss://${host}/api/voice-agent/stream?token=${streamToken}">
+      <Parameter name="callerPhone" value="${escapeTwimlXml(opts.callerPhone)}"/>${businessParam}
+    </Stream>
+  </Connect>
+  <Say voice="alice">Sorry, our assistant is unavailable right now. Connecting you through.</Say>
+  <Redirect method="POST">${baseUrl}/api/webhooks/twilio-answer?mode=dial</Redirect>
+</Response>`;
+  };
+
   // TwiML: answer the call. With the AI voice agent enabled, play an IVR menu
   // ("press 1 for an AI quote, press 2 for Jules") — press 2, a wrong digit or
   // no input all fall through to ringing the iOS app + owner's phone exactly
   // as before (record, voicemail on no-answer). With the agent disabled — and
   // on the ?mode=dial fallback re-entry used when the AI bridge fails — the
   // response is byte-identical to the original behaviour.
+  // Receptionist modes (per business): missed_after_hours rings first during
+  // hours and sends after-hours callers straight to the AI; always skips ringing.
   app.post('/api/webhooks/twilio-answer', async (req: Request, res: Response) => {
     // Validate Twilio signature to prevent spoofed requests
     if (!validateTwilioSignature(req)) {
@@ -13610,29 +13667,45 @@ ${phoneTarget}
       return res.status(403).send('Forbidden');
     }
 
-    let answerSettings: schema.BusinessSettings | null = null;
-    try {
-      answerSettings = await storage.getBusinessSettings();
-    } catch (settingsErr) {
-      // Settings unreadable → treat the agent as disabled; never block the call.
-      console.error('Voice-agent settings load failed — answering with dial flow:', settingsErr);
-    }
+    const { settings: answerSettings, businessId: answerBusinessId } = await loadVoiceAgentSettingsForCall(req);
 
     const dialBody = await buildDialJulesTwimlBody(req);
     res.type('text/xml');
 
-    const voiceAgentOn = !!answerSettings?.voiceAgentEnabled && !!process.env.OPENAI_API_KEY;
-    if (!voiceAgentOn || req.query.mode === 'dial') {
+    const openaiConfigured = !!process.env.OPENAI_API_KEY;
+    const route = decideAnswerRoute({
+      enabled: !!answerSettings?.voiceAgentEnabled,
+      answerMode: answerSettings?.voiceAgentAnswerMode,
+      openaiConfigured,
+      now: new Date(),
+      timeZone: answerSettings?.voiceAgentTimezone,
+      businessHours: answerSettings?.voiceAgentBusinessHours,
+      forceDial: req.query.mode === 'dial',
+    });
+    if (route === 'dial') {
       return res.send(`<?xml version="1.0" encoding="UTF-8"?>
 <Response>
 ${dialBody}</Response>`);
     }
 
+    const inboundFrom = String(req.body?.ForwardedFrom || req.body?.From || '');
+    const inboundTo = String(req.body?.To || '');
+    const callSid = String(req.body?.CallSid || '');
+
+    if (route === 'receptionist' && callSid) {
+      console.log(`📞 Twilio answer webhook — AI receptionist, callerFrom=${inboundFrom || 'unknown'}`);
+      return res.send(buildReceptionistTwiml({
+        req,
+        callSid,
+        callerPhone: inboundFrom,
+        calledTo: inboundTo,
+        businessId: answerBusinessId || answerSettings?.businessId || undefined,
+      }));
+    }
+
     const protocol = req.headers['x-forwarded-proto'] || req.protocol;
     const host = req.headers['x-forwarded-host'] || req.headers.host;
     const baseUrl = `${protocol}://${host}`;
-    const inboundFrom = String(req.body?.ForwardedFrom || req.body?.From || '');
-    const inboundTo = String(req.body?.To || '');
     const identity = getBusinessIdentity(answerSettings);
     const greeting = (answerSettings?.voiceAgentGreeting ||
       'Thanks for calling {businessName}. For a quick quote with our A.I. assistant, press 1. To speak to {ownerName}, press 2.')
@@ -13671,13 +13744,9 @@ ${dialBody}</Response>`);
 ${dialBody}</Response>`);
     }
 
-    const protocol = req.headers['x-forwarded-proto'] || req.protocol;
-    const host = req.headers['x-forwarded-host'] || req.headers.host;
-    const baseUrl = `${protocol}://${host}`;
     const callerPhone = String(req.query.callerFrom || req.body?.From || '');
-    // WS upgrades can't go through validateTwilioSignature, so the stream URL
-    // carries a short-lived HMAC token bound to this CallSid instead.
-    const streamToken = mintStreamToken(callSid);
+    const calledTo = String(req.query.calledTo || req.body?.To || '');
+    const { settings: ivrSettings, businessId: ivrBusinessId } = await loadVoiceAgentSettingsForCall(req);
 
     // The verbs after </Connect> run whenever the stream ends with the call
     // still alive — i.e. the OpenAI bridge failed to start or died mid-call.
@@ -13685,16 +13754,13 @@ ${dialBody}</Response>`);
     // successful conversation the agent hangs up via the REST API, so the
     // redirect never fires.
     console.log(`📞 IVR: caller pressed 1 — bridging ${callerPhone || 'unknown'} to voice agent (call ${callSid})`);
-    return res.send(`<?xml version="1.0" encoding="UTF-8"?>
-<Response>
-  <Connect>
-    <Stream url="wss://${host}/api/voice-agent/stream?token=${streamToken}">
-      <Parameter name="callerPhone" value="${escapeTwimlXml(callerPhone)}"/>
-    </Stream>
-  </Connect>
-  <Say voice="alice">Sorry, our assistant is unavailable right now. Connecting you through.</Say>
-  <Redirect method="POST">${baseUrl}/api/webhooks/twilio-answer?mode=dial</Redirect>
-</Response>`);
+    return res.send(buildReceptionistTwiml({
+      req,
+      callSid,
+      callerPhone,
+      calledTo,
+      businessId: ivrBusinessId || ivrSettings?.businessId || undefined,
+    }));
   });
 
   // Streams a public audio file out of the private GCS bucket. Twilio's <Play>
@@ -13967,6 +14033,29 @@ ${dialBody}</Response>`);
       }));
     }
 
+    const { settings: missSettings, businessId: missBusinessId } = await loadVoiceAgentSettingsForCall(req);
+    if (shouldRouteMissedCallToReceptionist({
+      enabled: !!missSettings?.voiceAgentEnabled,
+      answerMode: missSettings?.voiceAgentAnswerMode,
+      openaiConfigured: !!process.env.OPENAI_API_KEY,
+      dialStatus,
+    })) {
+      const inboundFrom = String(req.body?.From || req.body?.ForwardedFrom || '');
+      const inboundTo = String(req.body?.To || '');
+      const callSid = String(req.body?.CallSid || '');
+      if (callSid) {
+        console.log(`📞 Missed call (status=${dialStatus || 'unknown'}) — routing to AI receptionist`);
+        res.type('text/xml');
+        return res.send(buildReceptionistTwiml({
+          req,
+          callSid,
+          callerPhone: inboundFrom,
+          calledTo: inboundTo,
+          businessId: missBusinessId || missSettings?.businessId || undefined,
+        }));
+      }
+    }
+
     console.log(`📞 Twilio no-answer (DialCallStatus=${dialStatus || 'unknown'}, leg=${leg}) — switching to voicemail`);
 
     // Voicemail recording's status callback also needs callerFrom in the URL
@@ -14137,7 +14226,28 @@ ${dialBody}</Response>`);
 
         // Create call record in DB
         {
-            
+            const isVoiceAgent = String(req.query.source || '') === 'voice_agent';
+            if (isVoiceAgent) {
+              const existingVoiceCall = await runWithBusiness(inboundBizId, () => storage.getCallByTwilioSid(String(CallSid || '')));
+              const call = existingVoiceCall
+                ? await runWithBusiness(inboundBizId, () => storage.updateCall(existingVoiceCall.id, {
+                    recordingUrl: servingUrl,
+                    duration: parseInt(RecordingDuration || '0') || existingVoiceCall.duration,
+                  }))
+                : await runWithBusiness(inboundBizId, () => storage.createCall({
+                    phoneNumber: callerPhone,
+                    direction: 'inbound',
+                    status: 'answered',
+                    duration: parseInt(RecordingDuration || '0'),
+                    recordingUrl: servingUrl,
+                    twilioCallSid: CallSid,
+                    intent: 'quote_request',
+                  }));
+              console.log(`📝 Voice-agent recording attached to call ${call.id}`);
+              res.type('text/xml');
+              return res.send('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
+            }
+
             // Create call record — stamped to the resolved tenant when the dialed
             // line is mapped (else falls to the column default, as before).
             const call = await runWithBusiness(inboundBizId, () => storage.createCall({

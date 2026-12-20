@@ -37,7 +37,10 @@ function check(name, cond, detail = "") {
 }
 
 async function setEnabled(v) {
-  await pool.query("UPDATE business_settings SET voice_agent_enabled = $1", [v]);
+  await pool.query(
+    "UPDATE business_settings SET voice_agent_enabled = $1, voice_agent_answer_mode = 'ivr'",
+    [v],
+  );
 }
 
 // ── 1. Agent disabled → original flow (here: "sorry", since no dial targets) ─
