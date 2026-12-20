@@ -250,6 +250,26 @@ View in Treemarkables Dashboard
     }
   }
 
+  // Free/busy intervals on the connected calendar. Throws on failure so the
+  // caller can distinguish "not connected" from an empty diary.
+  async freeBusy(startIso: string, endIso: string, calendarId = "primary"): Promise<Array<{ start: string; end: string }>> {
+    const calendar = await getUncachableGoogleCalendarClient();
+    const response = await calendar.freebusy.query({
+      requestBody: {
+        timeMin: startIso,
+        timeMax: endIso,
+        items: [{ id: calendarId }],
+      },
+    });
+    const busy = response.data.calendars?.[calendarId]?.busy ?? [];
+    return busy
+      .filter((block) => block.start && block.end)
+      .map((block) => ({
+        start: new Date(block.start as string).toISOString(),
+        end: new Date(block.end as string).toISOString(),
+      }));
+  }
+
   // List events from the user's primary calendar between two ISO timestamps.
   // Throws on failure so the caller can distinguish "not connected" from upstream errors.
   // Skips all-day events since the availability UI reasons in hourly slots.

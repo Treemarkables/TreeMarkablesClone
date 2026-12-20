@@ -297,8 +297,8 @@ const settingsSections: SettingSection[] = [
       },
       {
         id: "voice-agent",
-        title: "AI Phone Assistant",
-        description: "Inbound call menu — callers can get a quick quote with the AI assistant",
+        title: "AI Receptionist",
+        description: "Missed-call and after-hours answering, site-visit booking, and urgent alerts",
         icon: PhoneCall,
         path: "/settings/voice-agent"
       },
