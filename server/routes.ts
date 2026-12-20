@@ -154,6 +154,7 @@ import {
   getTreemarkablesCustomer,
 } from "./assistantJobLookup";
 import { registerQuoteFollowUpRoutes } from "./quoteFollowUpRoutes";
+import { registerCustomerChaseRoutes } from "./customerChaseRoutes";
 import { registerInvoiceXeroRoutes } from "./invoiceXeroRoutes";
 import { registerJobsNotBilledRoutes } from "./jobsNotBilledRoutes";
 import { registerCouncilTurnaroundRoutes } from "./councilTurnaroundRoutes";
@@ -2435,6 +2436,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerMarketingLibraryRoutes(app, createMarketingHttpDeps());
   registerCrewBoardRoutes(app);
   registerQuoteFollowUpRoutes(app);
+  registerCustomerChaseRoutes(app);
   registerInvoiceXeroRoutes(app);
   registerJobsNotBilledRoutes(app);
   registerCouncilTurnaroundRoutes(app);
