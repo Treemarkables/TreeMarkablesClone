@@ -10,7 +10,7 @@ import { MARKETING_REVIEW_CLAIM, type FaqItem, type MarketingPage } from "@share
 
 declare global {
   interface Window {
-    gtag?: (...args: unknown[]) => void;
+    gtag?: (...args: any[]) => void;
     gtag_report_conversion?: (url?: string) => boolean;
   }
 }
