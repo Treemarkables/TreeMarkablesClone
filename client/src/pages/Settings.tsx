@@ -304,6 +304,13 @@ const settingsSections: SettingSection[] = [
         path: "/settings/quote-followup"
       },
       {
+        id: "customer-chase",
+        title: "Quote and invoice chasers",
+        description: "Automatic follow-ups for quiet quotes and overdue invoices — off until you turn them on",
+        icon: Send,
+        path: "/settings/customer-chase"
+      },
+      {
         id: "voice-agent",
         title: "AI Receptionist",
         description: "Missed-call and after-hours answering, site-visit booking, and urgent alerts",
@@ -467,6 +474,7 @@ const SETTING_IMAGES: Record<string, string> = {
   "doc-templates": "doc-templates",
   "inquiry-auto-reply": "inquiry",
   "quote-followup": "followup",
+  "customer-chase": "chase",
   "booking-reminders": "booking",
   "vehicle-inspections": "vehicle",
   "equipment-inductions": "inductions",
