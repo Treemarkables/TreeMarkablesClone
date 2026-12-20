@@ -1693,6 +1693,16 @@ export const businessSettings = pgTable("business_settings", {
   inquiryAutoReplyEmailMessage: text("inquiry_auto_reply_email_message").default("Hi {customerName},\n\nThanks for getting in touch with Treemarkables. We've received your inquiry and Jules will be in touch within 24 hours to schedule in your quote.\n\nIf it's urgent, feel free to reply to this email or give us a call.\n\nThanks,\nThe Treemarkables Team"),
   inquiryAutoReplySmsMessage: text("inquiry_auto_reply_sms_message").default("Hi {firstName}, thanks for your inquiry with Treemarkables. Jules will be in touch within 24 hours to schedule in your quote."),
 
+  // Unanswered lead / inbox alerts. Off until a business opts in. The SLA
+  // clock counts Pacific/Auckland business hours only. Check Now preview
+  // never sends. See shared/unansweredAlerts.ts.
+  unansweredAlertsEnabled: boolean("unanswered_alerts_enabled").default(false),
+  unansweredAlertSlaMinutes: integer("unanswered_alert_sla_minutes").default(120),
+  unansweredAlertChannel: text("unanswered_alert_channel").default("email"), // email | sms | both
+  unansweredAlertEmail: text("unanswered_alert_email").default(""),
+  unansweredAlertPhone: text("unanswered_alert_phone").default(""),
+  unansweredAlertHours: jsonb("unanswered_alert_hours").$type<Record<string, { enabled: boolean; start: string; end: string }>>().default(sql`'{"sun":{"enabled":false,"start":"08:00","end":"18:00"},"mon":{"enabled":true,"start":"08:00","end":"18:00"},"tue":{"enabled":true,"start":"08:00","end":"18:00"},"wed":{"enabled":true,"start":"08:00","end":"18:00"},"thu":{"enabled":true,"start":"08:00","end":"18:00"},"fri":{"enabled":true,"start":"08:00","end":"18:00"},"sat":{"enabled":false,"start":"08:00","end":"18:00"}}'::jsonb`),
+
   // AI Voice Agent (inbound quote triage: IVR menu + OpenAI Realtime over Twilio Media Streams)
   voiceAgentEnabled: boolean("voice_agent_enabled").default(false),
   voiceAgentGreeting: text("voice_agent_greeting").default("Thanks for calling {businessName}. For a quick quote with our A.I. assistant, press 1. To speak to {ownerName}, press 2."),
@@ -1777,6 +1787,16 @@ export const insertBusinessSettingsSchema = createInsertSchema(businessSettings)
   inquiryAutoReplyEmailSubject: z.string().max(200).optional(),
   inquiryAutoReplyEmailMessage: z.string().max(5000).optional(),
   inquiryAutoReplySmsMessage: z.string().max(306).optional(),
+  unansweredAlertsEnabled: z.boolean().optional(),
+  unansweredAlertSlaMinutes: z.number().int().min(15).max(10080).optional(),
+  unansweredAlertChannel: z.enum(["email", "sms", "both"]).optional(),
+  unansweredAlertEmail: z.string().max(200).optional(),
+  unansweredAlertPhone: z.string().max(50).optional(),
+  unansweredAlertHours: z.record(z.object({
+    enabled: z.boolean(),
+    start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24h HH:MM format"),
+    end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24h HH:MM format"),
+  })).optional(),
   voiceAgentGreeting: z.string().max(500).optional(),
   voiceAgentExtraInstructions: z.string().max(2000).optional(),
   voiceAgentMaxMinutes: z.number().int().min(2).max(30).optional(),
@@ -1861,6 +1881,7 @@ export const notificationTypes = [
   'proposal_sent',      // Proposal sent (diary activity)
   'photo_added',        // Photo added to job diary
   'note_added',         // Note added to job diary
+  'unanswered_inbox',   // Customer enquiry sitting unanswered past the reply SLA
 ] as const;
 
 export type NotificationType = typeof notificationTypes[number];
@@ -3339,6 +3360,21 @@ export const insertConversationMessageSchema = createInsertSchema(conversationMe
 });
 
 export const updateConversationMessageSchema = insertConversationMessageSchema.partial();
+
+// One row per unanswered inbound (or new lead) that already triggered an owner
+// alert. Unique keys stop both app instances from sending the same digest item
+// twice. A later customer message gets a new inbound_message_id and can alert again.
+export const unansweredAlertLog = pgTable("unanswered_alert_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  businessId: varchar("business_id").notNull(),
+  conversationId: varchar("conversation_id"),
+  leadId: varchar("lead_id"),
+  inboundMessageId: varchar("inbound_message_id"),
+  alertedAt: timestamp("alerted_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  businessAlertedIdx: index("unanswered_alert_log_business_idx").on(table.businessId, table.alertedAt),
+}));
+export type UnansweredAlertLog = typeof unansweredAlertLog.$inferSelect;
 
 // ========================================
 // ENHANCED PHOTO MANAGEMENT SCHEMAS
