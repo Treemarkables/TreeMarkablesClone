@@ -31,4 +31,11 @@ describe("public video captions owner path", () => {
     assert.equal(isOwnerPath("/api/integrations"), false);
     assert.equal(isOwnerPath("/api/integrations/other"), false);
   });
+
+  it("lets the bot API run without a browser session", () => {
+    assert.equal(isOwnerPath("/api/bot"), true);
+    assert.equal(isOwnerPath("/api/bot/status"), true);
+    assert.equal(isOwnerPath("/api/bot/quotes"), true);
+    assert.equal(isOwnerPath("/api/jobs"), false);
+  });
 });

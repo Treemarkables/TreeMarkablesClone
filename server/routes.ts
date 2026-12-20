@@ -145,6 +145,9 @@ import { registerCrewBoardRoutes } from "./crewBoardRoutes";
 import { invokeJobCreate, registerAssistantJobRoutes } from "./assistantJobRoutes";
 import { registerEmailJobRoutes } from "./emailJobRoutes";
 import { createEmailJobDeps } from "./emailJobStore";
+import { registerBotRoutes } from "./botRoutes";
+import { createBotStore } from "./botStore";
+import { invokeDiarySend, sendDiaryEmail, sendDiarySms } from "./jobDiarySend";
 import {
   createTreemarkablesCustomer,
   findTreemarkablesCustomerMatches,
@@ -6297,6 +6300,14 @@ Use empty string if a field cannot be determined.`
 
   // GDC work-request emails. Secret: INFLOW_EMAIL_JOBS_SECRET (server env only).
   registerEmailJobRoutes(app, createEmailJobDeps());
+
+  // Grok Bot / agent API. Secret: INFLOW_BOT_API_KEY (server env only).
+  // Quote and job creates reuse createJobFromBody so they match the job card.
+  registerBotRoutes(app, createBotStore({
+    createJob: (body) => invokeJobCreate(createJobFromBody, body),
+    sendJobSms: (body) => invokeDiarySend(sendDiarySms, body),
+    sendJobEmail: (body) => invokeDiarySend(sendDiaryEmail, body),
+  }));
 
   // Fix fake job descriptions with real ServiceM8 data
   app.post('/api/jobs/fix-fake-descriptions', async (req: Request, res: Response) => {
@@ -23368,126 +23379,9 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
     }
   });
 
-  // Send SMS from diary
+  // Send SMS from diary. Shared with POST /api/bot/jobs/:id/sms.
   app.post('/api/communications/sms', async (req: Request, res: Response) => {
-    try {
-      const { to, message, jobId, customerId, proposalId } = req.body;
-      
-      if (!to || !message) {
-        return res.status(400).json({ 
-          success: false, 
-          message: 'Phone number and message are required' 
-        });
-      }
-
-      console.log('📱 Sending SMS via diary:', { to, message: message.substring(0, 50) + '...' });
-
-      if (proposalId) {
-        const sendClaim = await beginProposalSend(String(proposalId), 'sms', String(to));
-        if (sendClaim === 'duplicate') {
-          console.log(`📱 Suppressed duplicate proposal SMS for ${proposalId} → ${to}`);
-          return res.json({
-            success: true,
-            deduped: true,
-            message: 'SMS already sent',
-          });
-        }
-      }
-
-      // Send SMS using the service
-      let success = false;
-      try {
-        success = await smsService.sendSMS({ to, message });
-      } catch (sendError) {
-        if (proposalId) await releaseProposalSend(String(proposalId), 'sms', String(to));
-        throw sendError;
-      }
-      if (!success && proposalId) {
-        await releaseProposalSend(String(proposalId), 'sms', String(to));
-      }
-      
-      if (success) {
-        // Save phone number to job contact and customer so reply matching works
-        if (jobId) {
-          try {
-            const job = await storage.getJob(jobId);
-            if (job && !job.jobContactPhone && !job.jobContactMobile) {
-              await storage.updateJob(jobId, { jobContactPhone: to });
-              console.log(`📱 Saved phone ${to} to job ${jobId} contact`);
-            }
-            if (job?.customerId) {
-              const customer = await storage.getCustomer(job.customerId);
-              if (customer && !customer.phone && !customer.mobile) {
-                await storage.updateCustomer(job.customerId, { phone: to });
-                console.log(`📱 Saved phone ${to} to customer ${job.customerId}`);
-              }
-            }
-          } catch (e) { console.warn('Failed to save phone from diary SMS:', e); }
-        }
-
-        // Look up proposal number if this is a proposal SMS
-        let proposalNumber: string | null = null;
-        if (proposalId) {
-          try {
-            const proposal = await storage.getProposal(proposalId);
-            proposalNumber = proposal?.proposalNumber || null;
-          } catch (e) { /* non-fatal */ }
-        }
-
-        // Create diary entry for sent SMS
-        const diaryEntry = await storage.createJobDiaryEntry({
-          jobId,
-          entryType: 'sms',
-          title: proposalNumber ? `Proposal Sent via SMS: ${proposalNumber}` : 'SMS Sent',
-          description: message,
-          authorName: 'System',
-          metadata: { phoneNumber: to, ...(proposalId ? { proposalId, proposalNumber } : {}) }
-        });
-
-        // Email sends stamp the proposal. SMS used to leave it as a draft, so
-        // follow-up detection never saw it. Match the email path.
-        if (proposalId) {
-          try {
-            const sentProposal = await storage.getProposal(proposalId);
-            const closed = sentProposal && ['accepted', 'accepted_pending_deposit', 'rejected', 'declined'].includes(sentProposal.status);
-            if (sentProposal && !closed) {
-              await storage.updateProposal(proposalId, {
-                status: 'sent',
-                sentDate: sentProposal.sentDate ?? new Date(),
-                deliveryMethod: 'sms',
-              });
-              if (sentProposal.jobId) {
-                const smsJob = await storage.getJob(sentProposal.jobId);
-                // Same shape as the proposal email send above: the jobs update
-                // type is a loose partial, so this matches that caller.
-                const jobUpdate: any = {
-                  lastActivityAt: new Date(),
-                  quotePresentedDate: smsJob?.quotePresentedDate ?? new Date(),
-                };
-                if (smsJob && smsJob.status === 'lead') jobUpdate.status = 'quote';
-                await storage.updateJob(sentProposal.jobId, jobUpdate);
-              }
-            }
-          } catch (stampError) {
-            console.error('Proposal SMS sent, but the sent status was not saved:', stampError);
-          }
-        }
-        
-        res.json({ 
-          success: true, 
-          message: 'SMS sent successfully',
-          diaryEntry 
-        });
-      } else {
-        res.status(500).json({ 
-          success: false, 
-          message: 'Failed to send SMS' 
-        });
-      }
-    } catch (error) {
-      console.error('Error sending SMS:', error);
-      res.status(500).json({ success: false, message: 'Error sending SMS' });
-    }
+    await sendDiarySms(req.body, res);
   });
 
   // "On my way" text — one-tap SMS from the job card telling the customer a
@@ -23548,111 +23442,9 @@ Return ONLY valid JSON, no markdown. If a field isn't mentioned, use null.`
     }
   });
 
-  // Send email from diary
+  // Send email from diary. Shared with POST /api/bot/jobs/:id/email.
   app.post('/api/communications/email', async (req: Request, res: Response) => {
-    try {
-      const { to, subject, message, jobId, customerId, tags } = req.body;
-      
-      if (!to || !subject || !message) {
-        return res.status(400).json({ 
-          success: false, 
-          message: 'Email address, subject, and message are required' 
-        });
-      }
-
-      // Reply-To is handled by emailService default (info@treemarkables.nz)
-
-      console.log('📧 Sending email via diary:', { to, subject, jobId });
-      
-      // Detect if this is a review request email
-      const isReviewRequest = message.toLowerCase().includes('review') && (
-        message.includes('facebook.com') || 
-        message.includes('google.com/local/writereview') ||
-        message.includes('leave us a review') ||
-        message.includes('leave a review') ||
-        message.includes('leave the team a review')
-      );
-      
-      // Send email using the service - address stays on the shared verified domain
-      // Authed route → getBusinessSettings() is RLS-scoped to this tenant.
-      const __emailIdentity = getBusinessIdentity(await storage.getBusinessSettings());
-      const emailResult = await emailService.sendEmail({
-        to,
-        fromName: __emailIdentity.name || undefined, // From shows the tenant's business name; blank → platform default
-        subject,
-        text: message,
-        html: `<p>${message.replace(/\n/g, '<br>')}</p>`,
-        jobNumber: jobId ? String(jobId) : undefined
-      });
-      
-      if (emailResult.success) {
-        let reviewRequestId: string | undefined;
-        
-        // If this is a review request, create a review_request record
-        if (isReviewRequest && jobId) {
-          try {
-            const job = await storage.getJob(jobId);
-            if (job && job.customerId) {
-              const customer = await storage.getCustomer(job.customerId);
-              const token = crypto.randomUUID().replace(/-/g, '');
-              
-              const reviewRequest = await storage.createReviewRequest({
-                jobId,
-                customerId: job.customerId,
-                token,
-                status: 'sent',
-                sentAt: new Date(),
-                sentBy: 'System',
-                sentVia: 'email',
-                customerName: customer?.name || job.customerName || 'Customer',
-                customerEmail: to,
-                customerPhone: customer?.phone || job.customerPhone,
-                jobNumber: job.jobNumber,
-                jobAddress: job.address
-              });
-              reviewRequestId = reviewRequest.id;
-              console.log(`📊 Review request tracked for job ${job.jobNumber}:`, reviewRequestId);
-            }
-          } catch (reviewError) {
-            console.error('Error creating review request record:', reviewError);
-            // Continue - don't fail the email send
-          }
-        }
-        
-        // Create diary entry for sent email
-        const diaryEntry = await storage.createJobDiaryEntry({
-          jobId,
-          entryType: 'email',
-          title: `Email: ${subject}`,
-          description: `Email sent to ${to}\n\nMessage:\n${message}`,
-          authorName: 'System',
-          tags: Array.isArray(tags) ? tags : undefined,
-          metadata: {
-            sendgridMessageId: emailResult.messageId,
-            isReviewRequest,
-            reviewRequestId,
-            to,
-            subject,
-          }
-        });
-        
-        res.json({ 
-          success: true, 
-          message: 'Email sent successfully',
-          diaryEntry,
-          reviewRequestTracked: !!reviewRequestId
-        });
-      } else {
-        console.error('📧 Diary email send failed:', emailResult.error || 'Unknown error');
-        res.status(500).json({ 
-          success: false, 
-          message: emailResult.error || 'Failed to send email' 
-        });
-      }
-    } catch (error: any) {
-      console.error('Error sending email:', error);
-      res.status(500).json({ success: false, message: error.message || 'Error sending email' });
-    }
+    await sendDiaryEmail(req.body, res);
   });
 
   // Update communication
