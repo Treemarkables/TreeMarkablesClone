@@ -65,6 +65,9 @@ function asJob(row: typeof schema.jobs.$inferSelect, customerName?: string | nul
     updatedAt: row.updatedAt,
     customerName: customerName ?? null,
     importSource: row.importSource,
+    jobContactEmail: row.jobContactEmail,
+    jobContactPhone: row.jobContactPhone,
+    jobContactMobile: row.jobContactMobile,
   };
 }
 
@@ -111,11 +114,15 @@ function jobSearchWhere(query: string) {
 
 export function createBotStore(input: {
   createJob: BotDeps["createJob"];
+  sendJobSms: BotDeps["sendJobSms"];
+  sendJobEmail: BotDeps["sendJobEmail"];
 }): BotDeps {
   return {
     readSecret: () => process.env.INFLOW_BOT_API_KEY,
     readBusinessId: () => process.env.INFLOW_BOT_BUSINESS_ID,
     createJob: input.createJob,
+    sendJobSms: input.sendJobSms,
+    sendJobEmail: input.sendJobEmail,
 
     async searchCustomers(businessId, query, limit) {
       const where = customerSearchWhere(query);

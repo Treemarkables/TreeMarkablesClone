@@ -82,10 +82,12 @@ function harness(options?: { secret?: string; businessId?: string }) {
       assignedTo: ["crew-1"],
     }),
   ];
-  const writes: { customers: unknown[]; jobs: Record<string, unknown>[]; notes: string[] } = {
+  const writes: { customers: unknown[]; jobs: Record<string, unknown>[]; notes: string[]; sms: Record<string, unknown>[]; email: Record<string, unknown>[] } = {
     customers: [],
     jobs: [],
     notes: [],
+    sms: [],
+    email: [],
   };
   const deps: BotDeps = {
     readSecret: () => options?.secret ?? "test-bot-key",
@@ -141,6 +143,43 @@ function harness(options?: { secret?: string; businessId?: string }) {
     addNote: async (_businessId, _jobId, note) => {
       writes.notes.push(note);
       return { id: "diary-1" };
+    },
+    sendJobSms: async (body) => {
+      writes.sms.push(body);
+      return {
+        status: 200,
+        body: {
+          success: true,
+          diaryEntry: {
+            id: "diary-sms",
+            jobId: body.jobId,
+            entryType: "sms",
+            title: "SMS Sent",
+            description: body.message,
+            authorName: "System",
+            metadata: { phoneNumber: body.to },
+          },
+        },
+      };
+    },
+    sendJobEmail: async (body) => {
+      writes.email.push(body);
+      return {
+        status: 200,
+        body: {
+          success: true,
+          diaryEntry: {
+            id: "diary-email",
+            jobId: body.jobId,
+            entryType: "email",
+            title: `Email: ${body.subject}`,
+            description: `Email sent to ${body.to}\n\nMessage:\n${body.message}`,
+            authorName: "System",
+            metadata: { to: body.to, subject: body.subject },
+          },
+          reviewRequestTracked: false,
+        },
+      };
     },
     listEmployees: async () => [{ id: "crew-1", firstName: "Sam", lastName: "Crew" }] satisfies BotEmployee[],
     listOpenQuotes: async () => jobs.filter((row) => row.status === "quote" || row.status === "lead"),
@@ -517,6 +556,93 @@ describe("bot HTTP routes", () => {
       assert.equal(created.json.source, BOT_SOURCE);
       assert.equal((created.json.customer as { source: string }).source, BOT_SOURCE);
       assert.equal((writes.customers[0] as { name: string }).name, "New Voice Customer");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("sends a job SMS to the customer phone and returns the diary entry", async () => {
+    const { app, writes } = harness();
+    const server = await listen(app);
+    try {
+      const sent = await call(`${server.url}/api/bot/jobs/job-quote/sms`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({ message: "Crew is booked for Monday" }),
+      });
+      assert.equal(sent.status, 200);
+      assert.equal(sent.json.deliveryStatus, "sent");
+      assert.equal(sent.json.to, "0271112222");
+      assert.equal(sent.json.source, BOT_SOURCE);
+      assert.equal((sent.json.diaryEntry as { entryType: string }).entryType, "sms");
+      assert.equal(writes.sms.length, 1);
+      assert.equal(writes.sms[0].jobId, "job-quote");
+      assert.equal(writes.sms[0].to, "0271112222");
+
+      const replay = await call(`${server.url}/api/bot/jobs/job-quote/sms`, {
+        method: "POST",
+        headers: { ...auth, "idempotency-key": "sms-1" },
+        body: JSON.stringify({ message: "Crew is booked for Monday" }),
+      });
+      const replayAgain = await call(`${server.url}/api/bot/jobs/job-quote/sms`, {
+        method: "POST",
+        headers: { ...auth, "idempotency-key": "sms-1" },
+        body: JSON.stringify({ message: "Crew is booked for Monday" }),
+      });
+      assert.equal(replay.status, 200);
+      assert.equal(replayAgain.json.idempotentReplay, true);
+      assert.equal(writes.sms.length, 2);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("rejects an SMS number that is not on the job", async () => {
+    const { app, writes } = harness();
+    const server = await listen(app);
+    try {
+      const blocked = await call(`${server.url}/api/bot/jobs/job-quote/sms`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({ to: "0210000000", message: "Hello" }),
+      });
+      assert.equal(blocked.status, 400);
+      assert.equal(writes.sms.length, 0);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("sends a job email with a required subject and defaults the customer email", async () => {
+    const { app, writes } = harness();
+    const server = await listen(app);
+    try {
+      const missingSubject = await call(`${server.url}/api/bot/jobs/job-quote/email`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({ message: "Please see the quote" }),
+      });
+      assert.equal(missingSubject.status, 400);
+
+      const sent = await call(`${server.url}/api/bot/jobs/4301/email`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({ subject: "Your quote", message: "Please see the quote" }),
+      });
+      assert.equal(sent.status, 200);
+      assert.equal(sent.json.to, "jane@example.nz");
+      assert.equal(sent.json.subject, "Your quote");
+      assert.equal((sent.json.diaryEntry as { entryType: string }).entryType, "email");
+      assert.equal(writes.email.length, 1);
+      assert.equal(writes.email[0].subject, "Your quote");
+
+      const wrong = await call(`${server.url}/api/bot/jobs/job-quote/email`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({ to: "other@example.nz", subject: "Hi", message: "Hello" }),
+      });
+      assert.equal(wrong.status, 400);
+      assert.equal(writes.email.length, 1);
     } finally {
       await server.close();
     }

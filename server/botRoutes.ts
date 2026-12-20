@@ -26,6 +26,8 @@ import {
   jobOnNzDate,
   parseCustomerCreate,
   parseJobCreate,
+  parseJobEmail,
+  parseJobSms,
   parseJobUpdate,
   parseLimit,
   parseNote,
@@ -33,6 +35,8 @@ import {
   publicCustomer,
   publicJob,
   quoteJobBody,
+  resolveJobEmailRecipient,
+  resolveJobSmsRecipient,
   scheduleLink,
   scheduleStamp,
   todayNz,
@@ -91,6 +95,8 @@ export interface BotDeps {
   createJob(body: Record<string, unknown>): Promise<{ status: number; body: unknown }>;
   updateJob(businessId: string, id: string, updates: Record<string, unknown>): Promise<BotJobRecord | undefined>;
   addNote(businessId: string, jobId: string, note: string): Promise<{ id: string }>;
+  sendJobSms(body: Record<string, unknown>): Promise<{ status: number; body: unknown }>;
+  sendJobEmail(body: Record<string, unknown>): Promise<{ status: number; body: unknown }>;
   listEmployees(businessId: string): Promise<BotEmployee[]>;
   listOpenQuotes(businessId: string, limit: number): Promise<BotJobRecord[]>;
   listOverdueInvoices(businessId: string, limit: number): Promise<BotInvoiceRecord[]>;
@@ -716,6 +722,93 @@ export function registerBotRoutes(app: Express, deps: BotDeps): void {
       jobId: existing.id,
       jobNumber: existing.jobNumber,
       diaryEntryId: entry.id,
+      link: publicJob(existing, appUrlOf(deps)).link,
+    });
+  }, true));
+
+  app.post("/api/bot/jobs/:id/sms", handle(async (req, res, businessId) => {
+    const existing = await deps.getJob(businessId, req.params.id);
+    if (!existing) {
+      fail(res, 404, "Job not found");
+      return;
+    }
+    const parsed = parseJobSms(req.body);
+    if (!parsed.ok) {
+      fail(res, 400, parsed.message);
+      return;
+    }
+    const customer = existing.customerId ? await deps.getCustomer(businessId, existing.customerId) : undefined;
+    const recipient = resolveJobSmsRecipient(parsed.to, existing, customer);
+    if (!recipient.ok) {
+      fail(res, 400, recipient.message);
+      return;
+    }
+    const outcome = await deps.sendJobSms({
+      to: recipient.to,
+      message: parsed.message,
+      jobId: existing.id,
+      customerId: existing.customerId ?? undefined,
+    });
+    const payload = outcome.body && typeof outcome.body === "object" ? outcome.body as Record<string, unknown> : {};
+    if (outcome.status >= 400 || payload.success === false) {
+      fail(res, outcome.status >= 400 ? outcome.status : 500, typeof payload.message === "string" ? payload.message : "Failed to send SMS");
+      return;
+    }
+    const diaryEntry = payload.diaryEntry && typeof payload.diaryEntry === "object" ? payload.diaryEntry : null;
+    send(res, 200, {
+      success: true,
+      source: BOT_SOURCE,
+      channel: "sms",
+      deliveryStatus: "sent",
+      to: recipient.to,
+      jobId: existing.id,
+      jobNumber: existing.jobNumber,
+      diaryEntry,
+      link: publicJob(existing, appUrlOf(deps)).link,
+    });
+  }, true));
+
+  app.post("/api/bot/jobs/:id/email", handle(async (req, res, businessId) => {
+    const existing = await deps.getJob(businessId, req.params.id);
+    if (!existing) {
+      fail(res, 404, "Job not found");
+      return;
+    }
+    const parsed = parseJobEmail(req.body);
+    if (!parsed.ok) {
+      fail(res, 400, parsed.message);
+      return;
+    }
+    const customer = existing.customerId ? await deps.getCustomer(businessId, existing.customerId) : undefined;
+    const recipient = resolveJobEmailRecipient(parsed.to, existing, customer);
+    if (!recipient.ok) {
+      fail(res, 400, recipient.message);
+      return;
+    }
+    const outcome = await deps.sendJobEmail({
+      to: recipient.to,
+      subject: parsed.subject,
+      message: parsed.message,
+      jobId: existing.id,
+      customerId: existing.customerId ?? undefined,
+    });
+    const payload = outcome.body && typeof outcome.body === "object" ? outcome.body as Record<string, unknown> : {};
+    if (outcome.status >= 400 || payload.success === false) {
+      fail(res, outcome.status >= 400 ? outcome.status : 500, typeof payload.message === "string" ? payload.message : "Failed to send email");
+      return;
+    }
+    const diaryEntry = payload.diaryEntry && typeof payload.diaryEntry === "object" ? payload.diaryEntry : null;
+    send(res, 200, {
+      success: true,
+      source: BOT_SOURCE,
+      channel: "email",
+      deliveryStatus: "sent",
+      to: recipient.to,
+      subject: parsed.subject,
+      jobId: existing.id,
+      jobNumber: existing.jobNumber,
+      diaryEntry,
+      reviewRequestTracked: payload.reviewRequestTracked === true,
       link: publicJob(existing, appUrlOf(deps)).link,
     });
   }, true));

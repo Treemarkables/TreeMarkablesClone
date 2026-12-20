@@ -68,6 +68,9 @@ export interface BotJobRecord {
   updatedAt: Date | string | null;
   customerName?: string | null;
   importSource?: string | null;
+  jobContactEmail?: string | null;
+  jobContactPhone?: string | null;
+  jobContactMobile?: string | null;
 }
 
 export interface BotInvoiceRecord {
@@ -529,6 +532,94 @@ export function parseJobUpdate(body: unknown): {
   };
 }
 
+function optionalText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed === "" ? undefined : trimmed;
+}
+
+function phonesMatch(left: string | null | undefined, right: string | null | undefined): boolean {
+  const a = phoneDigits(left);
+  const b = phoneDigits(right);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return a.length >= 8 && b.length >= 8 && a.slice(-8) === b.slice(-8);
+}
+
+function knownPhones(job: BotJobRecord, customer: BotCustomer | undefined): string[] {
+  return [job.jobContactMobile, job.jobContactPhone, customer?.mobile, customer?.phone]
+    .filter((value): value is string => typeof value === "string" && value.trim() !== "");
+}
+
+function knownEmails(job: BotJobRecord, customer: BotCustomer | undefined): string[] {
+  return [job.jobContactEmail, customer?.email]
+    .filter((value): value is string => typeof value === "string" && value.trim() !== "");
+}
+
+export function resolveJobSmsRecipient(
+  requested: string | undefined,
+  job: BotJobRecord,
+  customer: BotCustomer | undefined,
+): { ok: true; to: string } | { ok: false; message: string } {
+  const known = knownPhones(job, customer);
+  if (!requested) {
+    const fallback = known[0];
+    if (!fallback) return { ok: false, message: "No phone number is on this job or its customer" };
+    return { ok: true, to: fallback };
+  }
+  if (known.length === 0) return { ok: true, to: requested };
+  if (known.some((phone) => phonesMatch(phone, requested))) return { ok: true, to: requested };
+  return { ok: false, message: "to must match a phone number on this job or its customer" };
+}
+
+export function resolveJobEmailRecipient(
+  requested: string | undefined,
+  job: BotJobRecord,
+  customer: BotCustomer | undefined,
+): { ok: true; to: string } | { ok: false; message: string } {
+  const known = knownEmails(job, customer);
+  if (!requested) {
+    const fallback = known[0];
+    if (!fallback) return { ok: false, message: "No email address is on this job or its customer" };
+    return { ok: true, to: fallback };
+  }
+  const wanted = requested.trim().toLowerCase();
+  if (known.length === 0) return { ok: true, to: requested.trim() };
+  if (known.some((email) => email.trim().toLowerCase() === wanted)) return { ok: true, to: requested.trim() };
+  return { ok: false, message: "to must match an email address on this job or its customer" };
+}
+
+export function parseJobSms(body: unknown): { ok: true; to?: string; message: string } | { ok: false; message: string } {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, message: "JSON object is required" };
+  }
+  const record = body as Record<string, unknown>;
+  const message = asText(record.message ?? record.body ?? record.text, "message", true);
+  if (!message.ok) return message;
+  const to = optionalText(record.to ?? record.phone ?? record.phoneNumber);
+  if ((record.to ?? record.phone ?? record.phoneNumber) != null && !to) {
+    return { ok: false, message: "to must be a phone number" };
+  }
+  return { ok: true, to, message: message.value! };
+}
+
+export function parseJobEmail(body: unknown): { ok: true; to?: string; subject: string; message: string } | { ok: false; message: string } {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, message: "JSON object is required" };
+  }
+  const record = body as Record<string, unknown>;
+  const subject = asText(record.subject, "subject", true);
+  if (!subject.ok) return subject;
+  const message = asText(record.message ?? record.body ?? record.text, "message", true);
+  if (!message.ok) return message;
+  const to = optionalText(record.to ?? record.email);
+  if ((record.to ?? record.email) != null && !to) {
+    return { ok: false, message: "to must be an email address" };
+  }
+  if (to && !to.includes("@")) return { ok: false, message: "to must be an email address" };
+  return { ok: true, to, subject: subject.value!, message: message.value! };
+}
+
 export function parseNote(body: unknown): { ok: true; note: string } | { ok: false; message: string } {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { ok: false, message: "JSON object is required" };
@@ -718,6 +809,8 @@ export const BOT_CAPABILITIES = [
   "POST /api/bot/jobs",
   "PATCH /api/bot/jobs/:id",
   "POST /api/bot/jobs/:id/notes",
+  "POST /api/bot/jobs/:id/sms",
+  "POST /api/bot/jobs/:id/email",
   "GET /api/bot/schedule",
   "GET /api/bot/schedule/week",
   "GET /api/bot/overview",

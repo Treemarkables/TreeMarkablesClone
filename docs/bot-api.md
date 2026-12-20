@@ -43,6 +43,8 @@ Optional on every write:
 - `POST /api/bot/jobs`
 - `PATCH /api/bot/jobs/:id`
 - `POST /api/bot/jobs/:id/notes`
+- `POST /api/bot/jobs/:id/sms`
+- `POST /api/bot/jobs/:id/email`
 
 ```
 Idempotency-Key: voice-quote-2026-12-19-jane-pine
@@ -113,6 +115,8 @@ curl -sS "$APP_URL/api/bot/schedule?date=tomorrow" \
 | POST | `/api/bot/jobs` | Create a job card or enquiry (default `lead`) |
 | PATCH | `/api/bot/jobs/:id` | Update notes, status, or schedule |
 | POST | `/api/bot/jobs/:id/notes` | Add a diary note |
+| POST | `/api/bot/jobs/:id/sms` | Send a job-card SMS and log it on the diary |
+| POST | `/api/bot/jobs/:id/email` | Send a job-card email and log it on the diary |
 | GET | `/api/bot/schedule?date=` | Jobs booked on one NZ day, with crew |
 | GET | `/api/bot/schedule/week?week=` | Monday–Sunday week |
 | GET | `/api/bot/overview` | Today's schedule, open quotes, overdue invoices |
@@ -261,6 +265,30 @@ curl -sS -X PATCH "$APP_URL/api/bot/jobs/4301" \
 
 If a quote is given its first `scheduledDate` and the body does not send `status`, the job becomes a `work_order`, matching the job-card PATCH handler.
 
+### Job-card SMS and email
+
+These call the same send and diary writes as the job card (`POST /api/communications/sms` and `POST /api/communications/email`). The diary entry uses the same title, author `System`, and metadata as a staff send. The job-card diary does not write `conversation_messages` for these sends; inbound replies still land there through the existing inbound handlers.
+
+`:id` is the job id or job number. `message` is required. Email also requires `subject`.
+
+If `to` is omitted, SMS uses the job contact mobile, then job contact phone, then the customer's mobile, then the customer's phone. Email uses the job contact email, then the customer's email. If `to` is sent, it must match one of those numbers or addresses. When the job and customer have none on file, an explicit `to` is accepted and the existing diary send saves it onto the job contact.
+
+```bash
+curl -sS -X POST "$APP_URL/api/bot/jobs/4301/sms" \
+  -H "Authorization: Bearer $INFLOW_BOT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: voice-sms-4301-monday" \
+  -d '{"message":"Crew is booked for Monday morning."}'
+
+curl -sS -X POST "$APP_URL/api/bot/jobs/4301/email" \
+  -H "Authorization: Bearer $INFLOW_BOT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: voice-email-4301-quote" \
+  -d '{"subject":"Your quote","message":"Please see the attached quote details."}'
+```
+
+A successful send returns `deliveryStatus: "sent"`, the recipient, and the diary entry the job card would show.
+
 Safe status values: `lead`, `quote`, `mulch`, `work_order`, `completed`, `unsuccessful`.
 
 ### Schedule and overview
@@ -304,4 +332,4 @@ Validation errors look like:
 
 ## Not in this API
 
-Delete, archive, invoice send, proposal send, Xero sync, and customer messaging. Those stay on the signed-in Inflow screens.
+Delete, archive, invoice send, proposal send, and Xero sync. Those stay on the signed-in Inflow screens. Job-card SMS and email are available at `/api/bot/jobs/:id/sms` and `/api/bot/jobs/:id/email`.
