@@ -25,13 +25,13 @@ export function LeadSourcePrompt({ open, onPick, onSkip }: LeadSourcePromptProps
             Pick a lead source so this job is counted in the right place. You can change it later on the job card.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-2 py-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 py-2">
           {STANDARD_LEAD_SOURCE_OPTIONS.map((option) => (
             <Button
               key={option.value}
               type="button"
               variant="outline"
-              className="h-11 justify-start"
+              className="h-auto min-h-11 justify-start whitespace-normal text-left py-2"
               onClick={() => onPick(option.value)}
               data-testid={`button-lead-source-${option.value}`}
             >
