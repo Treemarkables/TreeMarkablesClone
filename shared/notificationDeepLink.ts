@@ -242,6 +242,7 @@ export function resolveNotificationPath(
       return type === "new_lead" ? "/inbox" : "/dispatch";
     case "new_conversation":
     case "conversation_reply":
+    case "unanswered_inbox":
       if (conversationId) return `/conversation/${conversationId}`;
       if (jobId) return jobDeepLink(jobId, type, "diary", entry);
       return "/inbox";

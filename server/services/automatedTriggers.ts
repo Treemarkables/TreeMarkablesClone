@@ -5,6 +5,7 @@ import { runAllReminderChecks } from './reminderChecker';
 import { runQuoteFollowUpDetection } from '../quoteFollowUpService';
 import { runInvoiceXeroDetection } from '../invoiceXeroService';
 import { runJobsNotBilledDetection } from '../jobsNotBilledService';
+import { startUnansweredAlertWorker } from '../unansweredAlertService';
 import { runLaneAutomationChecks, runLaneInvoiceChecks, runLaneStatusChangeAutomations, runLaneEntryForEvent, runLaneExitForEvent, onLaneJobEvent } from './laneAutomationService';
 import type { Job, Customer, InsertJob } from '@shared/schema';
 
@@ -312,6 +313,8 @@ export class AutomatedTriggers {
         .finally(() => runLaneAutomationChecks().catch(err => console.error('[AutomatedTriggers] Initial lane automation check error:', err)));
     }, 90 * 1000);
 
+    startUnansweredAlertWorker();
+
     console.log('✅ Automated communication system initialized');
   }
 
@@ -325,7 +328,8 @@ export class AutomatedTriggers {
         proactiveReminders: 'Running (hourly)',
         quoteFollowUpDetection: 'Running (hourly)',
         invoiceXeroDetection: 'Running (hourly)',
-        jobsNotBilledDetection: 'Running (hourly)'
+        jobsNotBilledDetection: 'Running (hourly)',
+        unansweredLeadInboxAlerts: 'Running (every 15 minutes)'
       },
       lastChecked: new Date().toISOString()
     };
