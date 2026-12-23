@@ -155,7 +155,7 @@ export default function TreePruning() {
               Our first priority is always preservation through expert pruning and care. Done well, pruning solves most tree problems while keeping the tree healthy, safe and beautiful.
             </p>
             <p className="text-mute mt-4 text-lg leading-relaxed">
-              The same crew also does <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming</a> and <a href="/stump-grinding" className="text-forest font-semibold">stump grinding</a>.
+              The same crew also does <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</a> — boundary hedges, overgrown reductions and shelterbelts — and <a href="/stump-grinding" className="text-forest font-semibold">stump grinding</a>.
             </p>
             <div className="mt-6 rounded-2xl border-l-4 border-neon bg-white p-5 shadow-sm">
               <p className="text-ink/80 leading-relaxed">
@@ -231,7 +231,9 @@ export default function TreePruning() {
               </div>
             ))}
           </div>
-          <p className="text-mute text-center mt-8 max-w-3xl mx-auto leading-relaxed">{GISBORNE_SERVICE_AREA}</p>
+          <p className="text-mute text-center mt-8 max-w-3xl mx-auto leading-relaxed">
+            {GISBORNE_SERVICE_AREA} See also <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</a>, <a href="/tree-removal" className="text-forest font-semibold">tree removal</a> and <a href="/stump-grinding" className="text-forest font-semibold">stump grinding</a>.
+          </p>
         </div>
       </section>
 

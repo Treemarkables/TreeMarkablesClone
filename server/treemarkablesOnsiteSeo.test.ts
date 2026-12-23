@@ -55,6 +55,23 @@ describe("on-site SEO fixes", () => {
     assert.match(contact, /href="\/mulch"/);
   });
 
+  it("makes hedge trimming the page for cutting, shelterbelts and cost, without a made-up price", () => {
+    const page = applyTreemarkablesDocumentHead(html, "/hedge-trimming");
+    assert.match(page, /<h1>Hedge Trimming &amp; Hedge Cutting in Gisborne<\/h1>/);
+    assert.match(page, /<title>Hedge Trimming Gisborne \| Hedge Cutting &amp; Shelterbelts/);
+    assert.match(page, /hedge cutting/i);
+    assert.match(page, /shelterbelt/i);
+    assert.match(page, /overgrown hedge reduction/i);
+    assert.match(page, /What affects the cost of hedge trimming in Gisborne/);
+    assert.match(page, /There is no price list on this page/);
+    const main = page.slice(page.indexOf("<main>"), page.indexOf("</main>"));
+    assert.doesNotMatch(main, /\$\d{2,}/);
+    const home = applyTreemarkablesDocumentHead(html, "/");
+    assert.match(home, /<a href="\/hedge-trimming">hedge trimming Gisborne<\/a>/);
+    const pruning = applyTreemarkablesDocumentHead(html, "/tree-pruning");
+    assert.match(pruning, /<a href="\/hedge-trimming">hedge trimming Gisborne<\/a>/);
+  });
+
   it("makes tree removal the page for cutting, lopping and cost, without a made-up price", () => {
     const page = applyTreemarkablesDocumentHead(html, "/tree-removal");
     assert.match(page, /<h1>Tree Removal in Gisborne<\/h1>/);
