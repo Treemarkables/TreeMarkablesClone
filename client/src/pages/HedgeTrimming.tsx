@@ -44,6 +44,7 @@ const introList = [
 const areas: [string, string][] = [
   ["Gisborne Central", "Urban hedge care"],
   ["Kaiti", "Coastal hedges"],
+  ["Whataupoko", "Hillside boundaries"],
   ["Te Hapara", "Residential boundaries"],
   ["Mangapapa", "Rural property hedges"],
   ["Wainui Beach", "Salt-tolerant hedges"],
@@ -51,6 +52,8 @@ const areas: [string, string][] = [
   ["Elgin", "Farm & estate hedges"],
   ["Ormond", "Rural & lifestyle"],
   ["Makorori", "Coastal properties"],
+  ["Wairoa", "Homes and farms"],
+  ["East Coast", "Coastal windbreaks"],
 ];
 
 const faqs: [string, string][] = (HEDGE_PAGE.faqs ?? []).map((item) => [item.q, item.a] as [string, string]);
@@ -94,7 +97,7 @@ export default function HedgeTrimming() {
       <SEO
         title={HEDGE_PAGE.title}
         description={HEDGE_PAGE.description}
-        keywords="hedge trimming Gisborne, neat hedges, year-round hedge care, coastal hedge trimming, hedge shaping, hedge maintenance, surrounding areas hedge care"
+        keywords="hedge trimming Gisborne, hedge cutting Gisborne, shelterbelt trimming Gisborne, overgrown hedge reduction, coastal hedge trimming, hedge shaping, hedge maintenance"
         ogTitle={HEDGE_PAGE.title}
         ogDescription={HEDGE_PAGE.description}
         ogImage="https://www.treemarkables.co.nz/hedge-trimming.jpg"
@@ -184,7 +187,7 @@ export default function HedgeTrimming() {
               Whether it's a low boundary hedge or a towering shelter belt, we trim, shape and maintain it with sharp, clean tools — for healthy growth and crisp, even lines.
             </p>
             <p className="text-mute mt-4 text-lg leading-relaxed">
-              If the trees beside the hedge need work too, see <a href="/tree-pruning" className="text-forest font-semibold">tree pruning</a>.
+              If the trees beside the hedge need work too, see <a href="/tree-pruning" className="text-forest font-semibold">tree pruning</a>. A hedge that has become a line of trees may need <a href="/tree-removal" className="text-forest font-semibold">tree removal</a>, and leftover stumps can go to <a href="/stump-grinding" className="text-forest font-semibold">stump grinding</a>.
             </p>
             <ul className="mt-7 space-y-3.5">
               {introList.map((item) => (
@@ -202,6 +205,43 @@ export default function HedgeTrimming() {
           </div>
         </div>
       </section>
+
+      {(HEDGE_PAGE.sections || []).map((section) => (
+        <section key={section.heading} className="bg-paper pb-16 md:pb-20">
+          <div className="max-w-3xl mx-auto px-5 sm:px-8">
+            <h2 className="font-display font-bold text-ink leading-tight tracking-tight" style={{ fontSize: "clamp(28px,3.6vw,44px)" }}>
+              {section.heading}
+            </h2>
+            <div className="mt-5 space-y-4 text-lg text-mute leading-relaxed">
+              {section.paragraphs.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+            {section.heading.startsWith("What affects the cost") && (
+              <a href="#contact" onClick={(e) => { e.preventDefault(); setIsQuoteOpen(true); }} className="inline-flex items-center gap-2 mt-8 bg-ink text-white font-bold px-7 py-4 rounded-full hover:bg-ink2 transition-colors">
+                Get a free quote <ArrowRight className="h-5 w-5 text-neon" />
+              </a>
+            )}
+          </div>
+        </section>
+      ))}
+
+      {HEDGE_PAGE.services?.length ? (
+        <section className="bg-paper pb-16 md:pb-20">
+          <div className="max-w-3xl mx-auto px-5 sm:px-8">
+            <h2 className="font-display font-bold text-ink leading-tight tracking-tight" style={{ fontSize: "clamp(28px,3.6vw,44px)" }}>
+              {HEDGE_PAGE.serviceHeading || "Related tree care"}
+            </h2>
+            <ul className="mt-5 space-y-2 text-lg">
+              {HEDGE_PAGE.services.map((service) => (
+                <li key={service.href}>
+                  <a href={service.href} className="text-forest font-semibold">{service.label}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       {/* When to trim */}
       <section className="bg-paper pb-20 md:pb-28">
@@ -271,7 +311,9 @@ export default function HedgeTrimming() {
               </div>
             ))}
           </div>
-          <p className="text-mute text-center mt-8 max-w-3xl mx-auto leading-relaxed">{GISBORNE_SERVICE_AREA}</p>
+          <p className="text-mute text-center mt-8 max-w-3xl mx-auto leading-relaxed">
+            {GISBORNE_SERVICE_AREA} See also <a href="/wairoa" className="text-forest font-semibold">Wairoa</a>, the <a href="/east-coast" className="text-forest font-semibold">East Coast</a>, <a href="/tree-pruning" className="text-forest font-semibold">tree pruning</a>, <a href="/tree-removal" className="text-forest font-semibold">tree removal</a>, <a href="/stump-grinding" className="text-forest font-semibold">stump grinding</a> and <a href="/contact" className="text-forest font-semibold">contact</a>.
+          </p>
         </div>
       </section>
 
@@ -281,7 +323,7 @@ export default function HedgeTrimming() {
           <div className="text-center mb-12">
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-forest/70 mb-3">FAQ</div>
             <h2 className="font-display font-bold text-ink leading-tight tracking-tight" style={{ fontSize: "clamp(28px,3.8vw,48px)" }}>
-              Hedge trimming questions, answered.
+              {HEDGE_PAGE.faqHeading}
             </h2>
           </div>
           <div className="space-y-3">
