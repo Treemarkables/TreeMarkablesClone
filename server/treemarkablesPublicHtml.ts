@@ -111,12 +111,12 @@ const PAGES: Record<string, PageCopy> = {
         <li><a href="/emergency-tree-removal">emergency tree removal</a> — storm damage and fallen trees, day or night.</li>
         <li><a href="/tree-pruning">tree pruning Gisborne</a> — healthier structure, better light, and a tidier canopy.</li>
         <li><a href="/stump-grinding">stump grinding Gisborne</a> — ground out below the surface so you can reclaim the space.</li>
-        <li><a href="/hedge-trimming">hedge trimming Gisborne</a> — crisp, healthy hedges shaped to last.</li>
+        <li><a href="/hedge-trimming">hedge trimming Gisborne</a> — hedge cutting, overgrown reductions and shelterbelts, with the green waste taken away.</li>
         <li><a href="/mulch">arborist mulch delivery</a> — aged chip from our Gisborne tree work, delivered to your gate.</li>
         <li><a href="/wairoa">arborist in Wairoa</a> — homes and farms, travelling from Gisborne.</li>
         <li><a href="/east-coast">East Coast arborist</a> — tree services along the Tairāwhiti East Coast.</li>
       </ul>
-      <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
+      <p>${escapeHtml(GISBORNE_SERVICE_AREA)} For boundary hedges and shelterbelts, see <a href="/hedge-trimming">hedge trimming Gisborne</a>.</p>
       <p>${escapeHtml(MARKETING_REVIEW_CLAIM)}. Free, no-obligation quotes. We visit, assess the job in person, and leave a clear itemised price before any work begins. Fully insured. Yard: ${ADDRESS_LINE}.</p>
       ${faqHtml(HOME_PAGE.faqs, HOME_PAGE.faqHeading)}
     `,
@@ -139,7 +139,7 @@ const PAGES: Record<string, PageCopy> = {
     extra: `
       <p>We prune to preserve the tree. Crown reduction, shaping and deadwood removal keep weight off roofs and let light and air through the canopy. Removal only if it is truly needed.</p>
       <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
-      <p>See also <a href="/tree-removal">tree removal Gisborne</a>, <a href="/hedge-trimming">hedge trimming</a>, <a href="/stump-grinding">stump grinding</a>, <a href="/wairoa">Wairoa</a>, the <a href="/east-coast">East Coast</a>, and our <a href="/blog/why-regular-tree-pruning-protects-your-home-gisborne">guide to regular pruning</a>.</p>
+      <p>See also <a href="/tree-removal">tree removal Gisborne</a>, <a href="/hedge-trimming">hedge trimming Gisborne</a>, <a href="/stump-grinding">stump grinding</a>, <a href="/wairoa">Wairoa</a>, the <a href="/east-coast">East Coast</a>, and our <a href="/blog/why-regular-tree-pruning-protects-your-home-gisborne">guide to regular pruning</a>.</p>
       ${faqHtml(TREE_PRUNING_PAGE.faqs, TREE_PRUNING_PAGE.faqHeading)}
     `,
     faqs: TREE_PRUNING_PAGE.faqs,
@@ -169,10 +169,9 @@ const PAGES: Record<string, PageCopy> = {
     lede: HEDGE_PAGE.lede,
     faqs: HEDGE_PAGE.faqs,
     extra: `
-      <p>We trim, shape and maintain hedges for homes, lifestyle blocks and coastal properties in Gisborne. Big or small. Tall hedges and tight access are included, and the green waste is taken away. Most hedges do best with two trims a year, late spring and early autumn.</p>
+      ${landingHtml(HEDGE_PAGE)}
       <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
-      <p>See also <a href="/tree-pruning">tree pruning</a> and <a href="/tree-removal">tree removal Gisborne</a>.</p>
-      ${faqHtml(HEDGE_PAGE.faqs, HEDGE_PAGE.faqHeading)}
+      <p>See also <a href="/tree-pruning">tree pruning</a>, <a href="/tree-removal">tree removal Gisborne</a>, <a href="/stump-grinding">stump grinding Gisborne</a> and <a href="/contact">contact</a>.</p>
     `,
   },
   "/tree-pruning-quote": {
