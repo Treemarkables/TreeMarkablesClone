@@ -69,7 +69,7 @@ export const GISBORNE_REMOVAL_FAQS: FaqItem[] = [
   },
   {
     q: "Where do you remove trees?",
-    a: "Across Gisborne, including Gisborne Central, Kaiti, Whataupoko, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui, Ormond and Makorori. We also travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882.",
+    a: "Across Gisborne, including Gisborne Central, Kaiti, Whataupoko, Mangapapa, Te Hapara, Elgin, Lytton West, Riverdale, Awapuni, Tamarau, Wainui, Okitu, Makaraka, Patutahi, Manutuke, Ormond and Makorori. We also travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882.",
   },
   {
     q: "What affects the cost of tree removal?",
@@ -81,7 +81,7 @@ export const GISBORNE_REMOVAL_FAQS: FaqItem[] = [
   },
   {
     q: "Do I need council consent to remove a tree in Gisborne?",
-    a: "Check with Gisborne District Council for protected or notable trees before any work is booked. The rules depend on the tree and where it stands. We can help you work out what to ask.",
+    a: "Check with Gisborne District Council for protected or notable trees before any work is booked. The rules also cover heritage trees and certain zones, and a resource consent is sometimes needed. The rules depend on the tree and where it stands. We can help you work out what to ask.",
   },
   {
     q: "How long does tree removal in Gisborne take?",
@@ -97,7 +97,15 @@ export const GISBORNE_REMOVAL_FAQS: FaqItem[] = [
   },
   {
     q: "Is stump grinding included?",
-    a: "It can be. Tell us when you book the quote. We price removal with or without stump grinding, and with the debris cleared, so there are no surprises.",
+    a: "It can be. Tell us when you book the quote. We price removal with or without stump grinding as an add-on, and with the debris cleared, so there are no surprises. The narrow-access grinder fits through a standard side gate.",
+  },
+  {
+    q: "Can you remove a tree in a tight Gisborne section?",
+    a: "Yes. Most residential jobs are sectional. We climb or use the 16-metre bucket truck, lop the crown, and lower the wood on ropes. That is how a tree beside a house, a fence, a tank or a tight driveway comes down. We plan the rigging, the drop zone and ground protection before the saw starts.",
+  },
+  {
+    q: "A tree is near Firstlight Network power lines. Can you still remove it?",
+    a: "Yes, once it is safe to cut. Stay well clear. Never touch a power line, or a tree or branch that is touching one. Firstlight Network asks people to stay at least 10 metres away from downed lines and to call 111 if there is immediate danger, then report the fault on 0800 206 207. Call us on 027 216 6882 as well. We wait until the lines are made safe before we cut.",
   },
 ];
 
@@ -188,22 +196,45 @@ export const HOME_PAGE: MarketingPage = {
 
 export const TREE_REMOVAL_PAGE: MarketingPage = {
   path: "/tree-removal",
-  title: "Tree Removal Gisborne | Free Quotes | Treemarkables",
+  title: "Tree Removal Gisborne | Qualified, Insured Arborists",
   description:
-    "Tree removal, tree cutting and tree lopping in Gisborne by local tree surgeons. Free quotes. Clean-up included.",
+    "Tree removal in Gisborne by qualified, insured arborists. Tight-access rigging, power lines and stump grinding. Free quote. Call 027 216 6882.",
   h1: "Tree Removal in Gisborne",
   lede:
-    "Safe tree removal, tree cutting and tree lopping in Gisborne by qualified tree surgeons. Tight access, storm damage and 24/7 callouts, with clean-up included.",
+    "Tree removal in Gisborne by qualified, fully insured tree surgeons. Tree cutting, tree lopping, tight-access rigging, storm damage and 24/7 callouts, with clean-up included. Free quotes.",
   ogImage: "/hazardous-tree-removal.jpg",
   faqs: GISBORNE_REMOVAL_FAQS,
   faqHeading: "Gisborne tree removal questions",
+  serviceHeading: "Related tree care",
+  services: [
+    { href: "/tree-pruning", label: "tree pruning Gisborne" },
+    { href: "/stump-grinding", label: "stump grinding Gisborne" },
+    { href: "/emergency-tree-removal", label: "emergency tree removal" },
+    { href: "/hedge-trimming", label: "hedge trimming Gisborne" },
+    { href: "/contact", label: "contact Treemarkables" },
+  ],
   sections: [
     {
       heading: "Tree cutting, tree lopping and tree surgeon work",
       paragraphs: [
         "In Gisborne, tree removal, tree cutting and tree lopping are the same phone call. A tree surgeon is the qualified arborist who takes a tree down, or cuts it back, without dropping it on the house.",
-        "Some trees can be felled in one piece when the landing zone is clear. Most residential jobs are sectional. We climb or use the bucket truck, lop the crown, and lower the wood on ropes. That is how a tree beside a house, a fence, a tank or the power lines comes down.",
+        "Some trees can be felled in one piece when the landing zone is clear. Most residential jobs are sectional. We climb or use the 16-metre bucket truck, lop the crown, and lower the wood on ropes. That is how a tree beside a house, a fence, a tank or the power lines comes down.",
         "If the tree is sound and you want to keep it, we will say so. Pruning is the job then, not removal. We take out a tree that is unwanted, unsafe, or in the way.",
+      ],
+    },
+    {
+      heading: "Council rules, power lines and tight Gisborne sections",
+      paragraphs: [
+        "Check with Gisborne District Council for protected or notable trees before any work is booked. The rules also cover heritage trees and certain zones, and a resource consent is sometimes needed. We can help you work out what to ask, and we wait until that is clear.",
+        "If a tree is on Firstlight Network power lines, or a limb is touching one, stay well clear. Never touch the tree or the lines. Firstlight Network asks people to stay at least 10 metres away from downed lines and to call 111 if there is immediate danger, then report the fault on 0800 206 207. Call us on 027 216 6882 as well. We wait until the lines are made safe before we cut.",
+        "Tight access is normal work on Gisborne sections. A side gate, a steep bank, a deck, or a tree hard against the house is planned on the visit. We plan the rigging, the drop zone and ground protection before the saw starts. The 16-metre bucket truck and climbing crews cover the jobs a ladder cannot.",
+      ],
+    },
+    {
+      heading: "Stump grinding after the tree comes out",
+      paragraphs: [
+        "Stump grinding is an add-on, not an automatic part of every removal. Tell us when you book the quote. We price the removal with or without the stump ground out, so there are no surprises.",
+        "A compact narrow-access grinder fits through a standard side gate. The other machine is the biggest stump grinder in Gisborne, for shelter belts, old gums and paddock clearing. Chips can stay as backfill, or we can take them away.",
       ],
     },
     {

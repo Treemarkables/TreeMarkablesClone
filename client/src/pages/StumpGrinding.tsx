@@ -226,6 +226,9 @@ export default function StumpGrinding() {
               </div>
             ))}
           </div>
+          <p className="text-mute text-center mt-8 max-w-3xl mx-auto leading-relaxed">
+            If the tree is still standing, see <a href="/tree-removal" className="text-forest font-semibold">tree removal Gisborne</a>. Hedge work sits with <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming</a>.
+          </p>
         </div>
       </section>
 

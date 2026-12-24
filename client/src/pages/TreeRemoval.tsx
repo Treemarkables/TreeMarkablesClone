@@ -49,6 +49,7 @@ const reliable = [
 const areas: [string, string][] = [
   ["Gisborne Central", "City centre & suburbs"],
   ["Kaiti", "Residential & coastal"],
+  ["Whataupoko", "Hillside homes"],
   ["Te Hapara", "Suburban homes & farms"],
   ["Mangapapa", "Rural & lifestyle blocks"],
   ["Wainui Beach", "Coastal & beach homes"],
@@ -56,6 +57,8 @@ const areas: [string, string][] = [
   ["Elgin", "Rural farms & estates"],
   ["Ormond", "Rural & lifestyle blocks"],
   ["Makorori", "Coastal properties"],
+  ["Wairoa", "Homes and farms"],
+  ["East Coast", "Tairāwhiti coast"],
 ];
 
 const faqs: [string, string][] = GISBORNE_REMOVAL_FAQS.map((item) => [item.q, item.a]);
@@ -101,7 +104,7 @@ export default function TreeRemoval() {
       <SEO
         title={TREE_REMOVAL_PAGE.title}
         description={TREE_REMOVAL_PAGE.description}
-        keywords="tree removal Gisborne, safe tree removal, certified arborists Gisborne, dangerous tree removal, unwanted tree removal, Wairoa tree removal, competitive tree removal prices"
+        keywords="tree removal Gisborne, tree removal in Gisborne, tree surgeons Gisborne, tree surgeons near me, qualified arborists Gisborne, dangerous tree removal, tight access tree removal, Wairoa tree removal"
         ogTitle={TREE_REMOVAL_PAGE.title}
         ogDescription={TREE_REMOVAL_PAGE.description}
         ogImage="https://www.treemarkables.co.nz/hazardous-tree-removal.jpg"
@@ -159,8 +162,8 @@ export default function TreeRemoval() {
 
       {/* Trust bar */}
       <section className="bg-ink2 border-y border-white/5">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 py-10 grid grid-cols-2 md:grid-cols-4 gap-8">
-          {[["$5M", "Public liability cover"], ["NZQ", "Qualified arborists"], ["24/7", "Emergency response"], ["Free", "On-site quotes"]].map(([big, small]) => (
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 py-10 grid grid-cols-2 md:grid-cols-5 gap-8">
+          {[["$5M", "Public liability cover"], ["NZQ", "Qualified arborists"], ["16m", "Bucket truck & climbers"], ["24/7", "Emergency response"], ["Free", "On-site quotes"]].map(([big, small]) => (
             <div key={small} className="text-center md:text-left">
               <div className="font-display font-bold text-neon" style={{ fontSize: "clamp(26px,3.4vw,40px)" }}>{big}</div>
               <div className="text-sm text-white/60 mt-1">{small}</div>
@@ -334,9 +337,31 @@ export default function TreeRemoval() {
                 <p key={paragraph}>{paragraph}</p>
               ))}
             </div>
+            {section.heading.startsWith("What affects the cost") && (
+              <a href="#contact" onClick={(e) => { e.preventDefault(); setIsQuoteOpen(true); }} className="inline-flex items-center gap-2 mt-8 bg-ink text-white font-bold px-7 py-4 rounded-full hover:bg-ink2 transition-colors">
+                Get a free quote <ArrowRight className="h-5 w-5 text-neon" />
+              </a>
+            )}
           </div>
         </section>
       ))}
+
+      {TREE_REMOVAL_PAGE.services?.length ? (
+        <section className="bg-paper pb-16 md:pb-20">
+          <div className="max-w-3xl mx-auto px-5 sm:px-8">
+            <h2 className="font-display font-bold text-ink leading-tight tracking-tight" style={{ fontSize: "clamp(28px,3.6vw,44px)" }}>
+              {TREE_REMOVAL_PAGE.serviceHeading || "Related tree care"}
+            </h2>
+            <ul className="mt-5 space-y-2 text-lg">
+              {TREE_REMOVAL_PAGE.services.map((service) => (
+                <li key={service.href}>
+                  <a href={service.href} className="text-forest font-semibold">{service.label}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       {/* FAQ */}
       <section id="faq" className="bg-paper pb-20 md:pb-28">
