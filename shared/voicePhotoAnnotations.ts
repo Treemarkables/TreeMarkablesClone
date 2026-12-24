@@ -537,7 +537,7 @@ export function visionOutputToAnnotationShapes(
 }
 
 function stripDataUrl(imageBase64: string): { mimeType: string | null; data: string } {
-  const match = imageBase64.match(/^data:([^;]+);base64,(.+)$/s);
+  const match = imageBase64.match(/^data:([^;]+);base64,([\s\S]+)$/);
   if (!match) return { mimeType: null, data: imageBase64.replace(/\s+/g, "") };
   return { mimeType: match[1], data: match[2].replace(/\s+/g, "") };
 }
