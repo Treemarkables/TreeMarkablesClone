@@ -230,12 +230,21 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     };
     const emergency = applyTreemarkablesDocumentHead(INFLOW_HTML, "/emergency-tree-removal");
     const emergencyMain = mainOf(emergency);
-    assert.match(emergency, /<title>Emergency Tree Removal Gisborne \| 24\/7<\/title>/);
+    assert.match(emergency, /<title>Emergency Tree Removal Gisborne \| 24\/7 Storm Damage<\/title>/);
+    assert.match(emergency, /Treemarkables answers day or night/);
     assert.match(emergency, /<h1>Emergency Tree Removal Gisborne<\/h1>/);
     assert.match(emergencyMain, /24\/7/);
     assert.match(emergencyMain, /027 216 6882/);
     assert.match(emergencyMain, /electricity company/);
+    assert.match(emergencyMain, /Firstlight Network/);
+    assert.match(emergencyMain, /Whataupoko/);
+    assert.match(emergencyMain, /href="\/tree-removal"/);
+    assert.match(emergencyMain, /href="\/tree-pruning"/);
+    assert.match(emergencyMain, /href="\/stump-grinding"/);
     assert.match(emergency, /FAQPage/);
+    assert.match(emergency, /house insurance claim/);
+    assert.match(emergency, /"@type":"Service"/);
+    assert.match(emergency, /"@type":\["LocalBusiness","ProfessionalService"\]/);
     assert.doesNotMatch(emergency, /aggregateRating/);
     assert.doesNotMatch(emergencyMain, /Tolaga Bay/);
 
