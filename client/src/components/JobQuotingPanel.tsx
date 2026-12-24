@@ -27,6 +27,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { compressImage } from "@/lib/imageCompression";
 import { formatNZTime } from "@shared/dateUtils";
 import { JobPhotoViewer } from "@/components/JobPhotoViewer";
+import PhotoAnnotator, { type AnnotationShape } from "@/components/PhotoAnnotator";
+import { fetchPhotoAnnotation, savePhotoAnnotation } from "@/lib/photoAnnotations";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -252,6 +254,9 @@ function QuotingStepRow({
   const lastSavedNote = useRef(completion?.note ?? "");
   const [uploading, setUploading] = useState(false);
   const [viewingPhoto, setViewingPhoto] = useState<number | null>(null);
+  const [annotatorOpen, setAnnotatorOpen] = useState(false);
+  const [annotationShapes, setAnnotationShapes] = useState<AnnotationShape[] | null>(null);
+  const [annotatedUrl, setAnnotatedUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -263,6 +268,24 @@ function QuotingStepRow({
   }, [completion?.id, completion?.note]);
 
   const photos = completion?.photos ?? [];
+  const viewingUrl = viewingPhoto !== null ? photos[viewingPhoto] ?? null : null;
+
+  useEffect(() => {
+    if (!viewingUrl) {
+      setAnnotationShapes(null);
+      setAnnotatedUrl(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchPhotoAnnotation(viewingUrl).then((record) => {
+      if (cancelled) return;
+      setAnnotationShapes(Array.isArray(record?.annotations) ? record.annotations : null);
+      setAnnotatedUrl(record?.annotatedUrl ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewingUrl]);
 
   const completedMeta = completion
     ? [
@@ -495,13 +518,45 @@ function QuotingStepRow({
               </div>
             )}
             <JobPhotoViewer
-              open={viewingPhoto !== null}
+              open={viewingPhoto !== null && !annotatorOpen}
               photos={photos}
               index={viewingPhoto ?? 0}
-              src={viewingPhoto !== null ? photos[viewingPhoto] : null}
-              title="Quoting photo"
+              src={annotatedUrl || viewingUrl}
+              title={annotatedUrl ? "Annotated quoting photo" : "Quoting photo"}
               onIndexChange={setViewingPhoto}
               onClose={() => setViewingPhoto(null)}
+              onAnnotate={() => {
+                if (viewingUrl) setAnnotatorOpen(true);
+              }}
+            />
+            <PhotoAnnotator
+              open={annotatorOpen}
+              onClose={() => setAnnotatorOpen(false)}
+              src={viewingUrl ?? ""}
+              initialAnnotations={annotationShapes}
+              onSave={async ({ annotations, stageWidth }) => {
+                if (!viewingUrl) return;
+                try {
+                  const rec = await savePhotoAnnotation({
+                    sourceUrl: viewingUrl,
+                    annotations,
+                    stageWidth,
+                  });
+                  setAnnotationShapes(
+                    Array.isArray(rec.annotations) ? rec.annotations : annotations,
+                  );
+                  setAnnotatedUrl(
+                    rec.annotatedUrl ? `${rec.annotatedUrl}?t=${Date.now()}` : null,
+                  );
+                } catch (err) {
+                  toast({
+                    title: "Couldn't save annotations",
+                    description: err instanceof Error ? err.message : String(err),
+                    variant: "destructive",
+                  });
+                  throw err;
+                }
+              }}
             />
           </div>
         </div>

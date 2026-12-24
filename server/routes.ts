@@ -155,6 +155,7 @@ import {
 } from "./assistantJobLookup";
 import { registerQuoteFollowUpRoutes } from "./quoteFollowUpRoutes";
 import { registerCustomerChaseRoutes } from "./customerChaseRoutes";
+import { registerVoicePhotoAnnotateRoutes } from "./voicePhotoAnnotateRoutes";
 import { registerInvoiceXeroRoutes } from "./invoiceXeroRoutes";
 import { registerJobsNotBilledRoutes } from "./jobsNotBilledRoutes";
 import { registerCouncilTurnaroundRoutes } from "./councilTurnaroundRoutes";
@@ -2437,6 +2438,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerCrewBoardRoutes(app);
   registerQuoteFollowUpRoutes(app);
   registerCustomerChaseRoutes(app);
+  registerVoicePhotoAnnotateRoutes(app);
   registerInvoiceXeroRoutes(app);
   registerJobsNotBilledRoutes(app);
   registerCouncilTurnaroundRoutes(app);
