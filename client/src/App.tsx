@@ -102,6 +102,7 @@ const WatchVideo = lazy(() => import("@/pages/WatchVideo"));
 const Dispatch = lazy(() => import("@/pages/Dispatch"));
 const Crews = lazy(() => import("@/pages/Crews"));
 const CrewBoardDemo = import.meta.env.DEV ? lazy(() => import("@/pages/CrewBoardDemo")) : null;
+const VoiceAnnotatePreview = import.meta.env.DEV ? lazy(() => import("@/pages/VoiceAnnotatePreview")) : null;
 const WorkflowAutomation = lazy(() => import("@/components/WorkflowAutomation").then((m) => ({ default: m.WorkflowAutomation })));
 const History = lazy(() => import("@/pages/History"));
 const Clients = lazy(() => import("@/pages/Clients"));
@@ -1357,6 +1358,11 @@ function Router() {
       {CrewBoardDemo ? (
         <Route path="/crew-board-demo">
           <CrewBoardDemo />
+        </Route>
+      ) : null}
+      {VoiceAnnotatePreview ? (
+        <Route path="/voice-annotate-preview">
+          <VoiceAnnotatePreview />
         </Route>
       ) : null}
       <Route path="/signup" component={PublicSignup}/>

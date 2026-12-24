@@ -55,8 +55,16 @@ import {
   X,
   Check,
   Loader2,
+  Mic,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { VoiceAnnotatePanel, type VoiceAnnotatePhase } from "@/components/VoiceAnnotatePanel";
+import { useVoiceAnnotateCapture } from "@/hooks/useVoiceAnnotateCapture";
+import {
+  photoToVoiceAnnotatePayload,
+  requestVoicePhotoAnnotations,
+  voiceAnnotateErrorMessage,
+} from "@/lib/voicePhotoAnnotate";
 
 type Tool = "pen" | "arrow" | "rect" | "circle" | "text";
 
@@ -750,6 +758,88 @@ export default function PhotoAnnotator({
   // anymore — no CORS, no tainted-canvas issues.
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voiceInstruction, setVoiceInstruction] = useState("");
+  const [voicePhase, setVoicePhase] = useState<VoiceAnnotatePhase>("idle");
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [lastAiIds, setLastAiIds] = useState<string[]>([]);
+  const voiceInstructionRef = useRef(voiceInstruction);
+  voiceInstructionRef.current = voiceInstruction;
+  const analyzeLockRef = useRef(false);
+
+  const applyAiAnnotations = (incoming: AnnotationShape[]) => {
+    if (incoming.length === 0) return;
+    editedRef.current = true;
+    setShapes((current) => [...current, ...incoming]);
+    setLastAiIds(incoming.map((shape) => shape.id));
+  };
+
+  const undoAiAnnotations = () => {
+    if (lastAiIds.length === 0) return;
+    editedRef.current = true;
+    const drop = new Set(lastAiIds);
+    setShapes((current) => current.filter((shape) => !drop.has(shape.id)));
+    setLastAiIds([]);
+  };
+
+  const runVoiceAnnotate = async (instructionText?: string) => {
+    const instruction = (instructionText ?? voiceInstructionRef.current).trim();
+    if (!instruction) {
+      setVoiceError("Say or type the work to mark on the photo.");
+      return;
+    }
+    if (!image) {
+      setVoiceError("The photo is still loading. Try again in a moment.");
+      return;
+    }
+    if (analyzeLockRef.current) return;
+    analyzeLockRef.current = true;
+    setVoiceError(null);
+    setVoicePhase("analyzing");
+    try {
+      const payload = await photoToVoiceAnnotatePayload(image);
+      const annotations = await requestVoicePhotoAnnotations({
+        instruction,
+        image: payload,
+      });
+      applyAiAnnotations(annotations);
+    } catch (err) {
+      setVoiceError(voiceAnnotateErrorMessage(err));
+    } finally {
+      analyzeLockRef.current = false;
+      setVoicePhase("idle");
+    }
+  };
+
+  const capture = useVoiceAnnotateCapture((text, live) => {
+    setVoiceInstruction(text);
+    if (!live) void runVoiceAnnotate(text);
+  });
+
+  useEffect(() => {
+    if (capture.status !== "idle") setVoicePhase(capture.status);
+    else if (voicePhase === "recording" || voicePhase === "transcribing") {
+      setVoicePhase("idle");
+    }
+  }, [capture.status, voicePhase]);
+
+  useEffect(() => {
+    if (capture.error) setVoiceError(capture.error);
+  }, [capture.error]);
+
+  useEffect(() => {
+    if (!open) {
+      setVoiceOpen(false);
+      setVoiceInstruction("");
+      setVoicePhase("idle");
+      setVoiceError(null);
+      setLastAiIds([]);
+      capture.stop();
+    }
+    // capture.stop is stable enough for close cleanup; listing it retriggers needlessly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const handleSave = async () => {
     if (!image) return;
     setSaving(true);
@@ -1093,11 +1183,44 @@ export default function PhotoAnnotator({
           )}
         </div>
 
+        <VoiceAnnotatePanel
+          open={voiceOpen}
+          instruction={voiceInstruction}
+          phase={voicePhase}
+          error={voiceError}
+          canUndoAi={lastAiIds.length > 0}
+          onInstructionChange={setVoiceInstruction}
+          onToggleRecord={() => {
+            setVoiceError(null);
+            capture.toggle();
+          }}
+          onSubmit={() => void runVoiceAnnotate()}
+          onUndoAi={undoAiAnnotations}
+          onClose={() => {
+            capture.stop();
+            setVoiceOpen(false);
+          }}
+        />
+
         {/* Bottom toolbar — pb accounts for the iPhone home indicator */}
         <div
           className="bg-neutral-900 border-t border-neutral-800 flex-shrink-0 px-2 pt-2 flex flex-wrap items-center gap-1.5 sm:gap-2 justify-center"
           style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
         >
+          <button
+            type="button"
+            onClick={() => setVoiceOpen((openPanel) => !openPanel)}
+            aria-label="Voice Annotate"
+            title="Voice Annotate"
+            className={cn(
+              "h-10 px-3 rounded-md flex items-center justify-center gap-1.5 text-sm font-medium",
+              voiceOpen ? "bg-white text-black" : "bg-white text-black",
+            )}
+            data-testid="button-voice-annotate"
+          >
+            <Mic className="w-5 h-5" />
+            Voice
+          </button>
           <ToolBtn
             icon={<ArrowUpRight className="w-5 h-5" />}
             active={tool === "arrow"}
