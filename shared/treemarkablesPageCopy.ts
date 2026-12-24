@@ -235,58 +235,96 @@ export const TREE_PRUNING_PAGE: MarketingPage = {
 
 export const HEDGE_FAQS: FaqItem[] = [
   {
-    q: "How often should hedges be trimmed?",
-    a: "Most hedges do best with two trims a year — late spring and early autumn. Fast growers or formal shapes may need a little more. Gisborne's coastal winds grow hedges fast, so a year-round tidy-up is the usual pattern.",
-  },
-  {
-    q: "When should I trim a flowering hedge?",
-    a: "Always just after it finishes flowering, never before — trimming early cuts off next season's blooms.",
-  },
-  {
-    q: "Can you do tall or hard-to-reach hedges?",
-    a: "Yes. We trim tall hedges and shelter belts, including tight spots. Big hedges are welcome.",
-  },
-  {
-    q: "What is included, and what happens to the green waste?",
-    a: "The trim, the shaping, and the clean-up. Clippings and green waste are taken away and the section is left tidy.",
-  },
-  {
-    q: "Do you offer regular maintenance?",
-    a: "Yes. We can set up a scheduled program so the hedges stay sharp.",
-  },
-  {
-    q: "Are you insured and qualified?",
-    a: "Yes. Qualified arborists, fully insured, with $5M public liability cover.",
-  },
-  {
     q: "Who trims the hedges?",
-    a: "Treemarkables, a residential arborist crew based at 26 Cochrane Street, Gisborne. Qualified arborists do the work. We are fully insured, with $5 million public liability cover.",
+    a: "Treemarkables, a residential arborist crew based at 26 Cochrane Street, Gisborne. Qualified arborists do the work. We are fully insured, with $5 million public liability cover, and we can send a certificate of currency if you ask.",
   },
   {
     q: "Where do you trim hedges?",
-    a: "Across Gisborne, including Kaiti, Whataupoko, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui and Ormond, and we travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882.",
+    a: "Across Gisborne, including Gisborne Central, Kaiti, Whataupoko, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui and Ormond. We also travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882.",
   },
   {
-    q: "What affects the cost of hedge trimming?",
-    a: "Height, length, how overgrown the hedge is, and access. A tall shelter belt takes longer than a front-boundary hedge. The quote is free and itemised before we start.",
+    q: "What affects the cost of hedge trimming in Gisborne?",
+    a: "Height, length, how overgrown the hedge is, access, and how much green waste comes off. A tall shelterbelt takes longer than a tidy front-boundary hedge. The quote is free and itemised before we start. Call 027 216 6882.",
+  },
+  {
+    q: "How often should hedges be trimmed?",
+    a: "Most hedges do best with two trims a year, late spring and early autumn. Fast growers such as pittosporum and griselinia, or a formal shape, may need a little more.",
+  },
+  {
+    q: "When should I trim a flowering hedge?",
+    a: "Trim just after it finishes flowering, never before. Cutting early takes off next season's blooms.",
+  },
+  {
+    q: "Can you reduce an overgrown boundary hedge?",
+    a: "Yes. We lower tall, overgrown boundary hedges, then shape the sides. Some hedges need the height brought down over more than one visit so the plant can recover. Tell us the height you want when you book the free quote.",
+  },
+  {
+    q: "Do you trim shelterbelts in Gisborne?",
+    a: "Yes. Macrocarpa shelterbelts and coastal windbreaks are regular work on lifestyle blocks and farms around Gisborne. We also travel to Wairoa and the Tairāwhiti East Coast. Big hedges are welcome.",
+  },
+  {
+    q: "Can you do tall hedges and tight access?",
+    a: "Yes. We trim tall hedges and shelterbelts, including tight spots beside houses, fences and side paths.",
+  },
+  {
+    q: "Do you take the green waste away?",
+    a: "Yes. Clippings and green waste are taken away and the section is left tidy. Say if you want the chip left on site.",
   },
   {
     q: "How does a hedge trim run?",
-    a: "We look at the hedge on site, agree the height and shape, then trim, clear the clippings and leave the section tidy. Most hedges do best with two trims a year, late spring and early autumn.",
+    a: "We look at the hedge on site, agree the height and shape, then trim, clear the clippings and leave the section tidy. You get a free quote before any cutting starts.",
+  },
+  {
+    q: "Do you offer regular hedge maintenance?",
+    a: "Yes. We can set up a scheduled program so the hedges stay at the height and shape you want.",
   },
 ];
 
 export const HEDGE_PAGE: MarketingPage = {
   path: "/hedge-trimming",
-  title: "Hedge Trimming & Hedge Cutting Gisborne | Treemarkables",
+  title: "Hedge Trimming Gisborne | Hedge Cutting & Shelterbelts",
   description:
-    "Hedge trimming and hedge cutting in Gisborne for homes, lifestyle blocks and coastal properties. Big hedges welcome, green waste removed. Free quote.",
-  h1: "Hedge Trimming & Cutting in Gisborne",
+    "Hedge trimming Gisborne: hedge cutting, overgrown hedge reduction and shelterbelt trimming. Green waste removed. Free quote. Call 027 216 6882.",
+  h1: "Hedge Trimming & Hedge Cutting in Gisborne",
   lede:
-    "Hedge trimming and hedge cutting in Gisborne by qualified, fully insured arborists. Homes, lifestyle blocks and coastal properties. Big hedges welcome, and the green waste is removed.",
+    "Hedge trimming and hedge cutting in Gisborne by qualified, fully insured arborists. Overgrown boundary hedges, tall shelterbelts and coastal windbreaks, with the green waste removed. Free quotes.",
   ogImage: "/hedge-trimming.jpg",
   faqs: HEDGE_FAQS,
-  faqHeading: "Hedge trimming questions",
+  faqHeading: "Gisborne hedge trimming questions",
+  serviceHeading: "Related tree care",
+  services: [
+    { href: "/tree-pruning", label: "tree pruning Gisborne" },
+    { href: "/tree-removal", label: "tree removal Gisborne" },
+    { href: "/stump-grinding", label: "stump grinding Gisborne" },
+    { href: "/contact", label: "contact Treemarkables" },
+  ],
+  sections: [
+    {
+      heading: "Gisborne and coastal hedges we trim",
+      paragraphs: [
+        "Gisborne gardens and lifestyle blocks grow the same hedges: griselinia and pittosporum on town boundaries, bamboo screens, and macrocarpa shelterbelts on the rural edge. Coastal properties at Wainui, Makorori and Kaiti also plant windbreaks that take salt and the nor'easter.",
+        "We trim and shape those hedges so they stay dense, even, and at a height that still gives privacy or shelter. Fast growers such as pittosporum and griselinia often need two cuts a year. A formal residential hedge and a farm shelterbelt are different jobs, and the quote reflects that.",
+      ],
+    },
+    {
+      heading: "Overgrown hedges, tall shelterbelts and tight access",
+      paragraphs: [
+        "An overgrown hedge that has gone well above the fence line is a reduction job, not a light tidy. We agree the finished height, cut the top and the sides, and keep the plant as dense as the species allows. Some hedges need the height brought down in more than one visit so they can recover.",
+        "Tall hedges and shelterbelts are normal work. Tight access beside a house, a narrow side path, or a hedge hard against a fence is planned on the visit. We bring the gear the site needs.",
+        "Green waste is part of the job. Clippings are cleared and taken away, and the section is left tidy. If you want the chip left for the garden, say so when we quote.",
+      ],
+    },
+    {
+      heading: "What affects the cost of hedge trimming in Gisborne",
+      paragraphs: [
+        "There is no price list on this page. Two hedges of the same length can be a different day's work, and a made-up number would be wrong for your section. The quote is free, and it is itemised before any cutting starts.",
+        "Height and length come first. A low front-boundary hedge is quicker than a tall shelterbelt. How overgrown it is matters too: a hedge that has missed a season or two takes longer than one kept on a regular trim.",
+        "Access changes the time. An open lawn is simpler than a hedge down a narrow side path, on a bank, or hard against a fence.",
+        "Green-waste volume is the other line. A light tidy makes a small pile. A height reduction on a long, thick hedge makes a lot of clippings, and taking that away is part of the quote.",
+        "We come and look, then you get a clear quote with no obligation. Call 027 216 6882, or use the form on this page.",
+      ],
+    },
+  ],
 };
 
 export const STUMP_FAQS: FaqItem[] = [

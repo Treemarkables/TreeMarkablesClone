@@ -292,10 +292,20 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.doesNotMatch(stump, /hire/i);
 
     const hedge = applyTreemarkablesDocumentHead(INFLOW_HTML, "/hedge-trimming");
-    assert.match(hedge, /<h1>Hedge Trimming &amp; Cutting in Gisborne<\/h1>/);
+    assert.match(hedge, /<title>Hedge Trimming Gisborne \| Hedge Cutting &amp; Shelterbelts<\/title>/);
+    assert.match(hedge, /<h1>Hedge Trimming &amp; Hedge Cutting in Gisborne<\/h1>/);
     assert.match(hedge, /FAQPage/);
     assert.match(hedge, /<a href="\/tree-pruning">tree pruning<\/a>/);
+    assert.match(hedge, /<a href="\/stump-grinding">stump grinding Gisborne<\/a>/);
+    assert.match(hedge, /<a href="\/contact">contact<\/a>/);
     assert.match(hedge, /Whataupoko/);
+    assert.match(hedge, /griselinia/);
+    assert.match(hedge, /shelterbelt/);
+    assert.match(hedge, /What affects the cost of hedge trimming in Gisborne/);
+    assert.match(hedge, /Can you reduce an overgrown boundary hedge\?/);
+    assert.doesNotMatch(hedge, /Are you insured and qualified\?/);
+    assert.match(hedge, /027 216 6882/);
+    assert.doesNotMatch(hedge, /Opening Inflow/);
 
     const summer = applyTreemarkablesDocumentHead(INFLOW_HTML, "/summer-offer");
     assert.doesNotMatch(summer, /Win up to \$1000/);
