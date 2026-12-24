@@ -18,7 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
-- Tree removal SEO — branch `cursor/tree-removal-seo-a145` — 2026-12-24 — Day 3 local SEO: sharpen `/tree-removal` title/meta, expand Gisborne copy, FAQs, prerender and JSON-LD, plus homepage, stump-grinding and tree-pruning links. No schema. Do not merge — main autodeploys.
+- Tree removal SEO — branch `cursor/tree-removal-seo-a145` — 2026-12-24 — Day 3 local SEO: sharpen `/tree-removal` title/meta, expand Gisborne copy, FAQs, prerender and JSON-LD, plus homepage, stump-grinding and tree-pruning links. No schema. Do not merge — main autodeploys. [PR #709]
 - Emergency tree removal SEO — branch `cursor/emergency-tree-removal-seo-4649` — 2026-12-22 — Upgrade `/emergency-tree-removal` to the tree-removal/stump-grinding standard: title/meta, trust badges, Google reviews, Gisborne suburb coverage, storm FAQs, JSON-LD, internal links. No schema. Do not merge — main autodeploys. [PR #707]
 - Quote and invoice chase automations — branch `cursor/customer-chase-automations-6b47` — 2026-12-20 — Native scheduled quote follow-ups and unpaid invoice reminders. Off by default, dry-run preview, customer exclusions, per-job pause, NZ business hours, diary log. Config JSON + send-log table via boot migration. No AI. Do not merge — main autodeploys. [PR #706]
 - Unanswered lead and inbox alerts — branch `cursor/unanswered-lead-alerts-21df` — 2026-12-20 — Native SLA check for unanswered inbox threads and new leads: Settings toggle (off by default), Check Now preview, email/SMS digest, Inbox banner. Additive boot schema. Do not merge — main autodeploys. [PR #705]
