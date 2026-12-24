@@ -355,7 +355,11 @@ const PAGES: Record<string, PageCopy> = {
   "/emergency-tree-removal": {
     h1: EMERGENCY_PAGE.h1,
     lede: EMERGENCY_PAGE.lede,
-    extra: landingHtml(EMERGENCY_PAGE),
+    extra: `
+      ${landingHtml(EMERGENCY_PAGE)}
+      <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
+      <p>See also <a href="/tree-removal">tree removal Gisborne</a>, <a href="/tree-pruning">tree pruning Gisborne</a> and <a href="/stump-grinding">stump grinding Gisborne</a>.</p>
+    `,
     faqs: EMERGENCY_PAGE.faqs,
   },
   "/wairoa": {

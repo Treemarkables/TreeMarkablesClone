@@ -433,19 +433,66 @@ export const SUMMER_PAGE: MarketingPage = {
   ogImage: "/team-photo.jpg",
 };
 
+export const EMERGENCY_FAQS: FaqItem[] = [
+  {
+    q: "Do you come out at night?",
+    a: "Yes. Emergency tree removal is 24/7 across Tairāwhiti. Call 027 216 6882.",
+  },
+  {
+    q: "A branch is hanging over the roof. Should I call?",
+    a: "If it could fall on people or the house, call. We would rather assess a failed limb than leave it up.",
+  },
+  {
+    q: "Is cleanup included after a fallen tree?",
+    a: "Yes. Branches and debris are cleared, and the site is raked and blown down before we leave.",
+  },
+  {
+    q: "When do you prune after a storm, and when do you remove the tree?",
+    a: "If the tree is still sound and a hanging or broken limb is the problem, emergency pruning can make it safe. If it has split, lifted at the roots, or is too damaged to keep, we remove it and tell you why.",
+  },
+  {
+    q: "Can I use your quote and invoice for a house insurance claim?",
+    a: "Yes. After storm damage, insurers usually want a clear record of the work. You get a free, itemised quote before we start, and an itemised invoice when the job is done. Keep photos of the damage if it is safe to take them. Lodging the claim stays between you and your insurer.",
+  },
+  {
+    q: "A tree is on Firstlight Network power lines. What should I do?",
+    a: "Stay well clear. Never touch a power line, or a tree or branch that is touching one. Firstlight Network asks people to stay at least 10 metres away from downed lines and to call 111 if there is immediate danger, then report the fault on 0800 206 207. Call us on 027 216 6882 as well. We wait until the lines are made safe before we cut.",
+  },
+  {
+    q: "How quickly can you respond in Gisborne, Wairoa or on the East Coast?",
+    a: "Call 027 216 6882 any time. Emergency tree removal is 24/7. The crew is based at 260 Cochrane Street, Elgin, Gisborne 4010, and we cover Gisborne suburbs, Wairoa and the Tairāwhiti East Coast. Tell us the address and what the tree is doing, and we will say when we can get there. A street job in Gisborne and a job up the coast are different trips, so we do not publish one arrival time for every call.",
+  },
+  {
+    q: "Do I need council consent after a storm?",
+    a: "Check with Gisborne District Council for protected or notable trees. Tell us if you already know the tree is listed.",
+  },
+  {
+    q: "Who does the emergency work?",
+    a: "Treemarkables, a residential arborist crew based at 260 Cochrane Street, Elgin, Gisborne 4010. NZQ qualified arborists do the work, with a 16-metre bucket truck and climbing crews. We are fully insured, with $5 million public liability cover.",
+  },
+  {
+    q: "Where do you cover emergency callouts?",
+    a: "Across Gisborne, including Gisborne Central, Kaiti, Whataupoko, Mangapapa, Te Hapara, Elgin, Wainui Beach, Makaraka, Ormond and Makorori. We also travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882.",
+  },
+];
+
 export const EMERGENCY_PAGE: MarketingPage = {
   path: "/emergency-tree-removal",
-  title: "Emergency Tree Removal Gisborne | 24/7",
+  title: "Emergency Tree Removal Gisborne | 24/7 Storm Damage",
   description:
-    "Storm damage and fallen trees in Gisborne. 24/7 emergency tree removal. Call 027 216 6882 for a free quote.",
+    "Emergency Tree Removal Gisborne. 24/7 Storm Damage callouts. Treemarkables answers day or night for fallen trees. Call 027 216 6882.",
   h1: "Emergency Tree Removal Gisborne",
   lede:
-    "A tree on the house, a limb hanging over the drive, or the section blocked after wind. Treemarkables' qualified arborists answer 24/7. Call " +
+    "24/7 storm damage callouts in Gisborne. A tree on the house, a limb hanging over the drive, or the section blocked after wind. Treemarkables' qualified arborists answer day or night. Call " +
     PHONE +
     ".",
   ogImage: "/emergency-tree-removal.jpg",
   serviceHeading: "Tree care once the site is safe",
-  services: SERVICE_LINKS,
+  services: [
+    { href: "/tree-removal", label: "tree removal Gisborne" },
+    { href: "/tree-pruning", label: "tree pruning Gisborne" },
+    { href: "/stump-grinding", label: "stump grinding Gisborne" },
+  ],
   faqHeading: "Emergency tree removal questions",
   sections: [
     {
@@ -453,47 +500,28 @@ export const EMERGENCY_PAGE: MarketingPage = {
       paragraphs: [
         "Keep people and pets clear of the tree, any hanging limb, and anything that looks like a power line.",
         "Do not climb the tree, and do not chainsaw a stem that is under tension or lying on a roof. A failed tree can move when it is cut.",
-        "If a line is down, or the tree is sitting in the lines, stay back and call your electricity company as well as us on " + PHONE + ".",
+        "If a line is down, or the tree is sitting in the lines, stay back. Never touch a tree that is on the lines. Call Firstlight Network, the local electricity company, as well as us on " +
+          PHONE +
+          ".",
       ],
     },
     {
       heading: "What an emergency visit covers",
       paragraphs: [
         "We take the weight off a roof, open a drive, or dismantle a tree that has come down or is about to. If a standing tree can be made safe by pruning, we say so. Removal is for trees that have failed or cannot be left.",
-        "You still get a clear quote before we start. Branches and debris are cleared, and the site is raked and blown down, the same finish as a booked removal. The crew is fully insured.",
-        "The yard is 260 Cochrane Street, Elgin, Gisborne 4010. We cover Gisborne and the wider Tairāwhiti, including storm jobs in Wairoa and along the East Coast.",
+        "You still get a clear, itemised quote before we start. Branches and debris are cleared, and the site is raked and blown down, the same finish as a booked removal. The crew is fully insured, with $5 million public liability cover.",
+        "The yard is 260 Cochrane Street, Elgin, Gisborne 4010. Yard hours are 6:00am to 6:00pm, seven days. Emergency tree removal is 24/7. We cover Gisborne and the wider Tairāwhiti, including storm jobs in Wairoa and along the East Coast.",
       ],
     },
     {
       heading: "A booked removal is a different call",
       paragraphs: [
-        "A tree you have been meaning to deal with is a booked visit. We look at access, the house and the lines, then quote.",
-        "Use the 24/7 number when something has already failed, or when it is threatening the house, a car, or the way in. We answer day or night.",
+        "A tree you have been meaning to deal with is a booked visit. We look at access, the house and the lines, then quote. That work sits with tree removal Gisborne, or with tree pruning if the tree can stay.",
+        "Use the 24/7 number when something has already failed, or when it is threatening the house, a car, or the way in. We answer day or night. After the tree is safe, stump grinding can take the stump out if you want the section clear.",
       ],
     },
   ],
-  faqs: [
-    {
-      q: "Do you come out at night?",
-      a: "Yes. Emergency tree removal is 24/7 across Tairāwhiti. Call 027 216 6882.",
-    },
-    {
-      q: "A branch is hanging over the roof. Should I call?",
-      a: "If it could fall on people or the house, call. We would rather assess a failed limb than leave it up.",
-    },
-    {
-      q: "Is cleanup included after a fallen tree?",
-      a: "Yes. Branches and debris are cleared, and the site is raked and blown down before we leave.",
-    },
-    {
-      q: "Can pruning make a standing tree safe?",
-      a: "Often, if the tree is still sound. If it has split, lifted at the roots, or is too damaged to keep, we remove it and tell you why.",
-    },
-    {
-      q: "Do I need council consent after a storm?",
-      a: "Check with Gisborne District Council for protected or notable trees. Tell us if you already know the tree is listed.",
-    },
-  ],
+  faqs: EMERGENCY_FAQS,
 };
 
 export const WAIROA_PAGE: MarketingPage = {
