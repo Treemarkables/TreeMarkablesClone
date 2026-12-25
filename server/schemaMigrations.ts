@@ -1478,6 +1478,9 @@ const MIGRATIONS: Migration[] = [
     // stay silent until they opt in. The log table is additive and unique on
     // (business, conversation, inbound message) so two app instances cannot
     // double-send. Lead-only rows use a partial unique index.
+    // RLS postChecks re-run every boot so a table that already exists without
+    // a tenant_isolation policy (the 2026-12-25 TENANT_RLS_STRICT crash) is
+    // covered before assertTenantTablesHaveRlsPolicies() runs.
     name: "unanswered-lead-inbox-alerts",
     statements: [
       `ALTER TABLE business_settings ADD COLUMN IF NOT EXISTS unanswered_alerts_enabled boolean DEFAULT false`,
@@ -1503,6 +1506,24 @@ const MIGRATIONS: Migration[] = [
       `CREATE INDEX IF NOT EXISTS unanswered_alert_log_business_idx
          ON unanswered_alert_log (business_id, alerted_at DESC)`,
     ],
+    postChecks: async (client) => {
+      const hasRole = await client.query(`SELECT 1 FROM pg_roles WHERE rolname = 'app_tenant' LIMIT 1`);
+      await client.query(`ALTER TABLE unanswered_alert_log ENABLE ROW LEVEL SECURITY`);
+      const pol = await client.query(
+        `SELECT 1 FROM pg_policy WHERE polname = 'tenant_isolation' AND polrelid = 'unanswered_alert_log'::regclass LIMIT 1`,
+      );
+      if (pol.rowCount === 0) {
+        await client.query(
+          `CREATE POLICY tenant_isolation ON unanswered_alert_log
+             USING (business_id = nullif(current_setting('app.current_business', true), ''))
+             WITH CHECK (business_id = nullif(current_setting('app.current_business', true), ''))`,
+        );
+        console.log(`[schema] created tenant_isolation policy on unanswered_alert_log`);
+      }
+      if ((hasRole.rowCount ?? 0) > 0) {
+        await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON unanswered_alert_log TO app_tenant`);
+      }
+    },
   },
   {
     // Native auto-send quote follow-ups and unpaid invoice reminders.
@@ -1663,6 +1684,9 @@ async function refreshUntouchedQuoteFollowUpDrafts(client: PoolClient): Promise<
     console.log(`[schema] quote follow-up numbers: rewrote ${rewritten} untouched draft(s), left ${marked} edited`);
   }
 }
+
+/** Boot migrations, exported so tests can re-run one entry against a fixture DB. */
+export const SCHEMA_MIGRATIONS: ReadonlyArray<Migration> = MIGRATIONS;
 
 let migrationPromise: Promise<void> | null = null;
 

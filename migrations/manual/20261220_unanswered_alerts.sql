@@ -31,3 +31,23 @@ CREATE UNIQUE INDEX IF NOT EXISTS unanswered_alert_log_lead_uidx
 
 CREATE INDEX IF NOT EXISTS unanswered_alert_log_business_idx
   ON unanswered_alert_log (business_id, alerted_at DESC);
+
+-- Tenant isolation. Same postChecks as the boot migration: ENABLE (not FORCE)
+-- RLS + the standard tenant_isolation policy, and grant app_tenant when that
+-- role exists. Idempotent so a table that already exists without RLS is covered.
+ALTER TABLE unanswered_alert_log ENABLE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policy
+     WHERE polname = 'tenant_isolation'
+       AND polrelid = 'unanswered_alert_log'::regclass
+  ) THEN
+    CREATE POLICY tenant_isolation ON unanswered_alert_log
+      USING (business_id = nullif(current_setting('app.current_business', true), ''))
+      WITH CHECK (business_id = nullif(current_setting('app.current_business', true), ''));
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_tenant') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON unanswered_alert_log TO app_tenant;
+  END IF;
+END $$;
