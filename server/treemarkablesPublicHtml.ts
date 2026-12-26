@@ -112,7 +112,7 @@ const PAGES: Record<string, PageCopy> = {
         <li><a href="/wairoa">arborist in Wairoa</a> — homes and farms, travelling from Gisborne.</li>
         <li><a href="/east-coast">East Coast arborist</a> — tree services along the Tairāwhiti East Coast.</li>
       </ul>
-      <p>${escapeHtml(GISBORNE_SERVICE_AREA)} For boundary hedges and shelterbelts, see <a href="/hedge-trimming">hedge trimming Gisborne</a>.</p>
+      <p>${escapeHtml(GISBORNE_SERVICE_AREA)} If a tree has to come out, see <a href="/tree-removal">tree removal Gisborne</a>. After a tree comes out, leftover stumps can go to <a href="/stump-grinding">stump grinding Gisborne</a>. For boundary hedges and shelterbelts, see <a href="/hedge-trimming">hedge trimming Gisborne</a>.</p>
       <p>${escapeHtml(MARKETING_REVIEW_CLAIM)}. Free, no-obligation quotes. We visit, assess the job in person, and leave a clear itemised price before any work begins. Fully insured. Yard: ${ADDRESS_LINE}.</p>
       ${faqHtml(HOME_PAGE.faqs, HOME_PAGE.faqHeading)}
     `,
@@ -122,9 +122,10 @@ const PAGES: Record<string, PageCopy> = {
     h1: TREE_REMOVAL_PAGE.h1,
     lede: `${TREE_REMOVAL_PAGE.lede} Homes and farms across Gisborne, Wairoa and the East Coast.`,
     extra: `
-      <p>We remove trees close to houses, power lines and tight driveways, and we respond to storm damage day or night. You'll get a clear quote before we start, and the site is raked and blown down when we leave. For a tree that has already come down, see <a href="/emergency-tree-removal">emergency tree removal</a>.</p>
+      <p>We remove trees close to houses, Firstlight Network power lines and tight driveways, and we respond to storm damage day or night. You'll get a clear quote before we start, and the site is raked and blown down when we leave. For a tree that has already come down, see <a href="/emergency-tree-removal">emergency tree removal</a>.</p>
       ${landingHtml(TREE_REMOVAL_PAGE)}
       <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
+      <p>${escapeHtml(MARKETING_REVIEW_CLAIM)}. Verified Google reviews on this page include Sue Stone, Richard Childs and Gilbert Go.</p>
       <p>See also <a href="/tree-pruning">tree pruning Gisborne</a>, <a href="/stump-grinding">stump grinding Gisborne</a> and <a href="/hedge-trimming">hedge trimming Gisborne</a>.</p>
     `,
     faqs: TREE_REMOVAL_PAGE.faqs,
@@ -145,14 +146,18 @@ const PAGES: Record<string, PageCopy> = {
     lede: STUMP_PAGE.lede,
     extra: `
       ${landingHtml(STUMP_PAGE)}
-      <p>See also <a href="/tree-removal">tree removal Gisborne</a> and <a href="/hedge-trimming">hedge trimming</a>.</p>
+      <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
+      <p>After a tree comes out, leftover stumps can go to stump grinding. If the tree is still standing, see <a href="/tree-removal">tree removal Gisborne</a>. See also <a href="/hedge-trimming">hedge trimming Gisborne</a> and <a href="/mulch">arborist mulch delivery</a>.</p>
     `,
     faqs: STUMP_PAGE.faqs,
   },
   "/mulch": {
     h1: MULCH_PAGE.h1,
     lede: MULCH_PAGE.lede,
-    extra: landingHtml(MULCH_PAGE),
+    extra: `
+      ${landingHtml(MULCH_PAGE)}
+      <p>If a stump is still in the bed, grind it out first. See <a href="/stump-grinding">stump grinding Gisborne</a>. Chips from that job can stay as mulch, or we can take them away.</p>
+    `,
     faqs: MULCH_PAGE.faqs,
   },
   "/mulch/thanks": {

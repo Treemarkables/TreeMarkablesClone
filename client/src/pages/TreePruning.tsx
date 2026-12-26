@@ -232,7 +232,7 @@ export default function TreePruning() {
             ))}
           </div>
           <p className="text-mute text-center mt-8 max-w-3xl mx-auto leading-relaxed">
-            {GISBORNE_SERVICE_AREA} See also <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</a>, <a href="/tree-removal" className="text-forest font-semibold">tree removal</a> and <a href="/stump-grinding" className="text-forest font-semibold">stump grinding</a>.
+            {GISBORNE_SERVICE_AREA} See also <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</a>, <a href="/tree-removal" className="text-forest font-semibold">tree removal Gisborne</a> and <a href="/stump-grinding" className="text-forest font-semibold">stump grinding</a>.
           </p>
         </div>
       </section>
