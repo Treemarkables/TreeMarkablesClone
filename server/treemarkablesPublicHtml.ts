@@ -112,7 +112,7 @@ const PAGES: Record<string, PageCopy> = {
         <li><a href="/wairoa">arborist in Wairoa</a> — homes and farms, travelling from Gisborne.</li>
         <li><a href="/east-coast">East Coast arborist</a> — tree services along the Tairāwhiti East Coast.</li>
       </ul>
-      <p>${escapeHtml(GISBORNE_SERVICE_AREA)} If a tree has to come out, see <a href="/tree-removal">tree removal Gisborne</a>. For boundary hedges and shelterbelts, see <a href="/hedge-trimming">hedge trimming Gisborne</a>.</p>
+      <p>${escapeHtml(GISBORNE_SERVICE_AREA)} If a tree has to come out, see <a href="/tree-removal">tree removal Gisborne</a>. After a tree comes out, leftover stumps can go to <a href="/stump-grinding">stump grinding Gisborne</a>. For boundary hedges and shelterbelts, see <a href="/hedge-trimming">hedge trimming Gisborne</a>.</p>
       <p>${escapeHtml(MARKETING_REVIEW_CLAIM)}. Free, no-obligation quotes. We visit, assess the job in person, and leave a clear itemised price before any work begins. Fully insured. Yard: ${ADDRESS_LINE}.</p>
       ${faqHtml(HOME_PAGE.faqs, HOME_PAGE.faqHeading)}
     `,
@@ -146,14 +146,18 @@ const PAGES: Record<string, PageCopy> = {
     lede: STUMP_PAGE.lede,
     extra: `
       ${landingHtml(STUMP_PAGE)}
-      <p>After a tree comes out, leftover stumps can go to stump grinding. If the tree is still standing, see <a href="/tree-removal">tree removal Gisborne</a> and <a href="/hedge-trimming">hedge trimming</a>.</p>
+      <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
+      <p>After a tree comes out, leftover stumps can go to stump grinding. If the tree is still standing, see <a href="/tree-removal">tree removal Gisborne</a>. See also <a href="/hedge-trimming">hedge trimming Gisborne</a> and <a href="/mulch">arborist mulch delivery</a>.</p>
     `,
     faqs: STUMP_PAGE.faqs,
   },
   "/mulch": {
     h1: MULCH_PAGE.h1,
     lede: MULCH_PAGE.lede,
-    extra: landingHtml(MULCH_PAGE),
+    extra: `
+      ${landingHtml(MULCH_PAGE)}
+      <p>If a stump is still in the bed, grind it out first. See <a href="/stump-grinding">stump grinding Gisborne</a>. Chips from that job can stay as mulch, or we can take them away.</p>
+    `,
     faqs: MULCH_PAGE.faqs,
   },
   "/mulch/thanks": {

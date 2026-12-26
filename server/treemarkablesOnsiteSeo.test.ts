@@ -55,6 +55,25 @@ describe("on-site SEO fixes", () => {
     assert.match(contact, /href="\/mulch"/);
   });
 
+  it("makes stump grinding the page for removal, depth and coverage, without a made-up price", () => {
+    const page = applyTreemarkablesDocumentHead(html, "/stump-grinding");
+    assert.match(page, /<h1>Stump Grinding &amp; Stump Removal Gisborne<\/h1>/);
+    assert.match(page, /<title>Stump Grinding Gisborne \| Stump Removal &amp; Free Quotes/);
+    assert.match(page, /stump grinder in Gisborne/i);
+    assert.match(page, /Stump grinding vs stump removal/);
+    assert.match(page, /Whataupoko/);
+    assert.match(page, /Patutahi/);
+    assert.match(page, /How deep do you grind a stump\?/);
+    assert.match(page, /underground utilities and pipes/);
+    assert.match(page, /can the mulch be reused/);
+    const main = page.slice(page.indexOf("<main>"), page.indexOf("</main>"));
+    assert.doesNotMatch(main, /\$\d{2,}/);
+    const home = applyTreemarkablesDocumentHead(html, "/");
+    assert.match(home, /<a href="\/stump-grinding">stump grinding Gisborne<\/a>/);
+    const mulch = applyTreemarkablesDocumentHead(html, "/mulch");
+    assert.match(mulch, /<a href="\/stump-grinding">stump grinding Gisborne<\/a>/);
+  });
+
   it("makes hedge trimming the page for cutting, shelterbelts and cost, without a made-up price", () => {
     const page = applyTreemarkablesDocumentHead(html, "/hedge-trimming");
     assert.match(page, /<h1>Hedge Trimming &amp; Hedge Cutting in Gisborne<\/h1>/);

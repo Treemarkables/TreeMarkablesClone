@@ -18,6 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
+- Stump grinding SEO — branch `cursor/stump-grinding-seo-04c2` — 2026-12-26 — Upgrade `/stump-grinding` for Gisborne search: title/meta, grinding vs removal, suburb coverage, FAQs, JSON-LD, homepage and mulch links. No cost section. No schema. Do not merge — main autodeploys.
 - Unanswered alert log RLS — branch `cursor/unanswered-alert-log-rls-8578` — 2026-12-25 — Enable RLS + tenant_isolation on unanswered_alert_log so TENANT_RLS_STRICT boot no longer crashes production. Additive boot postChecks + manual SQL. Do not merge — main autodeploys. [PR #711]
 - Tree removal SEO — branch `cursor/tree-removal-seo-a145` — 2026-12-24 — Day 3 local SEO: sharpen `/tree-removal` title/meta, expand Gisborne copy, FAQs, prerender and JSON-LD, plus homepage, stump-grinding and tree-pruning links. No schema. Do not merge — main autodeploys. [PR #709]
 - Emergency tree removal SEO — branch `cursor/emergency-tree-removal-seo-4649` — 2026-12-22 — Upgrade `/emergency-tree-removal` to the tree-removal/stump-grinding standard: title/meta, trust badges, Google reviews, Gisborne suburb coverage, storm FAQs, JSON-LD, internal links. No schema. Do not merge — main autodeploys. [PR #707]
