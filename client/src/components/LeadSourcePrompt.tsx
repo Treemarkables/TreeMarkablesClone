@@ -13,16 +13,21 @@ interface LeadSourcePromptProps {
   open: boolean;
   onPick: (value: StandardLeadSource) => void;
   onSkip?: () => void;
+  required?: boolean;
 }
 
-export function LeadSourcePrompt({ open, onPick, onSkip }: LeadSourcePromptProps) {
+export function LeadSourcePrompt({ open, onPick, onSkip, required = false }: LeadSourcePromptProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onSkip?.(); }}>
       <DialogContent className="sm:max-w-[440px]" data-testid="dialog-lead-source-prompt">
         <DialogHeader>
-          <DialogTitle>Where did this customer find us?</DialogTitle>
+          <DialogTitle>
+            {required ? "Select a Lead Source" : "Where did this customer find us?"}
+          </DialogTitle>
           <DialogDescription>
-            Pick a lead source so this job is counted in the right place. You can change it later on the job card.
+            {required
+              ? "Lead Source is required before sending a quote. Pick one of the options below and the send will continue."
+              : "Pick a lead source so this job is counted in the right place. You can change it later on the job card."}
           </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 py-2">
@@ -39,7 +44,7 @@ export function LeadSourcePrompt({ open, onPick, onSkip }: LeadSourcePromptProps
             </Button>
           ))}
         </div>
-        {onSkip && (
+        {onSkip && !required && (
           <DialogFooter>
             <Button
               type="button"
@@ -48,6 +53,18 @@ export function LeadSourcePrompt({ open, onPick, onSkip }: LeadSourcePromptProps
               data-testid="button-lead-source-skip"
             >
               Save without a source
+            </Button>
+          </DialogFooter>
+        )}
+        {required && onSkip && (
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onSkip}
+              data-testid="button-lead-source-cancel-send"
+            >
+              Cancel
             </Button>
           </DialogFooter>
         )}

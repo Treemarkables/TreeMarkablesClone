@@ -31,6 +31,7 @@ import type { LineItem, LineItemChoice, UploadedPhoto, PricingType } from "@/typ
 import type { DocumentTemplate, Customer, Proposal, DocumentBlock } from "@shared/schema";
 import { DEFAULT_PROPOSAL_BLOCKS } from "@shared/schema";
 import { proposalAcceptLink } from "@shared/customerLinks";
+import { useQuoteLeadSourceSendGate } from "@/hooks/useQuoteLeadSourceSendGate";
 import { lineItemsForNewProposal } from "./proposalCreateLineItems";
 import { mergeJobLinesIntoProposalBlocks } from "./proposalEditLineItems";
 import {
@@ -1320,6 +1321,7 @@ export function ProposalBuilderV2({
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { isAdmin } = useAuth();
+  const leadSourceGate = useQuoteLeadSourceSendGate(jobId);
   // Quote mode: the builder UI is identical to the proposal builder; only the
   // save payload (templateUsed='quote'), send endpoint, and SMS visibility change.
   const isQuote = kind === "quote";
@@ -2045,7 +2047,10 @@ export function ProposalBuilderV2({
       return res;
     },
     onSuccess: () => { setShowEmailDialog(false); setEmailForm({ to: "", cc: "", subject: "", message: "" }); },
-    onError: (err: Error) => toast({ title: "Email Failed", description: err.message || "Failed to send email", variant: "destructive" }),
+    onError: (err: Error) => {
+      if (leadSourceGate.handleSendError(err)) return;
+      toast({ title: "Email Failed", description: err.message || "Failed to send email", variant: "destructive" });
+    },
   });
 
   const sendSmsMutation = useMutation({
@@ -2061,7 +2066,10 @@ export function ProposalBuilderV2({
       return last;
     },
     onSuccess: () => { setShowSmsDialog(false); setSmsForm({ to: "", message: "" }); },
-    onError: (err: Error) => toast({ title: "SMS Failed", description: err.message || "Failed to send SMS", variant: "destructive" }),
+    onError: (err: Error) => {
+      if (leadSourceGate.handleSendError(err)) return;
+      toast({ title: "SMS Failed", description: err.message || "Failed to send SMS", variant: "destructive" });
+    },
   });
 
   // Ensure job is saved before saving proposal
@@ -2180,6 +2188,7 @@ export function ProposalBuilderV2({
   const [smsSending, setSmsSending] = useState(false);
 
   const handleSendEmail = async () => {
+    await leadSourceGate.ensureThen(async () => {
     if (!tryAcquireSend(emailSendBusy)) return;
     setEmailSending(true);
     try {
@@ -2199,9 +2208,11 @@ export function ProposalBuilderV2({
       emailSendBusy.current = false;
       setEmailSending(false);
     }
+    });
   };
 
   const handleSendSms = async () => {
+    await leadSourceGate.ensureThen(async () => {
     if (!tryAcquireSend(smsSendBusy)) return;
     setSmsSending(true);
     try {
@@ -2232,6 +2243,7 @@ export function ProposalBuilderV2({
       smsSendBusy.current = false;
       setSmsSending(false);
     }
+    });
   };
 
   const deleteProposalMutation = useMutation({
@@ -2418,7 +2430,7 @@ export function ProposalBuilderV2({
               <BuilderToolbarButton
                 icon={Mail}
                 label={isQuote ? "Email quote" : "Email proposal"}
-                onClick={() => { initEmailForm(); setShowEmailDialog(true); }}
+                onClick={() => { void leadSourceGate.ensureThen(() => { initEmailForm(); setShowEmailDialog(true); }); }}
                 aria-label={isQuote ? "Email quote" : "Email proposal"}
                 className="bg-blue-600 hover:bg-blue-700"
               />
@@ -2426,12 +2438,14 @@ export function ProposalBuilderV2({
                 icon={MessageSquare}
                 label={isQuote ? "SMS quote" : "SMS proposal"}
                 onClick={async () => {
-                  // Persist the draft first so the composed message can include the
-                  // view link — composing before the first save produced an SMS with
-                  // no link at all (the draft only got created on Send).
-                  const id = draftId || (await ensureDraftSaved());
-                  initSmsForm(id || undefined);
-                  setShowSmsDialog(true);
+                  await leadSourceGate.ensureThen(async () => {
+                    // Persist the draft first so the composed message can include the
+                    // view link — composing before the first save produced an SMS with
+                    // no link at all (the draft only got created on Send).
+                    const id = draftId || (await ensureDraftSaved());
+                    initSmsForm(id || undefined);
+                    setShowSmsDialog(true);
+                  });
                 }}
                 aria-label={isQuote ? "SMS quote" : "SMS proposal"}
                 className="bg-green-600 hover:bg-green-700"
@@ -2945,6 +2959,8 @@ export function ProposalBuilderV2({
           </div>
         </DialogContent>
       </Dialog>
+
+      {leadSourceGate.prompt}
 
       {/* ── Email Dialog ── */}
       {showEmailDialog && (

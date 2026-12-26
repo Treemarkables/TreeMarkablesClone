@@ -28,6 +28,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useQuoteLeadSourceSendGate } from "@/hooks/useQuoteLeadSourceSendGate";
 import { invalidRecipientMessage } from "@/lib/emailValidation";
 import {
   Send,
@@ -125,6 +126,10 @@ export function EmailComposerModal({
     const num = Number(value);
     return Number.isFinite(num) ? num.toFixed(2) : "0.00";
   };
+
+  const leadSourceGate = useQuoteLeadSourceSendGate(
+    proposalData || quoteData ? job?.id : undefined,
+  );
 
   const [emailData, setEmailData] = useState({
     to: "",
@@ -800,6 +805,7 @@ export function EmailComposerModal({
     },
     onError: (error: any) => {
       console.error("📧 Mutation: onError callback triggered", error);
+      if (leadSourceGate.handleSendError(error)) return;
       toast({
         title: "Email Error",
         description: error.message || "Failed to send email",
@@ -973,6 +979,16 @@ export function EmailComposerModal({
   };
 
   const handleSendEmail = () => {
+    if (proposalData || quoteData) {
+      void leadSourceGate.ensureThen(() => {
+        sendComposerEmail();
+      });
+      return;
+    }
+    sendComposerEmail();
+  };
+
+  const sendComposerEmail = () => {
     console.log("📧 handleSendEmail called");
 
     if (!emailData.to.trim()) {
@@ -1208,6 +1224,8 @@ export function EmailComposerModal({
   };
 
   return (
+    <>
+    {leadSourceGate.prompt}
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-full sm:max-w-4xl h-[90vh] flex flex-col p-0">
         <DialogHeader className="flex-shrink-0 border-b p-2">
@@ -2021,5 +2039,6 @@ export function EmailComposerModal({
         </Dialog>
       )}
     </Dialog>
+    </>
   );
 }
