@@ -301,6 +301,24 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.doesNotMatch(stumpMain, /\$\d{2,}/);
     assert.doesNotMatch(stumpMain, /What affects the cost of stump grinding in Gisborne/);
 
+    const pruning = applyTreemarkablesDocumentHead(INFLOW_HTML, "/tree-pruning");
+    assert.match(pruning, /<title>Tree Pruning Gisborne \| Qualified, Insured Arborists<\/title>/);
+    assert.match(pruning, /<h1>Tree Pruning &amp; Tree Trimming in Gisborne<\/h1>/);
+    assert.match(pruning, /tree trimming/i);
+    assert.match(pruning, /crown thinning/i);
+    assert.match(pruning, /Pruning vs removal/);
+    assert.match(pruning, /Whataupoko/);
+    assert.match(pruning, /Patutahi/);
+    assert.match(pruning, /FAQPage/);
+    assert.match(pruning, /"@type":"Service"/);
+    assert.match(pruning, /<a href="\/tree-removal">tree removal Gisborne<\/a>/);
+    assert.match(pruning, /<a href="\/hedge-trimming">hedge trimming Gisborne<\/a>/);
+    assert.match(pruning, /<a href="\/blog\/why-regular-tree-pruning-protects-your-home-gisborne">/);
+    assert.match(pruning, /When is the best time to prune trees in Gisborne\?/);
+    assert.doesNotMatch(pruning, /aggregateRating/);
+    const pruningMain = pruning.slice(pruning.indexOf("<main>"), pruning.indexOf("</main>"));
+    assert.doesNotMatch(pruningMain, /\$\d{2,}/);
+
     const hedge = applyTreemarkablesDocumentHead(INFLOW_HTML, "/hedge-trimming");
     assert.match(hedge, /<title>Hedge Trimming Gisborne \| Hedge Cutting &amp; Shelterbelts<\/title>/);
     assert.match(hedge, /<h1>Hedge Trimming &amp; Hedge Cutting in Gisborne<\/h1>/);
@@ -396,6 +414,22 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.match(home, /Where are you based, and where do you work\?/);
     assert.match(home, /FAQPage/);
     assert.match(home, /rel="canonical" href="https:\/\/www\.treemarkables\.co\.nz\/"/);
+
+    const pruningPage = applyTreemarkablesDocumentHead(html, "/tree-pruning");
+    assert.ok(mainWords(pruningPage) >= 400, `pruning main words ${mainWords(pruningPage)}`);
+    assert.match(pruningPage, /Who prunes the trees\?/);
+    assert.match(pruningPage, /What affects the cost of tree pruning in Gisborne\?/);
+    assert.match(pruningPage, /When is the best time to prune trees in Gisborne\?/);
+    assert.match(pruningPage, /Can crown thinning help a tree in Gisborne's coastal winds\?/);
+    assert.match(pruningPage, /Is cleanup included, and can the mulch stay\?/);
+    assert.match(pruningPage, /Can you prune a tree instead of removing it\?/);
+    assert.match(pruningPage, /"@type":"Service"/);
+    assert.match(pruningPage, /FAQPage/);
+    assert.match(pruningPage, /Whataupoko/);
+    const homePruningLinks = applyTreemarkablesDocumentHead(html, "/");
+    assert.match(homePruningLinks, /<a href="\/tree-pruning">tree pruning Gisborne<\/a>/);
+    const blogPruning = applyTreemarkablesDocumentHead(html, "/blog/why-regular-tree-pruning-protects-your-home-gisborne");
+    assert.match(blogPruning, /<a href="\/tree-pruning">tree pruning Gisborne<\/a>/);
 
     const stump = applyTreemarkablesDocumentHead(html, "/stump-grinding");
     assert.ok(mainWords(stump) >= 400, `stump main words ${mainWords(stump)}`);

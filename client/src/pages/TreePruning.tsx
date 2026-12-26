@@ -13,7 +13,6 @@ import {
   MapPin,
   ArrowRight,
   Star,
-  Check,
   Plus,
   Leaf,
   Wind,
@@ -41,14 +40,18 @@ const types = [
 
 const areas: [string, string][] = [
   ["Gisborne Central", "Urban tree care"],
+  ["Whataupoko", "Hillside residential"],
   ["Kaiti", "Coastal pruning"],
   ["Te Hapara", "Residential tree health"],
-  ["Mangapapa", "Rural property care"],
+  ["Mangapapa", "Town and lifestyle"],
   ["Wainui Beach", "Salt-resistant care"],
   ["Makaraka", "Semi-rural maintenance"],
   ["Elgin", "Farm & estate care"],
   ["Ormond", "Rural & lifestyle"],
   ["Makorori", "Coastal properties"],
+  ["Patutahi", "Rural blocks"],
+  ["Wairoa", "Homes and farms"],
+  ["East Coast", "Tairāwhiti coast"],
 ];
 
 const faqs: [string, string][] = GISBORNE_PRUNING_FAQS.map((item) => [item.q, item.a]);
@@ -83,7 +86,7 @@ export default function TreePruning() {
       <SEO
         title={TREE_PRUNING_PAGE.title}
         description={TREE_PRUNING_PAGE.description}
-        keywords="tree pruning Gisborne, professional arborists, tree health, crown reduction, tree shaping, East Coast tree pruning, free tree assessments, Gisborne tree care"
+        keywords="tree pruning Gisborne, tree trimming Gisborne, arborist pruning Gisborne, crown thinning, crown reduction, deadwooding, coastal tree care, East Coast tree pruning, free tree assessments"
         ogTitle={TREE_PRUNING_PAGE.title}
         ogDescription={TREE_PRUNING_PAGE.description}
         ogImage="https://www.treemarkables.co.nz/tree-pruning.jpg"
@@ -121,7 +124,7 @@ export default function TreePruning() {
                 <div className="flex">{[...Array(5)].map((_, i) => <Star key={i} className="h-4 w-4 fill-neon text-neon" />)}</div>
                 <span className="text-sm text-white/80">{MARKETING_REVIEW_CLAIM}</span>
               </div>
-              <div className="flex items-center gap-2 text-white/70 text-sm"><Leaf className="h-4 w-4 text-neon" /> We prune to preserve — removal only if it's truly needed</div>
+              <div className="flex items-center gap-2 text-white/70 text-sm"><Leaf className="h-4 w-4 text-neon" /> NZQ qualified · $5M insured · 18+ years</div>
             </div>
           </div>
         </div>
@@ -130,7 +133,7 @@ export default function TreePruning() {
       {/* Trust bar */}
       <section className="bg-ink2 border-y border-white/5">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 py-10 grid grid-cols-2 md:grid-cols-4 gap-8">
-          {[["$5M", "Public liability cover"], ["NZQ", "Qualified arborists"], ["Local", "Coastal tree experts"], ["Free", "On-site assessments"]].map(([big, small]) => (
+          {[["$5M", "Public liability cover"], ["NZQ", "Qualified arborists"], ["18+", "Years on the tools"], ["Free", "On-site assessments"]].map(([big, small]) => (
             <div key={small} className="text-center md:text-left">
               <div className="font-display font-bold text-neon" style={{ fontSize: "clamp(26px,3.4vw,40px)" }}>{big}</div>
               <div className="text-sm text-white/60 mt-1">{small}</div>
@@ -155,7 +158,7 @@ export default function TreePruning() {
               Our first priority is always preservation through expert pruning and care. Done well, pruning solves most tree problems while keeping the tree healthy, safe and beautiful.
             </p>
             <p className="text-mute mt-4 text-lg leading-relaxed">
-              The same crew also does <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</a> — boundary hedges, overgrown reductions and shelterbelts — and <a href="/stump-grinding" className="text-forest font-semibold">stump grinding</a>.
+              The same crew also does <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</a> — boundary hedges, overgrown reductions and shelterbelts — and <a href="/stump-grinding" className="text-forest font-semibold">stump grinding</a>. If a tree has to come out, see <a href="/tree-removal" className="text-forest font-semibold">tree removal Gisborne</a>. For why regular cuts matter on a Gisborne home, read <a href="/blog/why-regular-tree-pruning-protects-your-home-gisborne" className="text-forest font-semibold">why regular tree pruning protects your home</a>.
             </p>
             <div className="mt-6 rounded-2xl border-l-4 border-neon bg-white p-5 shadow-sm">
               <p className="text-ink/80 leading-relaxed">
@@ -192,6 +195,43 @@ export default function TreePruning() {
           </div>
         </div>
       </section>
+
+      {(TREE_PRUNING_PAGE.sections || []).map((section) => (
+        <section key={section.heading} className="bg-paper pb-16 md:pb-20">
+          <div className="max-w-3xl mx-auto px-5 sm:px-8">
+            <h2 className="font-display font-bold text-ink leading-tight tracking-tight" style={{ fontSize: "clamp(28px,3.6vw,44px)" }}>
+              {section.heading}
+            </h2>
+            <div className="mt-5 space-y-4 text-lg text-mute leading-relaxed">
+              {section.paragraphs.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+            {section.heading.startsWith("What affects the cost") && (
+              <a href="#contact" onClick={(e) => { e.preventDefault(); setIsQuoteOpen(true); }} className="inline-flex items-center gap-2 mt-8 bg-ink text-white font-bold px-7 py-4 rounded-full hover:bg-ink2 transition-colors">
+                Get a free quote <ArrowRight className="h-5 w-5 text-neon" />
+              </a>
+            )}
+          </div>
+        </section>
+      ))}
+
+      {TREE_PRUNING_PAGE.services?.length ? (
+        <section className="bg-paper pb-16 md:pb-20">
+          <div className="max-w-3xl mx-auto px-5 sm:px-8">
+            <h2 className="font-display font-bold text-ink leading-tight tracking-tight" style={{ fontSize: "clamp(28px,3.6vw,44px)" }}>
+              {TREE_PRUNING_PAGE.serviceHeading || "Related tree care"}
+            </h2>
+            <ul className="mt-5 space-y-2 text-lg">
+              {TREE_PRUNING_PAGE.services.map((service) => (
+                <li key={service.href}>
+                  <a href={service.href} className="text-forest font-semibold">{service.label}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       {/* CTA banner */}
       <section className="relative overflow-hidden bg-[#0b1d0b]">
@@ -232,7 +272,7 @@ export default function TreePruning() {
             ))}
           </div>
           <p className="text-mute text-center mt-8 max-w-3xl mx-auto leading-relaxed">
-            {GISBORNE_SERVICE_AREA} See also <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</a>, <a href="/tree-removal" className="text-forest font-semibold">tree removal Gisborne</a> and <a href="/stump-grinding" className="text-forest font-semibold">stump grinding</a>.
+            {GISBORNE_SERVICE_AREA} See also <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</a>, <a href="/tree-removal" className="text-forest font-semibold">tree removal Gisborne</a>, <a href="/stump-grinding" className="text-forest font-semibold">stump grinding Gisborne</a> and <a href="/emergency-tree-removal" className="text-forest font-semibold">emergency tree removal</a>. For why regular cuts matter on a Gisborne home, read <a href="/blog/why-regular-tree-pruning-protects-your-home-gisborne" className="text-forest font-semibold">why regular tree pruning protects your home</a>.
           </p>
         </div>
       </section>
@@ -243,7 +283,7 @@ export default function TreePruning() {
           <div className="text-center mb-12">
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-forest/70 mb-3">FAQ</div>
             <h2 className="font-display font-bold text-ink leading-tight tracking-tight" style={{ fontSize: "clamp(28px,3.8vw,48px)" }}>
-              Gisborne tree pruning questions
+              {TREE_PRUNING_PAGE.faqHeading}
             </h2>
           </div>
           <div className="space-y-3">
