@@ -401,7 +401,7 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
 
     const control = applyTreemarkablesDocumentHead(INFLOW_HTML, "/tree-pruning");
     assert.match(control, /name="robots" content="index, follow"/);
-    assert.match(control, /<h1>Tree Pruning &amp; Trimming in Gisborne<\/h1>/);
+    assert.match(control, /<h1>Tree Pruning &amp; Tree Trimming in Gisborne<\/h1>/);
 
     const sitemap = fs.readFileSync(path.resolve("sitemap.xml"), "utf8");
     for (const urlPath of quotePaths) {
