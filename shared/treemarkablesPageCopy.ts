@@ -69,7 +69,7 @@ export const GISBORNE_REMOVAL_FAQS: FaqItem[] = [
   },
   {
     q: "Where do you remove trees?",
-    a: "Across Gisborne, including Gisborne Central, Kaiti, Whataupoko, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui, Ormond and Makorori. We also travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882.",
+    a: "Across Gisborne, including Gisborne Central, Kaiti, Whataupoko, Mangapapa, Te Hapara, Elgin, Lytton West, Riverdale, Awapuni, Tamarau, Wainui, Okitu, Makaraka, Patutahi, Manutuke, Ormond and Makorori. We also travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882.",
   },
   {
     q: "What affects the cost of tree removal?",
@@ -81,7 +81,7 @@ export const GISBORNE_REMOVAL_FAQS: FaqItem[] = [
   },
   {
     q: "Do I need council consent to remove a tree in Gisborne?",
-    a: "Check with Gisborne District Council for protected or notable trees before any work is booked. The rules depend on the tree and where it stands. We can help you work out what to ask.",
+    a: "Check with Gisborne District Council for protected or notable trees before any work is booked. The rules also cover heritage trees and certain zones, and a resource consent is sometimes needed. The rules depend on the tree and where it stands. We can help you work out what to ask.",
   },
   {
     q: "How long does tree removal in Gisborne take?",
@@ -97,7 +97,15 @@ export const GISBORNE_REMOVAL_FAQS: FaqItem[] = [
   },
   {
     q: "Is stump grinding included?",
-    a: "It can be. Tell us when you book the quote. We price removal with or without stump grinding, and with the debris cleared, so there are no surprises.",
+    a: "It can be. Tell us when you book the quote. We price removal with or without stump grinding as an add-on, and with the debris cleared, so there are no surprises. The narrow-access grinder fits through a standard side gate.",
+  },
+  {
+    q: "Can you remove a tree in a tight Gisborne section?",
+    a: "Yes. Most residential jobs are sectional. We climb or use the 16-metre bucket truck, lop the crown, and lower the wood on ropes. That is how a tree beside a house, a fence, a tank or a tight driveway comes down. We plan the rigging, the drop zone and ground protection before the saw starts.",
+  },
+  {
+    q: "A tree is near Firstlight Network power lines. Can you still remove it?",
+    a: "Yes, once it is safe to cut. Stay well clear. Never touch a power line, or a tree or branch that is touching one. Firstlight Network asks people to stay at least 10 metres away from downed lines and to call 111 if there is immediate danger, then report the fault on 0800 206 207. Call us on 027 216 6882 as well. We wait until the lines are made safe before we cut.",
   },
 ];
 
@@ -188,22 +196,45 @@ export const HOME_PAGE: MarketingPage = {
 
 export const TREE_REMOVAL_PAGE: MarketingPage = {
   path: "/tree-removal",
-  title: "Tree Removal Gisborne | Free Quotes | Treemarkables",
+  title: "Tree Removal Gisborne | Qualified, Insured Arborists",
   description:
-    "Tree removal, tree cutting and tree lopping in Gisborne by local tree surgeons. Free quotes. Clean-up included.",
+    "Tree removal in Gisborne by qualified, insured arborists. Tight-access rigging, power lines and stump grinding. Free quote. Call 027 216 6882.",
   h1: "Tree Removal in Gisborne",
   lede:
-    "Safe tree removal, tree cutting and tree lopping in Gisborne by qualified tree surgeons. Tight access, storm damage and 24/7 callouts, with clean-up included.",
+    "Tree removal in Gisborne by qualified, fully insured tree surgeons. Tree cutting, tree lopping, tight-access rigging, storm damage and 24/7 callouts, with clean-up included. Free quotes.",
   ogImage: "/hazardous-tree-removal.jpg",
   faqs: GISBORNE_REMOVAL_FAQS,
   faqHeading: "Gisborne tree removal questions",
+  serviceHeading: "Related tree care",
+  services: [
+    { href: "/tree-pruning", label: "tree pruning Gisborne" },
+    { href: "/stump-grinding", label: "stump grinding Gisborne" },
+    { href: "/emergency-tree-removal", label: "emergency tree removal" },
+    { href: "/hedge-trimming", label: "hedge trimming Gisborne" },
+    { href: "/contact", label: "contact Treemarkables" },
+  ],
   sections: [
     {
       heading: "Tree cutting, tree lopping and tree surgeon work",
       paragraphs: [
         "In Gisborne, tree removal, tree cutting and tree lopping are the same phone call. A tree surgeon is the qualified arborist who takes a tree down, or cuts it back, without dropping it on the house.",
-        "Some trees can be felled in one piece when the landing zone is clear. Most residential jobs are sectional. We climb or use the bucket truck, lop the crown, and lower the wood on ropes. That is how a tree beside a house, a fence, a tank or the power lines comes down.",
+        "Some trees can be felled in one piece when the landing zone is clear. Most residential jobs are sectional. We climb or use the 16-metre bucket truck, lop the crown, and lower the wood on ropes. That is how a tree beside a house, a fence, a tank or the power lines comes down.",
         "If the tree is sound and you want to keep it, we will say so. Pruning is the job then, not removal. We take out a tree that is unwanted, unsafe, or in the way.",
+      ],
+    },
+    {
+      heading: "Council rules, power lines and tight Gisborne sections",
+      paragraphs: [
+        "Check with Gisborne District Council for protected or notable trees before any work is booked. The rules also cover heritage trees and certain zones, and a resource consent is sometimes needed. We can help you work out what to ask, and we wait until that is clear.",
+        "If a tree is on Firstlight Network power lines, or a limb is touching one, stay well clear. Never touch the tree or the lines. Firstlight Network asks people to stay at least 10 metres away from downed lines and to call 111 if there is immediate danger, then report the fault on 0800 206 207. Call us on 027 216 6882 as well. We wait until the lines are made safe before we cut.",
+        "Tight access is normal work on Gisborne sections. A side gate, a steep bank, a deck, or a tree hard against the house is planned on the visit. We plan the rigging, the drop zone and ground protection before the saw starts. The 16-metre bucket truck and climbing crews cover the jobs a ladder cannot.",
+      ],
+    },
+    {
+      heading: "Stump grinding after the tree comes out",
+      paragraphs: [
+        "Stump grinding is an add-on, not an automatic part of every removal. Tell us when you book the quote. We price the removal with or without the stump ground out, so there are no surprises.",
+        "A compact narrow-access grinder fits through a standard side gate. The other machine is the biggest stump grinder in Gisborne, for shelter belts, old gums and paddock clearing. Chips can stay as backfill, or we can take them away.",
       ],
     },
     {
@@ -334,7 +365,7 @@ export const STUMP_FAQS: FaqItem[] = [
   },
   {
     q: "Where do you grind stumps?",
-    a: "Across Gisborne, including Gisborne Central, Kaiti, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui Beach, Ormond and Makorori. We also travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882 if you are not sure we cover your place.",
+    a: "Across Gisborne, including Gisborne Central, Kaiti, Whataupoko, Te Hapara, Mangapapa, Elgin, Makaraka, Wainui, Patutahi, Ormond and Makorori, and on rural blocks across Tairāwhiti. We also travel to Wairoa and the East Coast. Call 027 216 6882 if you are not sure we cover your place.",
   },
   {
     q: "What affects the cost of stump grinding?",
@@ -345,39 +376,78 @@ export const STUMP_FAQS: FaqItem[] = [
     a: "A grinding wheel chews the stump 150 to 300 mm below ground and turns the stump and the surface roots into chips. No chemicals, and no large hole. You can have the chips raked back as backfill, or taken away so you can pave, plant or build.",
   },
   {
+    q: "What is the difference between stump grinding and stump removal?",
+    a: "Stump grinding chews the stump and the surface roots into chips below ground, so the lawn, driveway and gardens around it stay in place. Full stump removal digs the stump and the main root ball out, which leaves a large hole and disturbs the surrounding ground. For most Gisborne lawns, gardens and lifestyle blocks, grinding is the cleaner way to reclaim the space. If you need the whole root ball gone for a foundation or similar, tell us when you book the free quote.",
+  },
+  {
+    q: "How deep do you grind a stump?",
+    a: "Usually 150 to 300 mm below the surface. A lawn or a path needs enough depth to mow, returf or relay. Replanting, or preparing for a driveway or paving, often needs the deeper end of that range, and the chips taken away so the hole can be filled with soil or basecourse. Tell us what you want to do with the spot when we quote.",
+  },
+  {
+    q: "What about underground utilities and pipes?",
+    a: "Tell us about known water, sewer, power, irrigation or other services near the stump. We check underground services before the grinder starts, including a beforeUdig check where it applies, and we plan the grind around pipes and cables. If a service is unmarked or too close, we stop and talk it through before cutting.",
+  },
+  {
+    q: "Do you clean up, and can the mulch be reused?",
+    a: "Yes. The stump and surface roots become wood chips. Those chips can stay in the hole as backfill, be spread as mulch on garden beds, or be taken away so you can pave, plant or build. The site is raked before we leave. Say which finish you want when you book the free quote.",
+  },
+  {
     q: "Can you reach stumps in tight spots?",
-    a: "Yes. The narrow-access grinder fits through a standard side gate and along tight paths.",
+    a: "Yes. The narrow-access stump grinder fits through a standard side gate and along tight paths beside Gisborne houses.",
   },
   {
     q: "Can you handle big rural stumps?",
-    a: "Yes. We run the biggest stump grinder in Gisborne for shelter belts, old gums and paddock clearing.",
+    a: "Yes. We run the biggest stump grinder in Gisborne for shelter belts, old gums and paddock clearing on rural blocks across Tairāwhiti.",
   },
 ];
 
 export const STUMP_PAGE: MarketingPage = {
   path: "/stump-grinding",
-  title: "Stump Grinding & Stump Removal Gisborne | Treemarkables",
+  title: "Stump Grinding Gisborne | Stump Removal & Free Quotes",
   description:
-    `Stump grinding and stump removal in Gisborne, including tight-access jobs. ${MARKETING_REVIEW_CLAIM}. Call 027 216 6882.`,
+    "Stump grinding, stump removal and stump grinder work in Gisborne and Tairāwhiti. Tight-access homes and big rural stumps. Free quotes. Call 027 216 6882.",
   h1: "Stump Grinding & Stump Removal Gisborne",
   lede:
-    "Remove unsightly stumps safely and fast. Two grinders: a narrow-access machine for tight spots and the biggest in Gisborne for the heavy stuff.",
+    "Free quotes for stump grinding across Gisborne and Tairāwhiti. A narrow-access stump grinder for tight residential sections, and the biggest grinder in Gisborne for large rural stumps.",
   ogImage: "/stump-grinding.jpg",
   faqHeading: "Gisborne stump grinding questions",
   faqs: STUMP_FAQS,
+  serviceHeading: "Related tree care",
+  services: [
+    { href: "/tree-removal", label: "tree removal Gisborne" },
+    { href: "/tree-pruning", label: "tree pruning Gisborne" },
+    { href: "/hedge-trimming", label: "hedge trimming Gisborne" },
+    { href: "/mulch", label: "arborist mulch delivery" },
+    { href: "/contact", label: "contact Treemarkables" },
+  ],
   sections: [
     {
       heading: "Two grinders for Gisborne stumps",
       paragraphs: [
-        "Got a stump that needs to go? Treemarkables grinds stumps in Gisborne with two machines. A compact narrow-access grinder fits through a standard side gate and tight paths. The other is the biggest stump grinder in Gisborne, for shelter belts, old gum stumps and paddock clearing.",
+        "Need a stump grinder in Gisborne? Treemarkables grinds stumps with two machines. A compact narrow-access stump grinder fits through a standard side gate and tight paths. The other is the biggest stump grinder in Gisborne, for shelter belts, old gum stumps and paddock clearing.",
         "One fruit-tree stump beside the house, or a line of pine stumps on a lifestyle block: we grind it below the surface, tidy the chips, and leave the section ready to mow, plant or build on. The quote is free. The crew is fully insured and locally owned. The yard is 260 Cochrane Street, Elgin, Gisborne 4010.",
+      ],
+    },
+    {
+      heading: "Stump grinding vs stump removal",
+      paragraphs: [
+        "Stump grinding and full stump removal both clear a leftover stump. They do not leave the section in the same state. Grinding uses a cutting wheel to chew the stump and the surface roots into chips, typically 150 to 300 mm below ground. There is no large excavation, and the lawn, driveway and gardens around the stump stay in place.",
+        "Full stump removal means digging the stump and the main root ball out of the ground. That leaves a wide hole, disturbs surrounding soil, and is harder on a finished lawn, a driveway edge or a planted garden. For most Gisborne homes and rural blocks, grinding is the cleaner job.",
+        "Grinding suits a stump you want gone so you can mow, returf, replant or prepare a path. Digging the whole root ball out is a different job, usually only when a foundation or similar work needs every large root gone. Tell us what you want to do with the space when you book the free quote, and we will say which approach fits.",
       ],
     },
     {
       heading: "Why grind it out",
       paragraphs: [
         "A stump left in the lawn is a trip hazard for children and guests, and it can wreck a mower. A damp Gisborne stump attracts borer and rot. Willow, poplar, gum and wattle send up new shoots for years if the stump stays.",
-        "The chips can stay in the hole as backfill, or we can take them away.",
+        "The chips can stay in the hole as backfill, be reused as mulch on the garden, or we can take them away.",
+      ],
+    },
+    {
+      heading: "Gisborne suburbs and rural Tairāwhiti",
+      paragraphs: [
+        "We grind stumps across Gisborne suburbs and the rural edge: Whataupoko, Kaiti, Mangapapa, Wainui, Makorori, Patutahi, and lifestyle and farm blocks across Tairāwhiti. Tight town sections and open paddocks are both normal work.",
+        "The narrow-access grinder covers residential side gates in Kaiti, Whataupoko and Mangapapa. The larger machine covers big rural stumps around Patutahi, Ormond and the wider Tairāwhiti countryside. Coastal properties at Wainui and Makorori are on the same round.",
       ],
     },
   ],

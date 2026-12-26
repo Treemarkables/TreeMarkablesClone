@@ -188,10 +188,12 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     const once = applyTreemarkablesDocumentHead(INFLOW_HTML, "/tree-removal");
     const twice = applyTreemarkablesDocumentHead(once, "/tree-removal");
     assert.equal(once, twice);
-    assert.match(once, /<title>Tree Removal Gisborne \| Free Quotes \| Treemarkables/);
+    assert.match(once, /<title>Tree Removal Gisborne \| Qualified, Insured Arborists/);
     assert.match(once, /canonical" href="https:\/\/www\.treemarkables\.co\.nz\/tree-removal"/);
     assert.match(once, /<h1>Tree Removal in Gisborne<\/h1>/);
     assert.match(once, /Check with Gisborne District Council for protected or notable trees/);
+    assert.match(once, /Firstlight Network/);
+    assert.match(once, /Whataupoko/);
     assert.match(once, /FAQPage/);
     assert.doesNotMatch(once, /aggregateRating/);
     assert.equal((once.match(/<h1>/g) || []).length, 1);
@@ -285,11 +287,19 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     }
 
     const stump = applyTreemarkablesDocumentHead(INFLOW_HTML, "/stump-grinding");
-    assert.match(stump, /<title>Stump Grinding &amp; Stump Removal Gisborne \| Treemarkables<\/title>/);
+    assert.match(stump, /<title>Stump Grinding Gisborne \| Stump Removal &amp; Free Quotes<\/title>/);
     assert.match(stump, /<h1>Stump Grinding &amp; Stump Removal Gisborne<\/h1>/);
-    assert.match(stump, /Stump grinding and stump removal in Gisborne/);
-    assert.doesNotMatch(stump, /Whataupoko/);
+    assert.match(stump, /Stump grinding, stump removal and stump grinder work in Gisborne/);
+    assert.match(stump, /Whataupoko/);
+    assert.match(stump, /Patutahi/);
+    assert.match(stump, /Stump grinding vs stump removal/);
+    assert.match(stump, /How deep do you grind a stump\?/);
+    assert.match(stump, /underground utilities and pipes/);
+    assert.match(stump, /can the mulch be reused/);
     assert.doesNotMatch(stump, /hire/i);
+    const stumpMain = stump.slice(stump.indexOf("<main>"), stump.indexOf("</main>"));
+    assert.doesNotMatch(stumpMain, /\$\d{2,}/);
+    assert.doesNotMatch(stumpMain, /What affects the cost of stump grinding in Gisborne/);
 
     const hedge = applyTreemarkablesDocumentHead(INFLOW_HTML, "/hedge-trimming");
     assert.match(hedge, /<title>Hedge Trimming Gisborne \| Hedge Cutting &amp; Shelterbelts<\/title>/);
@@ -419,8 +429,18 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.match(stump, /Who grinds the stumps\?/);
     assert.match(stump, /What affects the cost of stump grinding\?/);
     assert.match(stump, /How does stump grinding work\?/);
+    assert.match(stump, /What is the difference between stump grinding and stump removal\?/);
+    assert.match(stump, /How deep do you grind a stump\?/);
+    assert.match(stump, /What about underground utilities and pipes\?/);
+    assert.match(stump, /Do you clean up, and can the mulch be reused\?/);
+    assert.match(stump, /"@type":"Service"/);
+    assert.match(stump, /FAQPage/);
     assert.doesNotMatch(stump, /hire/i);
-    assert.doesNotMatch(stump, /Whataupoko/);
+    assert.match(stump, /Whataupoko/);
+    const homeLinks = applyTreemarkablesDocumentHead(html, "/");
+    assert.match(homeLinks, /<a href="\/stump-grinding">stump grinding Gisborne<\/a>/);
+    const mulchLinks = applyTreemarkablesDocumentHead(html, "/mulch");
+    assert.match(mulchLinks, /<a href="\/stump-grinding">stump grinding Gisborne<\/a>/);
 
     for (const urlPath of ["/", "/tree-removal", "/tree-pruning", "/hedge-trimming", "/stump-grinding"]) {
       const page = applyTreemarkablesDocumentHead(html, urlPath);

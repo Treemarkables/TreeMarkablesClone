@@ -48,7 +48,7 @@ const PHONE = "0272166882";
 const services = [
   { title: "Tree Removal", linkLabel: "Tree removal Gisborne", desc: "Safe, controlled removals — from hazardous trees to tight-access sections.", img: "/hazardous-tree-removal.jpg", route: "/tree-removal", feature: true },
   { title: "Tree Pruning", linkLabel: "Tree pruning Gisborne", desc: "Healthier structure, better light, and a tidier canopy.", img: "/tree-pruning.jpg", route: "/tree-pruning" },
-  { title: "Stump Grinding", linkLabel: "Stump grinding Gisborne", desc: "Ground out below the surface — reclaim your space.", img: "/stump-grinding.jpg", route: "/stump-grinding" },
+  { title: "Stump Grinding", linkLabel: "Stump grinding Gisborne", desc: "Tight-access residential stumps and big rural stumps, ground out below the surface.", img: "/stump-grinding.jpg", route: "/stump-grinding" },
   { title: "Hedge Trimming", linkLabel: "Hedge trimming Gisborne", desc: "Hedge cutting, overgrown reductions and shelterbelts, with the green waste taken away.", img: "/hedge-trimming.jpg", route: "/hedge-trimming" },
   { title: "24/7 Emergency", linkLabel: "Emergency tree removal", desc: "Storm damage? We respond fast, day or night.", img: "/emergency-tree-removal.jpg", route: "/emergency-tree-removal" },
   { title: "Mulch Delivery", linkLabel: "Arborist mulch delivery", desc: "Aged arborist mulch, delivered to your gate.", img: "/team-photo-real.jpg", route: "/mulch" },
@@ -221,7 +221,7 @@ export default function Home() {
             })}
           </div>
           <p className="mt-8 text-mute">
-            {GISBORNE_SERVICE_AREA} Also an arborist in <Link href="/wairoa" className="text-forest font-semibold">Wairoa</Link> and along the <Link href="/east-coast" className="text-forest font-semibold">Tairāwhiti East Coast</Link>. For boundary hedges and shelterbelts, see <Link href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</Link>.
+            {GISBORNE_SERVICE_AREA} Also an arborist in <Link href="/wairoa" className="text-forest font-semibold">Wairoa</Link> and along the <Link href="/east-coast" className="text-forest font-semibold">Tairāwhiti East Coast</Link>. If a tree has to come out, see <Link href="/tree-removal" className="text-forest font-semibold">tree removal Gisborne</Link>. After a tree comes out, leftover stumps can go to <Link href="/stump-grinding" className="text-forest font-semibold">stump grinding Gisborne</Link>. For boundary hedges and shelterbelts, see <Link href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</Link>.
           </p>
         </div>
       </section>

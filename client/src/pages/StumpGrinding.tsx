@@ -5,7 +5,7 @@ import RedesignReviews from "@/components/RedesignReviews";
 import SEO from "@/components/SEO";
 import InquiryForm from "@/components/InquiryForm";
 import ContactFormModal from "@/components/ContactFormModal";
-import { MARKETING_REVIEW_CLAIM, STUMP_PAGE } from "@shared/treemarkablesPageCopy";
+import { GISBORNE_SERVICE_AREA, MARKETING_REVIEW_CLAIM, STUMP_PAGE } from "@shared/treemarkablesPageCopy";
 import MarketingPicture from "@/components/MarketingPicture";
 import {
   Phone,
@@ -39,15 +39,18 @@ const whyGrind = [
 ];
 
 const areas: [string, string][] = [
-  ["Gisborne Central", "Urban stump removal"],
-  ["Kaiti", "Coastal property cleanup"],
+  ["Gisborne Central", "Urban stump grinding"],
+  ["Kaiti", "Coastal property stumps"],
+  ["Whataupoko", "Hillside residential"],
   ["Te Hapara", "Residential grinding"],
-  ["Mangapapa", "Rural property cleanup"],
-  ["Wainui Beach", "Beach property services"],
-  ["Makaraka", "Semi-rural removal"],
+  ["Mangapapa", "Town and lifestyle"],
+  ["Wainui", "Beach property stumps"],
+  ["Makaraka", "Semi-rural grinding"],
   ["Elgin", "Farm & estate cleanup"],
   ["Ormond", "Rural & lifestyle"],
   ["Makorori", "Coastal properties"],
+  ["Patutahi", "Rural blocks"],
+  ["Tairāwhiti", "Rural stump grinding"],
 ];
 
 const faqs: [string, string][] = (STUMP_PAGE.faqs ?? []).map((item) => [item.q, item.a]);
@@ -82,7 +85,7 @@ export default function StumpGrinding() {
       <SEO
         title={STUMP_PAGE.title}
         description={STUMP_PAGE.description}
-        keywords="stump grinding Gisborne, fast stump removal, tidy stump grinding, Wairoa stump removal, rural stump grinding, powerful stump grinder, book stump removal"
+        keywords="stump grinding Gisborne, stump removal Gisborne, stump grinder Gisborne, tight access stump grinding, rural stump grinding, Tairāwhiti stump grinding"
         ogTitle={STUMP_PAGE.title}
         ogDescription={STUMP_PAGE.description}
         ogImage="https://www.treemarkables.co.nz/stump-grinding.jpg"
@@ -105,7 +108,7 @@ export default function StumpGrinding() {
               {STUMP_PAGE.h1}
             </h1>
             <p className="mt-6 text-lg md:text-xl text-white/70 max-w-xl leading-relaxed">
-              Remove unsightly stumps safely and fast. Two grinders — a narrow-access machine for tight spots and the biggest in Gisborne for the heavy stuff.
+              {STUMP_PAGE.lede}
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <a href="#contact" onClick={(e) => { e.preventDefault(); setIsQuoteOpen(true); }} className="inline-flex items-center gap-2 bg-neon text-black font-bold text-base px-7 py-4 rounded-full hover:brightness-95 transition-all shadow-[0_8px_30px_rgba(57,255,20,0.4)]">
@@ -153,8 +156,8 @@ export default function StumpGrinding() {
                 Two grinders. Any job, any access.
               </h2>
               <div className="space-y-5 text-ink/75 leading-relaxed">
-                <p>Got a stump that needs gone? We've got two stump grinders to handle any job in Gisborne — a compact narrow-access machine that fits through standard side gates and tight spots most operators can't reach, and the biggest stump grinder in Gisborne for taking on massive shelter belts, old gum stumps and rural clearing work.</p>
-                <p>Whether it's one fruit-tree stump down the side of the house or a paddock full of pine stumps on a lifestyle block, we'll grind it flush, tidy up the mulch, and leave your section ready to mow, plant or build on. Free quotes, fully insured, locally owned.</p>
+                <p>Got a stump that needs gone? We've got two stump grinders to handle any job in Gisborne — a compact narrow-access stump grinder that fits through standard side gates and tight spots most operators can't reach, and the biggest stump grinder in Gisborne for taking on massive shelter belts, old gum stumps and rural clearing work.</p>
+                <p>Whether it's one fruit-tree stump down the side of the house or a paddock full of pine stumps on a lifestyle block, we'll grind it below the surface, tidy up the chips, and leave your section ready to mow, plant or build on. Free quotes, fully insured, locally owned. We cover Gisborne suburbs and rural blocks across Tairāwhiti.</p>
               </div>
               <a href="#contact" onClick={(e) => { e.preventDefault(); setIsQuoteOpen(true); }} className="inline-flex items-center gap-2 mt-8 bg-ink text-white font-bold px-7 py-4 rounded-full hover:bg-ink2 transition-colors">
                 Get a free quote <ArrowRight className="h-5 w-5 text-neon" />
@@ -187,6 +190,40 @@ export default function StumpGrinding() {
           </div>
         </div>
       </section>
+
+      {(STUMP_PAGE.sections || [])
+        .filter((section) => section.heading !== "Two grinders for Gisborne stumps" && section.heading !== "Why grind it out")
+        .map((section) => (
+        <section key={section.heading} className="bg-paper pb-16 md:pb-20">
+          <div className="max-w-3xl mx-auto px-5 sm:px-8">
+            <h2 className="font-display font-bold text-ink leading-tight tracking-tight" style={{ fontSize: "clamp(28px,3.6vw,44px)" }}>
+              {section.heading}
+            </h2>
+            <div className="mt-5 space-y-4 text-lg text-mute leading-relaxed">
+              {section.paragraphs.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+          </div>
+        </section>
+      ))}
+
+      {STUMP_PAGE.services?.length ? (
+        <section className="bg-paper pb-16 md:pb-20">
+          <div className="max-w-3xl mx-auto px-5 sm:px-8">
+            <h2 className="font-display font-bold text-ink leading-tight tracking-tight" style={{ fontSize: "clamp(28px,3.6vw,44px)" }}>
+              {STUMP_PAGE.serviceHeading || "Related tree care"}
+            </h2>
+            <ul className="mt-5 space-y-2 text-lg">
+              {STUMP_PAGE.services.map((service) => (
+                <li key={service.href}>
+                  <a href={service.href} className="text-forest font-semibold">{service.label}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       {/* CTA banner */}
       <section className="relative overflow-hidden bg-[#0b1d0b]">
@@ -226,6 +263,9 @@ export default function StumpGrinding() {
               </div>
             ))}
           </div>
+          <p className="text-mute text-center mt-8 max-w-3xl mx-auto leading-relaxed">
+            {GISBORNE_SERVICE_AREA} If the tree is still standing, see <a href="/tree-removal" className="text-forest font-semibold">tree removal Gisborne</a>. See also <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</a> and <a href="/mulch" className="text-forest font-semibold">arborist mulch delivery</a>.
+          </p>
         </div>
       </section>
 
@@ -235,7 +275,7 @@ export default function StumpGrinding() {
           <div className="text-center mb-12">
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-forest/70 mb-3">FAQ</div>
             <h2 className="font-display font-bold text-ink leading-tight tracking-tight" style={{ fontSize: "clamp(28px,3.8vw,48px)" }}>
-              Stump grinding questions, answered.
+              {STUMP_PAGE.faqHeading}
             </h2>
           </div>
           <div className="space-y-3">

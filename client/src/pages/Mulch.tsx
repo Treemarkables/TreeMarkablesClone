@@ -184,6 +184,13 @@ export default function Mulch() {
         <p className="text-muted-foreground mt-2 text-sm md:text-base">
           Quality arborist mulch, delivered across Gisborne.
         </p>
+        <p className="text-muted-foreground mt-3 text-sm max-w-xl mx-auto">
+          If a stump is still in the bed, grind it out first. See{" "}
+          <a href="/stump-grinding" className="font-semibold underline underline-offset-2">
+            stump grinding Gisborne
+          </a>
+          . Chips from that job can stay as mulch, or we can take them away.
+        </p>
       </section>
 
       {/* Benefits */}
