@@ -41,7 +41,7 @@ describe("on-site SEO fixes", () => {
   });
 
   it("puts a hero image and the FAQ in the first HTML byte", () => {
-    for (const urlPath of ["/", "/tree-removal", "/stump-grinding", "/hedge-trimming"]) {
+    for (const urlPath of ["/", "/tree-removal", "/tree-pruning", "/stump-grinding", "/hedge-trimming"]) {
       const page = applyTreemarkablesDocumentHead(html, urlPath);
       assert.match(page, /<img /, urlPath);
       assert.match(page, /type="image\/avif"/, urlPath);
@@ -89,6 +89,32 @@ describe("on-site SEO fixes", () => {
     assert.match(home, /<a href="\/hedge-trimming">hedge trimming Gisborne<\/a>/);
     const pruning = applyTreemarkablesDocumentHead(html, "/tree-pruning");
     assert.match(pruning, /<a href="\/hedge-trimming">hedge trimming Gisborne<\/a>/);
+  });
+
+  it("makes tree pruning the page for trimming, thinning and cost, without a made-up price", () => {
+    const page = applyTreemarkablesDocumentHead(html, "/tree-pruning");
+    assert.match(page, /<h1>Tree Pruning &amp; Tree Trimming in Gisborne<\/h1>/);
+    assert.match(page, /<title>Tree Pruning Gisborne \| Qualified, Insured Arborists/);
+    assert.match(page, /tree trimming Gisborne/i);
+    assert.match(page, /arborist pruning/i);
+    assert.match(page, /crown thinning/i);
+    assert.match(page, /deadwooding/i);
+    assert.match(page, /Pruning vs removal/);
+    assert.match(page, /Whataupoko/);
+    assert.match(page, /Patutahi/);
+    assert.match(page, /Wainui Beach/);
+    assert.match(page, /When is the best time to prune trees in Gisborne\?/);
+    assert.match(page, /coastal winds/);
+    assert.match(page, /protected or notable trees/);
+    assert.match(page, /can the mulch stay/);
+    assert.match(page, /What affects the cost of tree pruning in Gisborne/);
+    assert.match(page, /There is no price list on this page/);
+    const main = page.slice(page.indexOf("<main>"), page.indexOf("</main>"));
+    assert.doesNotMatch(main, /\$\d{2,}/);
+    const home = applyTreemarkablesDocumentHead(html, "/");
+    assert.match(home, /<a href="\/tree-pruning">tree pruning Gisborne<\/a>/);
+    const blog = applyTreemarkablesDocumentHead(html, "/blog/why-regular-tree-pruning-protects-your-home-gisborne");
+    assert.match(blog, /<a href="\/tree-pruning">tree pruning Gisborne<\/a>/);
   });
 
   it("makes tree removal the page for cutting, lopping and cost, without a made-up price", () => {
