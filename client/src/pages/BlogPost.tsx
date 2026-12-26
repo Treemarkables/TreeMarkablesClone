@@ -180,7 +180,7 @@ const blogPosts: Record<string, MarketingBlogPost> = {
     readTime: "8 min read",
     image: "/tree-pruning.jpg",
     content: `
-      <p>Gisborne's mild climate and coastal winds help our trees thrive, but they also create conditions where branches can grow quickly, become heavy and, in storm season, pose a real risk to homes and people. As arborists serving Gisborne, Wairoa and the East Coast, we're often called out after high winds or heavy rain to deal with broken limbs that could have been prevented with regular <a href="/tree-pruning">tree pruning</a>.</p>
+      <p>Gisborne's mild climate and coastal winds help our trees thrive, but they also create conditions where branches can grow quickly, become heavy and, in storm season, pose a real risk to homes and people. As arborists serving Gisborne, Wairoa and the East Coast, we're often called out after high winds or heavy rain to deal with broken limbs that could have been prevented with regular <a href="/tree-pruning">tree pruning Gisborne</a>.</p>
 
       <p>Pruning isn't just about aesthetics; it's a vital part of tree maintenance. The University of Minnesota Extension notes that pruning is preventive maintenance for insect and disease damage and helps remove dead or dying branches, while professional sources like Angi explain that proper trimming promotes tree health, prevents pest problems, increases sunlight and protects your home. Let's look at why pruning matters so much in our region.</p>
 
@@ -228,7 +228,7 @@ const blogPosts: Record<string, MarketingBlogPost> = {
 
       <p>Regular tree pruning is one of the best investments you can make to protect your home, keep your family safe and ensure your trees thrive. By removing dead or over‑extended branches, you reduce the risk of storm damage, improve tree health and enhance the beauty of your property. For homeowners in Gisborne, Wairoa and the East Coast, Treemarkables offers professional pruning services using industry‑approved techniques and safety practices.</p>
 
-      <p>If you'd like advice on how often to prune your trees or need an assessment after a storm, give our team a call or request a free quote. We're your local arborists committed to keeping Gisborne's trees healthy and your property safe.</p>
+      <p>If you'd like advice on how often to prune your trees or need an assessment after a storm, give our team a call or request a free quote. Book the work on our <a href="/tree-pruning">tree pruning Gisborne</a> page. If the tree should come out rather than be pruned, see <a href="/tree-removal">tree removal Gisborne</a>. We're your local arborists committed to keeping Gisborne's trees healthy and your property safe.</p>
     `
   }
 };
