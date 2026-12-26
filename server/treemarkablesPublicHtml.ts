@@ -105,14 +105,14 @@ const PAGES: Record<string, PageCopy> = {
       <ul>
         <li><a href="/tree-removal">tree removal Gisborne</a> — safe, controlled removals, from hazardous trees to tight-access sections. 24/7 emergency callouts.</li>
         <li><a href="/emergency-tree-removal">emergency tree removal</a> — storm damage and fallen trees, day or night.</li>
-        <li><a href="/tree-pruning">tree pruning Gisborne</a> — healthier structure, better light, and a tidier canopy.</li>
+        <li><a href="/tree-pruning">tree pruning Gisborne</a> — crown thinning, reduction and deadwooding for coastal and residential trees.</li>
         <li><a href="/stump-grinding">stump grinding Gisborne</a> — ground out below the surface so you can reclaim the space.</li>
         <li><a href="/hedge-trimming">hedge trimming Gisborne</a> — hedge cutting, overgrown reductions and shelterbelts, with the green waste taken away.</li>
         <li><a href="/mulch">arborist mulch delivery</a> — aged chip from our Gisborne tree work, delivered to your gate.</li>
         <li><a href="/wairoa">arborist in Wairoa</a> — homes and farms, travelling from Gisborne.</li>
         <li><a href="/east-coast">East Coast arborist</a> — tree services along the Tairāwhiti East Coast.</li>
       </ul>
-      <p>${escapeHtml(GISBORNE_SERVICE_AREA)} If a tree has to come out, see <a href="/tree-removal">tree removal Gisborne</a>. After a tree comes out, leftover stumps can go to <a href="/stump-grinding">stump grinding Gisborne</a>. For boundary hedges and shelterbelts, see <a href="/hedge-trimming">hedge trimming Gisborne</a>.</p>
+      <p>${escapeHtml(GISBORNE_SERVICE_AREA)} If a tree can stay, see <a href="/tree-pruning">tree pruning Gisborne</a>. If a tree has to come out, see <a href="/tree-removal">tree removal Gisborne</a>. After a tree comes out, leftover stumps can go to <a href="/stump-grinding">stump grinding Gisborne</a>. For boundary hedges and shelterbelts, see <a href="/hedge-trimming">hedge trimming Gisborne</a>.</p>
       <p>${escapeHtml(MARKETING_REVIEW_CLAIM)}. Free, no-obligation quotes. We visit, assess the job in person, and leave a clear itemised price before any work begins. Fully insured. Yard: ${ADDRESS_LINE}.</p>
       ${faqHtml(HOME_PAGE.faqs, HOME_PAGE.faqHeading)}
     `,
@@ -134,10 +134,10 @@ const PAGES: Record<string, PageCopy> = {
     h1: TREE_PRUNING_PAGE.h1,
     lede: TREE_PRUNING_PAGE.lede,
     extra: `
-      <p>We prune to preserve the tree. Crown reduction, shaping and deadwood removal keep weight off roofs and let light and air through the canopy. Removal only if it is truly needed.</p>
+      ${landingHtml(TREE_PRUNING_PAGE)}
       <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
-      <p>See also <a href="/tree-removal">tree removal Gisborne</a>, <a href="/hedge-trimming">hedge trimming Gisborne</a>, <a href="/stump-grinding">stump grinding</a>, <a href="/wairoa">Wairoa</a>, the <a href="/east-coast">East Coast</a>, and our <a href="/blog/why-regular-tree-pruning-protects-your-home-gisborne">guide to regular pruning</a>.</p>
-      ${faqHtml(TREE_PRUNING_PAGE.faqs, TREE_PRUNING_PAGE.faqHeading)}
+      <p>${escapeHtml(MARKETING_REVIEW_CLAIM)}. NZQ qualified arborists, $5 million public liability cover, and 18+ years on the tools. Free quotes.</p>
+      <p>See also <a href="/tree-removal">tree removal Gisborne</a>, <a href="/hedge-trimming">hedge trimming Gisborne</a>, <a href="/stump-grinding">stump grinding Gisborne</a>, <a href="/emergency-tree-removal">emergency tree removal</a>, <a href="/wairoa">Wairoa</a>, the <a href="/east-coast">East Coast</a>, and our <a href="/blog/why-regular-tree-pruning-protects-your-home-gisborne">guide to regular pruning</a>.</p>
     `,
     faqs: TREE_PRUNING_PAGE.faqs,
   },
@@ -301,7 +301,7 @@ const PAGES: Record<string, PageCopy> = {
     h1: "Why Regular Tree Pruning Protects Your Home in Gisborne",
     lede:
       "Gisborne's mild climate and coastal winds help trees thrive, and they also grow heavy limbs that fail in a nor'easter. Regular pruning is preventive maintenance for the house, the people under the tree, and the tree itself.",
-    ledeHtml: ` The work is <a href="/tree-pruning">tree pruning</a>.`,
+    ledeHtml: ` The work is <a href="/tree-pruning">tree pruning Gisborne</a>.`,
     extra: `
       <p>We are often called after high winds or heavy rain to deal with broken limbs that a scheduled prune would have taken off while they were still small. Pruning is not only about the look of the tree.</p>
       <h2>Promote tree health</h2>
@@ -310,7 +310,7 @@ const PAGES: Record<string, PageCopy> = {
       <p>Limbs over a roof can smash tiles and start leaks. Limbs in power lines or rubbing a wall are a fire and outage risk. Reducing weight and wind sail makes a failure less likely. Norfolk pines and eucalyptus around Gisborne drop heavy wood without much warning.</p>
       <h2>When to prune, and who should do it</h2>
       <p>Most trees are best pruned in the late dormant season — in Gisborne, late winter to early spring (August to September) — before new growth. Large trees need a qualified crew: the wrong cut damages the tree, and the work is dangerous around lines and roofs. If you are unsure whether a tree is protected, check with Gisborne District Council before cutting. We can help with that.</p>
-      <p>Call ${PHONE_DISPLAY} or <a href="/contact">ask for a quote</a>. For a tree that should come out rather than be pruned, see <a href="/tree-removal">tree removal Gisborne</a>.</p>
+      <p>Call ${PHONE_DISPLAY} or <a href="/contact">ask for a quote</a>. Book the work on <a href="/tree-pruning">tree pruning Gisborne</a>. For a tree that should come out rather than be pruned, see <a href="/tree-removal">tree removal Gisborne</a>.</p>
     `,
   },
   "/emergency-tree-removal": {

@@ -112,35 +112,51 @@ export const GISBORNE_REMOVAL_FAQS: FaqItem[] = [
 export const GISBORNE_PRUNING_FAQS: FaqItem[] = [
   {
     q: "Who prunes the trees?",
-    a: "Treemarkables, qualified arborists based at 26 Cochrane Street, Gisborne. We are fully insured, with $5 million public liability cover.",
+    a: "Treemarkables, a residential arborist crew based at 26 Cochrane Street, Gisborne. NZQ qualified arborists do the work, with 18+ years on the tools. We are fully insured, with $5 million public liability cover, and we can send a certificate of currency if you ask.",
   },
   {
     q: "Where do you prune?",
-    a: "Across Gisborne and the surrounding suburbs, and we travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882.",
+    a: "Across Gisborne, including Gisborne Central, Whataupoko, Kaiti, Mangapapa, Te Hapara, Elgin, Makaraka, Wainui Beach, Makorori, Ormond and Patutahi. We also travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882.",
   },
   {
-    q: "What affects the cost of tree pruning?",
-    a: "The size of the tree, the work (deadwood, crown reduction or shaping), access, and how close it is to the house or lines. The free on-site assessment includes a clear price before we start.",
+    q: "What affects the cost of tree pruning in Gisborne?",
+    a: "The size of the tree, the work (deadwooding, crown thinning, crown reduction or shaping), access, and how close it is to the house, driveway or lines. A fruit tree in the open is a different job from a large canopy over a roof. There is no price list on this page. The free on-site assessment includes a clear, itemised quote before we start.",
   },
   {
     q: "How does a pruning job run?",
-    a: "We visit, look at the tree, and quote. On the day we prune to keep the tree: deadwood out, and the crown reduced or shaped as agreed. Clippings are cleared and the site is left tidy.",
+    a: "We visit, look at the tree, and quote. On the day we prune to keep the tree: deadwood out, and the crown thinned, reduced or shaped as agreed. Clippings are cleared and the site is left tidy.",
   },
   {
     q: "Do I need council consent to prune a tree in Gisborne?",
-    a: "Check with Gisborne District Council for protected or notable trees before cutting. If you are unsure, ask us when you book the free assessment.",
+    a: "Check with Gisborne District Council for protected or notable trees before cutting. The rules also cover heritage trees and certain zones. If you are unsure, ask us when you book the free assessment, and we can help you work out what to ask.",
+  },
+  {
+    q: "When is the best time to prune trees in Gisborne?",
+    a: "It depends on the species and the goal. Structural pruning suits late winter to early spring, before the spring flush. Deadwood can come out year-round. Flowering trees are best pruned just after they finish flowering. On exposed coastal sites, crown thinning is often done before the stormier months so the canopy carries less wind.",
+  },
+  {
+    q: "Can crown thinning help a tree in Gisborne's coastal winds?",
+    a: "Yes, when the tree is sound. Crown thinning takes selected branches out so wind can pass through the canopy, instead of loading a solid sail. That is regular work on coastal sections at Wainui Beach, Makorori and Kaiti, and on inland sites that still catch the nor'easter. We thin to keep the tree. If the tree is unsafe to keep, we say so.",
+  },
+  {
+    q: "Is cleanup included, and can the mulch stay?",
+    a: "Yes. Clippings and green waste are cleared and the site is left tidy. If you want the chip left as mulch on garden beds, say so when we quote. Otherwise we take the green waste away.",
+  },
+  {
+    q: "Can you prune a tree instead of removing it?",
+    a: "Often, yes. If the tree is sound, pruning can take weight off a roof, thin a wind-loaded crown, clear a driveway, or lift limbs off a path. Removal is for a tree that is unwanted, unsafe, or in the way. We look on site and tell you which job it is.",
+  },
+  {
+    q: "Can you clear branches off a roof, driveway or power lines?",
+    a: "Yes. We prune limbs back from roofs, gutters, driveways and paths. If a limb is on Firstlight Network power lines, or touching one, stay well clear and never touch the tree or the lines. Call us on 027 216 6882. We wait until the lines are made safe before we cut.",
+  },
+  {
+    q: "Do you prune fruit trees and specimen trees?",
+    a: "Yes. Fruit trees and specimen trees around Gisborne homes get the same careful cuts: shape, light, deadwood, and a canopy that still looks like the tree. Tell us the species when you book the free quote.",
   },
   {
     q: "How long does tree pruning in Gisborne take?",
-    a: "It depends on the tree and the work: deadwood, crown reduction or shaping. The free assessment includes how long we expect the job to take.",
-  },
-  {
-    q: "Is cleanup included with pruning?",
-    a: "Yes. Clippings and green waste are cleared and the site is left tidy.",
-  },
-  {
-    q: "When is the best time to prune?",
-    a: "It depends on the species and the goal. Structural pruning suits late winter to early spring. Deadwood can come out year-round. Flowering trees are best pruned just after they finish flowering.",
+    a: "It depends on the tree and the work: deadwooding, crown thinning, crown reduction or shaping. The free assessment includes how long we expect the job to take.",
   },
   {
     q: "Will pruning hurt my tree?",
@@ -253,15 +269,67 @@ export const TREE_REMOVAL_PAGE: MarketingPage = {
 
 export const TREE_PRUNING_PAGE: MarketingPage = {
   path: "/tree-pruning",
-  title: "Tree Pruning & Trimming Gisborne | Treemarkables",
+  title: "Tree Pruning Gisborne | Qualified, Insured Arborists",
   description:
-    "Tree pruning and trimming in Gisborne: crown reduction, shaping and deadwood removal by qualified arborists. Free quote.",
-  h1: "Tree Pruning & Trimming in Gisborne",
+    "Tree pruning Gisborne by NZQ arborists: tree trimming, crown thinning, reduction and deadwooding. 18+ years, $5M insured. Free quotes. Call 027 216 6882.",
+  h1: "Tree Pruning & Tree Trimming in Gisborne",
   lede:
-    "Tree pruning and trimming in Gisborne: crown reduction, shaping and deadwood removal by qualified, fully insured arborists.",
+    "Arborist pruning in Gisborne and Tairāwhiti: crown thinning for coastal winds, crown reduction, deadwooding, and clearance over roofs, driveways and lines. NZQ qualified, $5M insured, 18+ years. Free quotes.",
   ogImage: "/tree-pruning.jpg",
   faqs: GISBORNE_PRUNING_FAQS,
   faqHeading: "Gisborne tree pruning questions",
+  serviceHeading: "Related tree care",
+  services: [
+    { href: "/tree-removal", label: "tree removal Gisborne" },
+    { href: "/hedge-trimming", label: "hedge trimming Gisborne" },
+    { href: "/stump-grinding", label: "stump grinding Gisborne" },
+    { href: "/emergency-tree-removal", label: "emergency tree removal" },
+    { href: "/blog/why-regular-tree-pruning-protects-your-home-gisborne", label: "why regular tree pruning protects your home in Gisborne" },
+    { href: "/contact", label: "contact Treemarkables" },
+  ],
+  sections: [
+    {
+      heading: "Tree pruning services for Gisborne homes",
+      paragraphs: [
+        "Tree pruning Gisborne and tree trimming Gisborne are the same visit. Arborist pruning is the qualified work of cutting a tree so it stays healthy, safe, and in scale with the section.",
+        "Structural pruning shapes a young tree so the limbs can carry Gisborne's coastal winds and sit clear of the house. Crown thinning takes selected branches out so wind and light pass through the canopy. Deadwooding removes dead, dying or diseased wood, and it can be done year-round. Crown reduction lowers height or spread and keeps the natural shape when a tree has outgrown its space.",
+        "We also prune for clearance: limbs off a roof or gutter, back from a driveway or path, and away from a wall. Fruit trees and specimen trees get the same careful cuts, so the tree still looks like itself after the work.",
+      ],
+    },
+    {
+      heading: "Pruning vs removal: when a tree can stay",
+      paragraphs: [
+        "Most trees that worry a homeowner can stay. Deadwood, a heavy limb over the roof, a crown that catches the nor'easter, or branches rubbing the house are pruning jobs when the trunk and roots are sound.",
+        "Removal is the other call. A tree that has split, lifted at the roots, or is too damaged to keep should come out. So should a tree you no longer want in that spot. We look on site and tell you which it is. If the tree can stay, we prune it. If it has to go, that work sits with tree removal Gisborne.",
+        "A hedge beside the tree is a different cut. Boundary hedges, overgrown reductions and shelterbelts sit with hedge trimming Gisborne. After a tree does come out, leftover stumps can go to stump grinding.",
+      ],
+    },
+    {
+      heading: "Coastal winds, roofs and residential tree care",
+      paragraphs: [
+        "Gisborne's mild climate grows trees quickly, and the coastal wind loads a thick canopy. Crown thinning reduces that sail. Deadwooding takes out the limbs most likely to fail in a nor'easter. Both jobs protect the house and keep the tree.",
+        "Residential sections in town are often tight: a tree hard against the house, a side path, or a canopy over the drive. We plan the cuts, the drop zone and the clean-up on the visit. Larger trees use climbing crews and the same care as a removal, without taking the tree down.",
+        "If wind has already put a limb on the roof or across the drive, that is emergency tree removal, day or night. A booked prune is for a tree that is still standing and can be made safer.",
+      ],
+    },
+    {
+      heading: "Gisborne suburbs and rural Tairāwhiti",
+      paragraphs: [
+        "We prune across Gisborne suburbs and the rural edge: Gisborne Central, Whataupoko, Kaiti, Mangapapa, Te Hapara, Elgin, Makaraka, Wainui Beach, Makorori, Ormond and Patutahi. Town sections, hillside homes and lifestyle blocks are all normal work.",
+        "Coastal properties at Wainui Beach, Makorori and Kaiti often need crown thinning and salt-exposed deadwood. Inland and rural trees around Ormond, Patutahi and Makaraka are more often clearance, fruit-tree care, or a crown that has grown over a shed or race.",
+        "We also travel to Wairoa and the Tairāwhiti East Coast. Call 027 216 6882 if you are not sure we cover your place.",
+      ],
+    },
+    {
+      heading: "What affects the cost of tree pruning in Gisborne",
+      paragraphs: [
+        "There is no price list on this page. Two trees that look the same size can be a different day's work, and a made-up number would be wrong for your section. The quote is free, and it is itemised before any saw starts.",
+        "Size and the work come first. Deadwooding a modest tree is quicker than thinning or reducing a large canopy. Access matters too: an open lawn is simpler than a tree over a roof, a deck, or a tight side path.",
+        "How close the tree is to the house, driveway or lines changes the care, and care adds time. Green waste is part of the job. Say if you want the chip left as mulch.",
+        "We come and look, then you get a clear quote with no obligation. Call 027 216 6882, or use the form on this page.",
+      ],
+    },
+  ],
 };
 
 export const HEDGE_FAQS: FaqItem[] = [
