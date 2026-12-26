@@ -221,7 +221,7 @@ export default function Home() {
             })}
           </div>
           <p className="mt-8 text-mute">
-            {GISBORNE_SERVICE_AREA} Also an arborist in <Link href="/wairoa" className="text-forest font-semibold">Wairoa</Link> and along the <Link href="/east-coast" className="text-forest font-semibold">Tairāwhiti East Coast</Link>. For boundary hedges and shelterbelts, see <Link href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</Link>.
+            {GISBORNE_SERVICE_AREA} Also an arborist in <Link href="/wairoa" className="text-forest font-semibold">Wairoa</Link> and along the <Link href="/east-coast" className="text-forest font-semibold">Tairāwhiti East Coast</Link>. If a tree has to come out, see <Link href="/tree-removal" className="text-forest font-semibold">tree removal Gisborne</Link>. For boundary hedges and shelterbelts, see <Link href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</Link>.
           </p>
         </div>
       </section>

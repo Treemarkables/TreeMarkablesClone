@@ -188,10 +188,12 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     const once = applyTreemarkablesDocumentHead(INFLOW_HTML, "/tree-removal");
     const twice = applyTreemarkablesDocumentHead(once, "/tree-removal");
     assert.equal(once, twice);
-    assert.match(once, /<title>Tree Removal Gisborne \| Free Quotes \| Treemarkables/);
+    assert.match(once, /<title>Tree Removal Gisborne \| Qualified, Insured Arborists/);
     assert.match(once, /canonical" href="https:\/\/www\.treemarkables\.co\.nz\/tree-removal"/);
     assert.match(once, /<h1>Tree Removal in Gisborne<\/h1>/);
     assert.match(once, /Check with Gisborne District Council for protected or notable trees/);
+    assert.match(once, /Firstlight Network/);
+    assert.match(once, /Whataupoko/);
     assert.match(once, /FAQPage/);
     assert.doesNotMatch(once, /aggregateRating/);
     assert.equal((once.match(/<h1>/g) || []).length, 1);
