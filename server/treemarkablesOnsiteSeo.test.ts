@@ -55,6 +55,25 @@ describe("on-site SEO fixes", () => {
     assert.match(contact, /href="\/mulch"/);
   });
 
+  it("makes stump grinding the page for removal, depth and coverage, without a made-up price", () => {
+    const page = applyTreemarkablesDocumentHead(html, "/stump-grinding");
+    assert.match(page, /<h1>Stump Grinding &amp; Stump Removal Gisborne<\/h1>/);
+    assert.match(page, /<title>Stump Grinding Gisborne \| Stump Removal &amp; Free Quotes/);
+    assert.match(page, /stump grinder in Gisborne/i);
+    assert.match(page, /Stump grinding vs stump removal/);
+    assert.match(page, /Whataupoko/);
+    assert.match(page, /Patutahi/);
+    assert.match(page, /How deep do you grind a stump\?/);
+    assert.match(page, /underground utilities and pipes/);
+    assert.match(page, /can the mulch be reused/);
+    const main = page.slice(page.indexOf("<main>"), page.indexOf("</main>"));
+    assert.doesNotMatch(main, /\$\d{2,}/);
+    const home = applyTreemarkablesDocumentHead(html, "/");
+    assert.match(home, /<a href="\/stump-grinding">stump grinding Gisborne<\/a>/);
+    const mulch = applyTreemarkablesDocumentHead(html, "/mulch");
+    assert.match(mulch, /<a href="\/stump-grinding">stump grinding Gisborne<\/a>/);
+  });
+
   it("makes hedge trimming the page for cutting, shelterbelts and cost, without a made-up price", () => {
     const page = applyTreemarkablesDocumentHead(html, "/hedge-trimming");
     assert.match(page, /<h1>Hedge Trimming &amp; Hedge Cutting in Gisborne<\/h1>/);
@@ -75,12 +94,16 @@ describe("on-site SEO fixes", () => {
   it("makes tree removal the page for cutting, lopping and cost, without a made-up price", () => {
     const page = applyTreemarkablesDocumentHead(html, "/tree-removal");
     assert.match(page, /<h1>Tree Removal in Gisborne<\/h1>/);
-    assert.match(page, /<title>Tree Removal Gisborne \| Free Quotes \| Treemarkables/);
+    assert.match(page, /<title>Tree Removal Gisborne \| Qualified, Insured Arborists/);
     assert.match(page, /tree surgeon/i);
     assert.match(page, /tree cutting/);
     assert.match(page, /tree lopping/);
     assert.match(page, /What affects the cost of tree removal in Gisborne/);
     assert.match(page, /There is no price list on this page/);
+    assert.match(page, /Firstlight Network/);
+    assert.match(page, /resource consent/);
+    assert.match(page, /tight Gisborne section/i);
+    assert.match(page, /stump grinding/i);
     const main = page.slice(page.indexOf("<main>"), page.indexOf("</main>"));
     assert.doesNotMatch(main, /\$\d{2,}/);
     const home = applyTreemarkablesDocumentHead(html, "/");
@@ -88,6 +111,10 @@ describe("on-site SEO fixes", () => {
     assert.match(home, /tree services/i);
     assert.match(home, /<a href="\/tree-removal">tree removal Gisborne<\/a>/);
     assert.match(home, /<a href="\/mulch">/);
+    const pruning = applyTreemarkablesDocumentHead(html, "/tree-pruning");
+    assert.match(pruning, /<a href="\/tree-removal">tree removal Gisborne<\/a>/);
+    const stump = applyTreemarkablesDocumentHead(html, "/stump-grinding");
+    assert.match(stump, /<a href="\/tree-removal">tree removal Gisborne<\/a>/);
   });
 
   it("uses one review claim and does not publish a count", () => {
