@@ -50,7 +50,7 @@ describe("on-site SEO fixes", () => {
     const contact = applyTreemarkablesDocumentHead(html, "/contact");
     assert.match(contact, /FAQPage/);
     assert.match(contact, /How do I get a quote\?/);
-    assert.match(contact, /26 Cochrane Street/);
+    assert.match(contact, /260 Cochrane Street/);
     assert.match(contact, /tree removal Gisborne/);
     assert.match(contact, /href="\/mulch"/);
   });

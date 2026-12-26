@@ -177,7 +177,7 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.doesNotMatch(branded, /job management for field-services teams/);
     assert.match(branded, /<h1>Qualified Arborists in Gisborne<\/h1>/);
     assert.match(branded, /027 216 6882/);
-    assert.match(branded, /26 Cochrane Street, Gisborne, NZ/);
+    assert.match(branded, /260 Cochrane Street, Elgin, Gisborne 4010/);
     assert.match(branded, /"@type":\["LocalBusiness","ProfessionalService"\]/);
     assert.doesNotMatch(branded, /aggregateRating/);
     assert.doesNotMatch(branded, /id="inflow-boot"/);
@@ -364,6 +364,33 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.equal(legacyUnknown.next, true);
   });
 
+  it("serves Ads quote variants as 200 noindex pages and leaves the controls indexable", async () => {
+    const quotePaths = [
+      "/tree-pruning-quote",
+      "/tree-removal-quote",
+      "/stump-grinding-quote",
+      "/hedge-trimming-quote",
+    ];
+    for (const urlPath of quotePaths) {
+      const served = await run("GET", urlPath, "www.treemarkables.co.nz");
+      assert.equal(served.next, true, urlPath);
+      const html = applyTreemarkablesDocumentHead(INFLOW_HTML, urlPath);
+      assert.match(html, /name="robots" content="noindex, nofollow"/, urlPath);
+      assert.match(html, /id="tm-prerender"/, urlPath);
+      assert.doesNotMatch(html, /Inflow/, urlPath);
+      assert.doesNotMatch(html, /aggregateRating/, urlPath);
+    }
+
+    const control = applyTreemarkablesDocumentHead(INFLOW_HTML, "/tree-pruning");
+    assert.match(control, /name="robots" content="index, follow"/);
+    assert.match(control, /<h1>Tree Pruning &amp; Trimming in Gisborne<\/h1>/);
+
+    const sitemap = fs.readFileSync(path.resolve("sitemap.xml"), "utf8");
+    for (const urlPath of quotePaths) {
+      assert.doesNotMatch(sitemap, new RegExp(urlPath));
+    }
+  });
+
   it("puts service copy and one business entity in the first HTML byte", () => {
     const html = fs.readFileSync(path.resolve("client/index.html"), "utf8");
     const mainWords = (page: string) => {
@@ -424,8 +451,9 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
       assert.deepEqual(typesOf(business), ["LocalBusiness", "ProfessionalService"]);
       assert.equal(business["@id"], "https://www.treemarkables.co.nz/#business");
       const address = business.address as Record<string, string>;
-      assert.equal(address.streetAddress, "26 Cochrane Street");
+      assert.equal(address.streetAddress, "260 Cochrane Street, Elgin");
       assert.equal(address.addressLocality, "Gisborne");
+      assert.equal(address.postalCode, "4010");
       const geo = business.geo as Record<string, number>;
       assert.equal(geo.latitude, -38.657133);
       assert.equal(geo.longitude, 177.9878278);
@@ -636,13 +664,13 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.match(branded, /<title>Arborist Gisborne/);
     assert.match(branded, /<h1>Qualified Arborists in Gisborne<\/h1>/);
     assert.match(branded, /027 216 6882/);
-    assert.match(branded, /26 Cochrane Street, Gisborne, NZ/);
+    assert.match(branded, /260 Cochrane Street, Elgin, Gisborne 4010/);
     assert.match(branded, /gtag\('config', 'AW-607851664'\)/);
     assert.match(branded, /fbq\('init', '1982874188880996'\)/);
     assert.match(branded, /phone_click/);
     assert.doesNotMatch(branded, /Stanley Road/);
     assert.doesNotMatch(branded, /Awapuni Road/);
-    assert.doesNotMatch(branded, /"postalCode"/);
+    assert.match(branded, /"postalCode":"4010"/);
     assert.match(branded, /"@type":\["LocalBusiness","ProfessionalService"\]/);
     assert.doesNotMatch(branded, /aggregateRating/);
     assert.doesNotMatch(branded, /<p class="boot-title">Opening Inflow<\/p>/);

@@ -22,12 +22,16 @@ import {
   EMERGENCY_PAGE,
   GISBORNE_SERVICE_AREA,
   HEDGE_PAGE,
+  HEDGE_QUOTE_PAGE,
   HOME_PAGE,
   MARKETING_REVIEW_CLAIM,
   MULCH_PAGE,
   STUMP_PAGE,
+  STUMP_QUOTE_PAGE,
   TREE_PRUNING_PAGE,
+  TREE_PRUNING_QUOTE_PAGE,
   TREE_REMOVAL_PAGE,
+  TREE_REMOVAL_QUOTE_PAGE,
   WAIROA_PAGE,
   type FaqItem,
   type MarketingPage,
@@ -38,7 +42,7 @@ const ORIGIN = "https://www.treemarkables.co.nz";
 const PHONE_DISPLAY = "027 216 6882";
 const PHONE_TEL = "+64272166882";
 const PHONE_SCHEMA = "+64 27 216 6882";
-const ADDRESS_LINE = "26 Cochrane Street, Gisborne, NZ";
+const ADDRESS_LINE = "260 Cochrane Street, Elgin, Gisborne 4010";
 
 const NAV: Array<[string, string]> = [
   ["/", "Home"],
@@ -175,6 +179,46 @@ const PAGES: Record<string, PageCopy> = {
       <p>See also <a href="/tree-pruning">tree pruning</a>, <a href="/tree-removal">tree removal Gisborne</a>, <a href="/stump-grinding">stump grinding Gisborne</a> and <a href="/contact">contact</a>.</p>
     `,
   },
+  "/tree-pruning-quote": {
+    h1: TREE_PRUNING_QUOTE_PAGE.h1,
+    lede: TREE_PRUNING_QUOTE_PAGE.lede,
+    extra: `
+      <p>Free on-site quotes across Gisborne. NZQ qualified arborists, $5 million public liability cover, and 18+ years on the tools. ${escapeHtml(MARKETING_REVIEW_CLAIM)}.</p>
+      <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
+      ${faqHtml(TREE_PRUNING_QUOTE_PAGE.faqs, TREE_PRUNING_QUOTE_PAGE.faqHeading)}
+    `,
+    faqs: TREE_PRUNING_QUOTE_PAGE.faqs,
+  },
+  "/tree-removal-quote": {
+    h1: TREE_REMOVAL_QUOTE_PAGE.h1,
+    lede: TREE_REMOVAL_QUOTE_PAGE.lede,
+    extra: `
+      <p>Free on-site quotes across Gisborne. NZQ qualified arborists, $5 million public liability cover, and 18+ years on the tools. ${escapeHtml(MARKETING_REVIEW_CLAIM)}.</p>
+      <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
+      ${faqHtml(TREE_REMOVAL_QUOTE_PAGE.faqs, TREE_REMOVAL_QUOTE_PAGE.faqHeading)}
+    `,
+    faqs: TREE_REMOVAL_QUOTE_PAGE.faqs,
+  },
+  "/stump-grinding-quote": {
+    h1: STUMP_QUOTE_PAGE.h1,
+    lede: STUMP_QUOTE_PAGE.lede,
+    extra: `
+      <p>Free on-site quotes across Gisborne. NZQ qualified arborists, $5 million public liability cover, and 18+ years on the tools. ${escapeHtml(MARKETING_REVIEW_CLAIM)}.</p>
+      <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
+      ${faqHtml(STUMP_QUOTE_PAGE.faqs, STUMP_QUOTE_PAGE.faqHeading)}
+    `,
+    faqs: STUMP_QUOTE_PAGE.faqs,
+  },
+  "/hedge-trimming-quote": {
+    h1: HEDGE_QUOTE_PAGE.h1,
+    lede: HEDGE_QUOTE_PAGE.lede,
+    extra: `
+      <p>Free on-site quotes across Gisborne. NZQ qualified arborists, $5 million public liability cover, and 18+ years on the tools. ${escapeHtml(MARKETING_REVIEW_CLAIM)}.</p>
+      <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
+      ${faqHtml(HEDGE_QUOTE_PAGE.faqs, HEDGE_QUOTE_PAGE.faqHeading)}
+    `,
+    faqs: HEDGE_QUOTE_PAGE.faqs,
+  },
   "/blog": {
     h1: "Tree Care Insights",
     lede:
@@ -278,7 +322,7 @@ const PAGES: Record<string, PageCopy> = {
       <h3>Will my garden be damaged?</h3>
       <p>Avoiding that is the point of a flying fox. The branch should land in the zone we set. We still need access for people and gear, and a solid place to anchor the line. We walk that with you first. The aim is to finish with the garden as we found it, apart from the limb that had to come off.</p>
       <h3>Do you do this in Wairoa and on the East Coast?</h3>
-      <p>Yes. We are based at 26 Cochrane Street, Gisborne, and we travel for this work. See our <a href="/wairoa">Wairoa</a> page and our <a href="/east-coast">East Coast</a> page. If the drop zone is wrong, we look at a flying fox there too.</p>
+      <p>Yes. We are based at 260 Cochrane Street, Elgin, Gisborne 4010, and we travel for this work. See our <a href="/wairoa">Wairoa</a> page and our <a href="/east-coast">East Coast</a> page. If the drop zone is wrong, we look at a flying fox there too.</p>
       <h2>Talk to us before that branch comes down</h2>
       <p>If a limb is over the house, the fence, or the garden you want to keep, leave it until we have looked. A ladder is the wrong tool for a cut over a roof. Phone <a href="tel:${PHONE_TEL}">${PHONE_DISPLAY}</a> or <a href="/contact">request a free quote</a>. We will say whether a flying fox is the right way to lower it, or whether a simpler prune or a removal will do.</p>
     `,
@@ -293,7 +337,7 @@ const PAGES: Record<string, PageCopy> = {
       },
       {
         q: "Do you do this in Wairoa and on the East Coast?",
-        a: "Yes. We are based at 26 Cochrane Street, Gisborne, and we travel for this work. See our Wairoa page and our East Coast page. If the drop zone is wrong, we look at a flying fox there too.",
+        a: "Yes. We are based at 260 Cochrane Street, Elgin, Gisborne 4010, and we travel for this work. See our Wairoa page and our East Coast page. If the drop zone is wrong, we look at a flying fox there too.",
       },
     ],
   },
@@ -482,6 +526,26 @@ const PAGE_SERVICES: Record<string, { name: string; serviceType: string; descrip
     serviceType: "Hedge trimming",
     description: HEDGE_PAGE.description,
   },
+  "/tree-pruning-quote": {
+    name: "Tree pruning",
+    serviceType: "Tree pruning",
+    description: TREE_PRUNING_QUOTE_PAGE.description,
+  },
+  "/tree-removal-quote": {
+    name: "Tree removal",
+    serviceType: "Tree removal",
+    description: TREE_REMOVAL_QUOTE_PAGE.description,
+  },
+  "/stump-grinding-quote": {
+    name: "Stump grinding",
+    serviceType: "Stump grinding",
+    description: STUMP_QUOTE_PAGE.description,
+  },
+  "/hedge-trimming-quote": {
+    name: "Hedge trimming",
+    serviceType: "Hedge trimming",
+    description: HEDGE_QUOTE_PAGE.description,
+  },
   "/emergency-tree-removal": {
     name: "Emergency tree removal",
     serviceType: "Emergency tree removal",
@@ -509,9 +573,10 @@ function localBusiness(): Record<string, unknown> {
     priceRange: "$$",
     address: {
       "@type": "PostalAddress",
-      streetAddress: "26 Cochrane Street",
+      streetAddress: "260 Cochrane Street, Elgin",
       addressLocality: "Gisborne",
       addressRegion: "Gisborne",
+      postalCode: "4010",
       addressCountry: "NZ",
     },
     geo: {

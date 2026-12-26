@@ -108,9 +108,9 @@ describe("public marketing first byte", () => {
       const branded = applyTreemarkablesDocumentHead(html, route);
       assert.match(branded, /<h1>[^<]+<\/h1>/);
       assert.match(branded, /027 216 6882/);
-      assert.match(branded, /26 Cochrane Street, Gisborne, NZ/);
+      assert.match(branded, /260 Cochrane Street, Elgin, Gisborne 4010/);
       assert.doesNotMatch(branded, /Stanley Road/);
-      assert.doesNotMatch(branded, /"postalCode"/);
+      assert.match(branded, /"postalCode":"4010"/);
       assert.match(branded, /Tairāwhiti/);
       assert.match(branded, /"@type":\["LocalBusiness","ProfessionalService"\]/);
       assert.match(branded, /\+64 27 216 6882/);

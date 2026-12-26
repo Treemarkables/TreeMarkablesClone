@@ -11,6 +11,7 @@ import {
   TREEMARKABLES_PUBLIC_PREFIXES,
   TREEMARKABLES_WWW_ORIGIN,
   isStaticAssetPath,
+  isTreemarkablesAdsQuotePath,
   normalisePublicPath,
   retiredMarketingRedirectPath,
 } from "@shared/treemarkablesMarketingPaths";
@@ -121,6 +122,7 @@ export function isKnownMarketingHtmlPath(pathname: string): boolean {
     const slug = path.slice("/blog/".length);
     return slug.length > 0 && !slug.includes("/") && isPublishedBlogSlug(slug);
   }
+  if (isTreemarkablesAdsQuotePath(path)) return true;
   return TREEMARKABLES_PUBLIC_PREFIXES.some((prefix) => {
     if (prefix === "/blog") return false;
     return hasPathPrefix(path, prefix);
@@ -179,7 +181,7 @@ export function renderTreemarkablesNotFoundHtml(): string {
       <h1>Page not found</h1>
       <p>That address is not a page on the Treemarkables site. We are a residential arborist in Gisborne.</p>
       <p><a href="/">Treemarkables home</a> · <a href="/contact">Request a quote</a> · <a href="tel:+64272166882">027 216 6882</a></p>
-      <p>26 Cochrane Street, Gisborne.</p>
+      <p>260 Cochrane Street, Elgin, Gisborne 4010.</p>
     </main>
   </body>
 </html>

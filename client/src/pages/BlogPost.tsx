@@ -79,7 +79,7 @@ const blogPosts: Record<string, MarketingBlogPost> = {
       <p>Avoiding that is the point of a flying fox. The branch should land in the zone we set. We still need access for people and gear, and a solid place to anchor the line. We walk that with you first. The aim is to finish with the garden as we found it, apart from the limb that had to come off.</p>
 
       <h3>Do you do this in Wairoa and on the East Coast?</h3>
-      <p>Yes. We are based at 26 Cochrane Street, Gisborne, and we travel for this work. See our <a href="/wairoa">Wairoa</a> page and our <a href="/east-coast">East Coast</a> page. If the drop zone is wrong, we look at a flying fox there too.</p>
+      <p>Yes. We are based at 260 Cochrane Street, Elgin, Gisborne 4010, and we travel for this work. See our <a href="/wairoa">Wairoa</a> page and our <a href="/east-coast">East Coast</a> page. If the drop zone is wrong, we look at a flying fox there too.</p>
 
       <h2>Talk to us before that branch comes down</h2>
       <p>If a limb is over the house, the fence, or the garden you want to keep, leave it until we have looked. A ladder is the wrong tool for a cut over a roof. Phone <a href="tel:+64272166882">027 216 6882</a> or <a href="/contact">request a free quote</a>. We will say whether a flying fox is the right way to lower it, or whether a simpler prune or a removal will do.</p>

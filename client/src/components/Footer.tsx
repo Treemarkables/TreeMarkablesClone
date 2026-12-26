@@ -134,7 +134,7 @@ export default function Footer() {
                 027-216-6882
               </a>
               <p className="text-gray-300 text-sm" data-testid="text-footer-location">
-                26 Cochrane Street, Gisborne, NZ
+                260 Cochrane Street, Elgin, Gisborne 4010
               </p>
               <p className="text-gray-300 text-sm">
                 6:00am to 6:00pm, seven days. Emergency tree removal is 24/7.
