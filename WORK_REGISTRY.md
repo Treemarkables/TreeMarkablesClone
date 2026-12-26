@@ -18,6 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
+- Facebook Page Messenger inbox — branch `cursor/facebook-messenger-inbox-bc93` — 2026-12-20 — Ingest Treemarkables Page Messenger into conversations/conversation_messages, staff replies via Graph API, Inbox badge/filter, webhook setup note. No schema. Do not merge — main autodeploys. [PR #704]
 - Stump grinding SEO — branch `cursor/stump-grinding-seo-04c2` — 2026-12-26 — Upgrade `/stump-grinding` for Gisborne search: title/meta, grinding vs removal, suburb coverage, FAQs, JSON-LD, homepage and mulch links. No cost section. No schema. Do not merge — main autodeploys. [PR #712]
 - Unanswered alert log RLS — branch `cursor/unanswered-alert-log-rls-8578` — 2026-12-25 — Enable RLS + tenant_isolation on unanswered_alert_log so TENANT_RLS_STRICT boot no longer crashes production. Additive boot postChecks + manual SQL. Do not merge — main autodeploys. [PR #711]
 - Tree removal SEO — branch `cursor/tree-removal-seo-a145` — 2026-12-24 — Day 3 local SEO: sharpen `/tree-removal` title/meta, expand Gisborne copy, FAQs, prerender and JSON-LD, plus homepage, stump-grinding and tree-pruning links. No schema. Do not merge — main autodeploys. [PR #709]

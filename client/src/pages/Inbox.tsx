@@ -20,7 +20,9 @@ import {
   Briefcase,
   UserPlus,
   Trash2,
+  Globe,
 } from "lucide-react";
+import { SiFacebook } from "react-icons/si";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -348,16 +350,47 @@ export default function Inbox() {
     }
   };
 
+  const isMessengerSource = (source: string | null | undefined) =>
+    source === "facebook_messenger" || source === "social";
+
   const getSourceIcon = (source: string) => {
     switch (source) {
       case "email":
         return <Mail className="h-4 w-4" />;
       case "phone":
         return <Phone className="h-4 w-4" />;
+      case "sms":
+        return <MessageSquare className="h-4 w-4" />;
+      case "web_form":
+      case "quote_request":
+        return <Globe className="h-4 w-4" />;
+      case "facebook_messenger":
+      case "social":
+        return <SiFacebook className="h-4 w-4 text-[#1877F2]" />;
       case "video":
         return <Video className="h-4 w-4" />;
       default:
         return <MessageSquare className="h-4 w-4" />;
+    }
+  };
+
+  const getSourceLabel = (source: string | null | undefined) => {
+    switch (source) {
+      case "email":
+        return "Email";
+      case "sms":
+        return "SMS";
+      case "phone":
+        return "Phone";
+      case "web_form":
+        return "Web Form";
+      case "quote_request":
+        return "Website Quote";
+      case "facebook_messenger":
+      case "social":
+        return "Facebook Messenger";
+      default:
+        return source || "Message";
     }
   };
 
@@ -393,17 +426,18 @@ export default function Inbox() {
               )}
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Messages from website, Facebook, email, and phone
+              Messages from email, SMS, web forms, and Facebook Messenger
             </p>
           </div>
           <Button
             variant="outline"
             size="sm"
+            className="shrink-0"
             onClick={() => refetch()}
             data-testid="button-refresh-conversations"
           >
-            <RefreshCw className="h-4 w-4 mr-1" />
-            Refresh
+            <RefreshCw className="h-4 w-4 sm:mr-1" />
+            <span className="hidden sm:inline">Refresh</span>
           </Button>
         </div>
 
@@ -440,8 +474,8 @@ export default function Inbox() {
         )}
 
         {/* Filters */}
-        <div className="flex items-center gap-4 flex-wrap">
-          <div className="flex-1 max-w-md">
+        <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
+          <div className="w-full sm:flex-1 sm:max-w-md">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -454,19 +488,21 @@ export default function Inbox() {
             </div>
           </div>
           <Select value={sourceFilter} onValueChange={setSourceFilter}>
-            <SelectTrigger className="w-40" data-testid="select-source-filter">
+            <SelectTrigger className="w-full sm:w-48" data-testid="select-source-filter">
               <SelectValue placeholder="Filter by source" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Sources</SelectItem>
-              <SelectItem value="quote_request">Website Quotes</SelectItem>
-              <SelectItem value="social">Facebook</SelectItem>
               <SelectItem value="email">Email</SelectItem>
+              <SelectItem value="sms">SMS</SelectItem>
+              <SelectItem value="web_form">Web Form</SelectItem>
+              <SelectItem value="facebook_messenger">Facebook Messenger</SelectItem>
+              <SelectItem value="quote_request">Website Quotes</SelectItem>
               <SelectItem value="phone">Phone</SelectItem>
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-40" data-testid="select-status-filter">
+            <SelectTrigger className="w-full sm:w-40" data-testid="select-status-filter">
               <SelectValue placeholder="Filter by status" />
             </SelectTrigger>
             <SelectContent>
@@ -561,8 +597,8 @@ export default function Inbox() {
       </div>
 
       {/* Conversations List */}
-      <ScrollArea className="flex-1">
-        <div className="inflow-list">
+      <ScrollArea className="flex-1 w-full min-w-0 [&_[data-radix-scroll-area-viewport]]:w-full [&_[data-radix-scroll-area-viewport]>div]:!block [&_[data-radix-scroll-area-viewport]>div]:w-full">
+        <div className="inflow-list w-full max-w-full min-w-0">
           {filteredConversations.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12">
               <MessageSquare className="h-12 w-12 text-muted-foreground mb-4" />
@@ -579,12 +615,12 @@ export default function Inbox() {
             filteredConversations.map((conversation) => (
               <div
                 key={conversation.id}
-                className={`inflow-chrome-item p-4 hover-elevate active-elevate-2 ${
+                className={`inflow-chrome-item w-full max-w-full min-w-0 p-3 sm:p-4 overflow-hidden hover-elevate active-elevate-2 ${
                   (conversation.unreadCount || 0) > 0 ? "bg-accent/50" : ""
                 } ${selectedIds.has(conversation.id) ? "bg-primary/10" : ""}`}
                 data-testid={`conversation-item-${conversation.id}`}
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-3 min-w-0 w-full">
                   <Checkbox
                     checked={selectedIds.has(conversation.id)}
                     onCheckedChange={() => toggleSelectOne(conversation.id)}
@@ -618,11 +654,11 @@ export default function Inbox() {
                       }
                     }}
                   >
-                    <div className="flex items-start justify-between gap-2 mb-1">
+                    <div className="flex items-start justify-between gap-2 mb-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        {getSourceIcon(conversation.source || "email")}
+                        <span className="shrink-0">{getSourceIcon(conversation.source || "email")}</span>
                         <h3
-                          className={`text-sm font-medium break-words ${
+                          className={`text-sm font-medium truncate ${
                             (conversation.unreadCount || 0) > 0
                               ? "font-semibold"
                               : ""
@@ -634,7 +670,7 @@ export default function Inbox() {
                           <Badge variant="outline" className="shrink-0">Needs reply</Badge>
                         )}
                       </div>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-muted-foreground shrink-0">
                         {conversation.lastMessageAt
                           ? formatDistanceToNow(
                               new Date(conversation.lastMessageAt),
@@ -647,7 +683,20 @@ export default function Inbox() {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 mt-2">
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
+                      {isMessengerSource(conversation.source) ? (
+                        <Badge
+                          className="bg-[#1877F2] text-white"
+                          data-testid={`badge-messenger-${conversation.id}`}
+                        >
+                          <SiFacebook className="h-3 w-3 mr-1" />
+                          Facebook Messenger
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" data-testid={`badge-source-${conversation.id}`}>
+                          {getSourceLabel(conversation.source)}
+                        </Badge>
+                      )}
                       <Badge
                         className={getStatusBadgeColor(
                           conversation.status || "open",

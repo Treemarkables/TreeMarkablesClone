@@ -115,4 +115,17 @@ export async function seedChannelsFromEnv(businessId: string, businessEmail?: st
   if (businessEmail) {
     await upsertTenantChannel({ businessId, channelType: "email", identifier: businessEmail, label: "seeded from settings" });
   }
+  const facebookPageId = (
+    process.env.META_PAGE_ID ||
+    process.env.FACEBOOK_PAGE_ID ||
+    "106756807493773"
+  ).trim();
+  if (facebookPageId) {
+    await upsertTenantChannel({
+      businessId,
+      channelType: "fb_page",
+      identifier: facebookPageId,
+      label: "seeded from env",
+    });
+  }
 }
