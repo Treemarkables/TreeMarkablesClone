@@ -53,6 +53,10 @@ const MARKETING_CASES: Array<{ path: string; location: string }> = [
     location: `${WWW}/blog/flying-fox-branch-lowering-gisborne`,
   },
   {
+    path: "/blog/dry-summer-tree-stress-gisborne",
+    location: `${WWW}/blog/dry-summer-tree-stress-gisborne`,
+  },
+  {
     path: "/stump-grinding?gclid=1&utm_source=google",
     location: `${WWW}/stump-grinding?gclid=1&utm_source=google`,
   },
