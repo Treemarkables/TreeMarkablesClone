@@ -19,6 +19,7 @@ Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [P
 
 ## Active
 - Quote send lead-source gate — branch `cursor/quote-lead-source-gate-04e9` — 2026-12-20 — Block quote/proposal send when jobs.lead_source is blank, with in-place 8-option picker. Gisborne District Council jobs stay exempt. Legacy non-empty lead_source still sends. No schema. Do not merge — main autodeploys. [PR #703]
+- Dry summer tree stress blog — branch `cursor/dry-summer-tree-stress-blog-ca16` — 2026-12-31 — New `/blog` post for Gisborne homeowners: drought-stress signs, deep watering, mulch, what not to do in a heat wave, safety risks, FAQ schema. No schema. Do not merge — main autodeploys. [PR #715]
 - Tree pruning SEO — branch `cursor/tree-pruning-seo-a3fc` — 2026-12-26 — Upgrade `/tree-pruning` for Gisborne search: title/meta, pruning vs removal, suburb coverage, FAQs, JSON-LD, homepage and pruning-blog links. No schema. Do not merge — main autodeploys. [PR #713]
 - Stump grinding SEO — branch `cursor/stump-grinding-seo-04c2` — 2026-12-26 — Upgrade `/stump-grinding` for Gisborne search: title/meta, grinding vs removal, suburb coverage, FAQs, JSON-LD, homepage and mulch links. No cost section. No schema. Do not merge — main autodeploys. [PR #712]
 - Unanswered alert log RLS — branch `cursor/unanswered-alert-log-rls-8578` — 2026-12-25 — Enable RLS + tenant_isolation on unanswered_alert_log so TENANT_RLS_STRICT boot no longer crashes production. Additive boot postChecks + manual SQL. Do not merge — main autodeploys. [PR #711]
