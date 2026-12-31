@@ -278,6 +278,7 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
       "/blog/hazardous-tree-removal-gisborne-5-signs-dangerous-tree",
       "/blog/why-regular-tree-pruning-protects-your-home-gisborne",
       "/blog/flying-fox-branch-lowering-gisborne",
+      "/blog/dry-summer-tree-stress-gisborne",
       "/mulch",
       "/mulch/thanks",
     ];

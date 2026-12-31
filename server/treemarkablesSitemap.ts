@@ -56,6 +56,10 @@ const STATIC_PAGES: readonly StaticPage[] = [
  */
 const PUBLISHED_BLOG_POSTS: readonly TreemarkablesBlogPost[] = [
   {
+    slug: "dry-summer-tree-stress-gisborne",
+    lastmod: "2026-12-31",
+  },
+  {
     slug: "flying-fox-branch-lowering-gisborne",
     lastmod: "2026-11-23",
   },

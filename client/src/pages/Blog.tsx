@@ -17,6 +17,14 @@ const blogPosts: Array<{
   image?: string;
 }> = [
   {
+    slug: "dry-summer-tree-stress-gisborne",
+    title: "Dry summer tree stress in Gisborne: signs, watering and when to call an arborist",
+    excerpt: "After a dry spring, Gisborne trees can wilt, scorch and drop leaves early. How to deep-water the root zone, what to skip in a heat wave, and when to call an arborist. Call 027 216 6882.",
+    date: "31 December 2026",
+    author: "Treemarkables",
+    readTime: "7 min read"
+  },
+  {
     slug: "flying-fox-branch-lowering-gisborne",
     title: "How We Lower Big Branches Over Tight Spaces with a Flying Fox",
     excerpt: "Need a big branch lowered past a house, fence or garden in Gisborne? See how a flying fox keeps the drop controlled. Call 027 216 6882 for a free quote.",

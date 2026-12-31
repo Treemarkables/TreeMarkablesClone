@@ -97,8 +97,11 @@ function landingHtml(page: MarketingPage): string {
 const HAZARD_SLUG = "hazardous-tree-removal-gisborne-5-signs-dangerous-tree";
 const PRUNING_SLUG = "why-regular-tree-pruning-protects-your-home-gisborne";
 const FOX_SLUG = "flying-fox-branch-lowering-gisborne";
+const DROUGHT_SLUG = "dry-summer-tree-stress-gisborne";
 const FOX_DESCRIPTION =
   "Need a big branch lowered past a house, fence or garden in Gisborne? See how a flying fox keeps the drop controlled. Call 027 216 6882 for a free quote.";
+const DROUGHT_DESCRIPTION =
+  "After a dry spring, Gisborne trees can wilt, scorch and drop leaves early. How to deep-water the root zone, what to skip in a heat wave, and when to call an arborist. Call 027 216 6882.";
 
 const PAGES: Record<string, PageCopy> = {
   "/": {
@@ -225,6 +228,10 @@ const PAGES: Record<string, PageCopy> = {
       "Expert advice and tips from Gisborne's professional arborists. Learn how to keep your trees healthy and your property safe.",
     extra: `
       <article>
+        <h2><a href="/blog/${DROUGHT_SLUG}">Dry summer tree stress in Gisborne: signs, watering and when to call an arborist</a></h2>
+        <p>${DROUGHT_DESCRIPTION}</p>
+      </article>
+      <article>
         <h2><a href="/blog/${FOX_SLUG}">How We Lower Big Branches Over Tight Spaces with a Flying Fox</a></h2>
         <p>${FOX_DESCRIPTION}</p>
       </article>
@@ -290,6 +297,50 @@ const PAGES: Record<string, PageCopy> = {
       <p>A decaying tree in an empty paddock is not the same risk as a tree within falling distance of a house, driveway, play area or power line. If any warning sign above sits over a target, proactive removal is a safety measure.</p>
       <p>Treemarkables assesses and removes hazardous trees across Gisborne and the East Coast. Call ${PHONE_DISPLAY} or <a href="/contact">request a free assessment</a>. If the tree can be kept, <a href="/tree-pruning">pruning</a> may be the better job.</p>
     `,
+  },
+  [`/blog/${DROUGHT_SLUG}`]: {
+    h1: "Dry summer tree stress in Gisborne: signs, watering and when to call an arborist",
+    lede:
+      "A dry spring leaves Gisborne and Tairāwhiti gardens short of soil moisture just as summer heat arrives. These are the signs of drought stress, how to deep-water the root zone, what to skip in a heat wave, and when to call an arborist.",
+    extra: `
+      <h2>Signs of drought stress</h2>
+      <p>Walk around the tree in the cool of the morning. Wilt that is still there at breakfast is a clearer warning than afternoon droop. Look for wilting, leaf scorch, early leaf drop, a thinning canopy, dieback at the tips, and bark cracking.</p>
+      <h2>How to deep-water the root zone</h2>
+      <p>Water the soil under the canopy, slowly and deeply, then wait until that moisture has been used. A daily sprinkle on the surface does little. Aged arborist chip over the root zone holds moisture. Keep the mulch off the trunk. See <a href="/mulch">arborist mulch</a>.</p>
+      <h2>What not to do in a heat wave</h2>
+      <p>Do not heavy-prune or fertilise a stressed tree in the heat. Planned shaping belongs with <a href="/tree-pruning">tree pruning</a> when the weather has eased. Dead wood over a path, roof or play area is a safety job, not a tidy-up.</p>
+      <h2>When drought stress becomes a safety risk</h2>
+      <p>Dead limbs, sudden branch drop, a new lean, and root issues are reasons to keep people clear. If the tree cannot stay, see <a href="/tree-removal">tree removal</a>.</p>
+      <h2>When to call an arborist</h2>
+      <p>Call if you cannot tell drought stress from decline, if dead wood is over a target, or if the tree has leant or dropped a limb. Phone <a href="tel:${PHONE_TEL}">${PHONE_DISPLAY}</a> or use the <a href="/contact">contact and quote form</a>.</p>
+      <h2>Questions we get asked</h2>
+      <h3>How can I tell drought stress from ordinary summer leaf drop?</h3>
+      <p>A few older leaves dropping can be normal. Drought stress usually shows as several signs together: wilt that is still there in the cool of the morning, brown leaf edges, leaves dropping while they are still green, a thinner canopy, or tips dying back.</p>
+      <h3>How should I water a stressed tree?</h3>
+      <p>Water the root zone slowly and deeply, then let the soil take it in before you water again. Keep aged mulch over the root zone, with a gap around the trunk.</p>
+      <h3>Should I prune or fertilise a tree that is struggling in the heat?</h3>
+      <p>No. Heavy pruning and fertiliser both ask more of a tree that is already short of water. Wait until the heat has eased. Dead wood over a target is a safety job.</p>
+      <h3>When is a dry-season tree a safety risk?</h3>
+      <p>Call if you see dead limbs, a branch that has dropped on a still day, a new lean, cracks or lifting soil at the base, or bark splitting on a limb over a target. Do not climb it or cut it from a ladder.</p>
+    `,
+    faqs: [
+      {
+        q: "How can I tell drought stress from ordinary summer leaf drop?",
+        a: "A few older leaves dropping can be normal. Drought stress usually shows as several signs together: wilt that is still there in the cool of the morning, brown leaf edges, leaves dropping while they are still green, a thinner canopy, or tips dying back. If you are unsure, leave the tree and ask for a look.",
+      },
+      {
+        q: "How should I water a stressed tree?",
+        a: "Water the root zone slowly and deeply, then let the soil take it in before you water again. A daily sprinkle on the surface does little. Keep aged mulch over the root zone, with a gap around the trunk.",
+      },
+      {
+        q: "Should I prune or fertilise a tree that is struggling in the heat?",
+        a: "No. Heavy pruning and fertiliser both ask more of a tree that is already short of water. Wait until the heat has eased. Dead wood over a path, roof or play area is a safety job, not a tidy-up.",
+      },
+      {
+        q: "When is a dry-season tree a safety risk?",
+        a: "Call if you see dead limbs, a branch that has dropped on a still day, a new lean, cracks or lifting soil at the base, or bark splitting on a limb over a target. Do not climb it or cut it from a ladder.",
+      },
+    ],
   },
   [`/blog/${FOX_SLUG}`]: {
     h1: "How We Lower Big Branches Over Tight Spaces with a Flying Fox",
@@ -500,6 +551,12 @@ const BLOG_META: Record<string, BlogMeta> = {
     headline: "How We Lower Big Branches Over Tight Spaces with a Flying Fox",
     description: FOX_DESCRIPTION,
     date: "2026-11-23",
+  },
+  [`/blog/${DROUGHT_SLUG}`]: {
+    slug: DROUGHT_SLUG,
+    headline: "Dry summer tree stress in Gisborne: signs, watering and when to call an arborist",
+    description: DROUGHT_DESCRIPTION,
+    date: "2026-12-31",
   },
 };
 
