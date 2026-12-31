@@ -46,6 +46,7 @@ describe("Treemarkables sitemap", () => {
     assert.equal(xml.includes("inflowapp.co.nz"), false);
     assert.equal(xml.includes("summer-offer"), false);
     assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/blog\/flying-fox-branch-lowering-gisborne<\/loc>\s*<lastmod>2026-11-23<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/blog\/dry-summer-tree-stress-gisborne<\/loc>\s*<lastmod>2026-12-31<\/lastmod>/);
   });
 
   it("still returns the static pages when the blog query throws", async () => {

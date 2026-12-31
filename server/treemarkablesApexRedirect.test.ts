@@ -99,6 +99,7 @@ describe("public marketing first byte", () => {
     "/blog/hazardous-tree-removal-gisborne-5-signs-dangerous-tree",
     "/blog/why-regular-tree-pruning-protects-your-home-gisborne",
     "/blog/flying-fox-branch-lowering-gisborne",
+    "/blog/dry-summer-tree-stress-gisborne",
     "/contact",
     "/privacy-policy",
   ];
@@ -150,7 +151,20 @@ describe("public marketing first byte", () => {
     assert.doesNotMatch(home, /BlogPosting/);
     const missing = applyTreemarkablesDocumentHead(html, "/blog/not-a-real-post");
     assert.doesNotMatch(missing, /BlogPosting/);
+    const drought = applyTreemarkablesDocumentHead(html, "/blog/dry-summer-tree-stress-gisborne");
+    assert.match(drought, /<title>Dry Summer Tree Stress in Gisborne \| Treemarkables<\/title>/);
+    assert.match(drought, /<h1>Dry summer tree stress in Gisborne: signs, watering and when to call an arborist<\/h1>/);
+    assert.match(drought, /deep-water the root zone/);
+    assert.match(drought, /<a href="\/tree-pruning">tree pruning<\/a>/);
+    assert.match(drought, /<a href="\/tree-removal">tree removal<\/a>/);
+    assert.match(drought, /<a href="\/mulch">arborist mulch<\/a>/);
+    assert.match(drought, /<a href="\/contact">contact and quote form<\/a>/);
+    assert.match(drought, /"@type":"BlogPosting"/);
+    assert.match(drought, /"@type":"FAQPage"/);
+    assert.match(drought, /"datePublished":"2026-12-31"/);
+    assert.match(drought, /rel="canonical" href="https:\/\/www\.treemarkables\.co\.nz\/blog\/dry-summer-tree-stress-gisborne"/);
     const index = applyTreemarkablesDocumentHead(html, "/blog");
     assert.match(index, /href="\/blog\/flying-fox-branch-lowering-gisborne"/);
+    assert.match(index, /href="\/blog\/dry-summer-tree-stress-gisborne"/);
   });
 });

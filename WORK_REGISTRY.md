@@ -19,6 +19,7 @@ Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [P
 
 ## Active
 - App-host noindex — branch `cursor/app-host-noindex-nofollow-f242` — 2026-12-20 — Stop Google indexing app.treemarkables.co.nz: X-Robots-Tag noindex,nofollow on every response, HTML robots meta, keep marketing 301s to www, leave `/` as the app entry. No schema. Do not merge — main autodeploys. [PR #701]
+- Dry summer tree stress blog — branch `cursor/dry-summer-tree-stress-blog-ca16` — 2026-12-31 — New `/blog` post for Gisborne homeowners: drought-stress signs, deep watering, mulch, what not to do in a heat wave, safety risks, FAQ schema. No schema. Do not merge — main autodeploys. [PR #715]
 - Tree pruning SEO — branch `cursor/tree-pruning-seo-a3fc` — 2026-12-26 — Upgrade `/tree-pruning` for Gisborne search: title/meta, pruning vs removal, suburb coverage, FAQs, JSON-LD, homepage and pruning-blog links. No schema. Do not merge — main autodeploys. [PR #713]
 - Stump grinding SEO — branch `cursor/stump-grinding-seo-04c2` — 2026-12-26 — Upgrade `/stump-grinding` for Gisborne search: title/meta, grinding vs removal, suburb coverage, FAQs, JSON-LD, homepage and mulch links. No cost section. No schema. Do not merge — main autodeploys. [PR #712]
 - Unanswered alert log RLS — branch `cursor/unanswered-alert-log-rls-8578` — 2026-12-25 — Enable RLS + tenant_isolation on unanswered_alert_log so TENANT_RLS_STRICT boot no longer crashes production. Additive boot postChecks + manual SQL. Do not merge — main autodeploys. [PR #711]

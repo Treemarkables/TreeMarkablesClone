@@ -19,11 +19,117 @@ interface MarketingBlogPost {
   seoKeywords?: string;
   schemaKeywords?: string[];
   about?: string;
+  faqs?: Array<{ q: string; a: string }>;
   content: string;
 }
 
 // Blog post data - in a real app this would come from a CMS or database
 const blogPosts: Record<string, MarketingBlogPost> = {
+  "dry-summer-tree-stress-gisborne": {
+    title: "Dry summer tree stress in Gisborne: signs, watering and when to call an arborist",
+    seoTitle: "Dry Summer Tree Stress in Gisborne | Treemarkables",
+    excerpt: "After a dry spring, Gisborne trees can wilt, scorch and drop leaves early. How to deep-water the root zone, what to skip in a heat wave, and when to call an arborist. Call 027 216 6882.",
+    date: "31 December 2026",
+    datePublished: "2026-12-31",
+    author: "Treemarkables",
+    readTime: "7 min read",
+    seoKeywords: "dry summer tree stress Gisborne, drought stressed tree, tree watering Gisborne, leaf scorch, arborist Gisborne, mulch",
+    schemaKeywords: ["drought stress", "tree watering", "Gisborne", "arborist", "mulch", "tree care"],
+    about: "Dry summer tree stress",
+    faqs: [
+      {
+        q: "How can I tell drought stress from ordinary summer leaf drop?",
+        a: "A few older leaves dropping can be normal. Drought stress usually shows as several signs together: wilt that is still there in the cool of the morning, brown leaf edges, leaves dropping while they are still green, a thinner canopy, or tips dying back. If you are unsure, leave the tree and ask for a look.",
+      },
+      {
+        q: "How should I water a stressed tree?",
+        a: "Water the root zone slowly and deeply, then let the soil take it in before you water again. A daily sprinkle on the surface does little. Keep aged mulch over the root zone, with a gap around the trunk.",
+      },
+      {
+        q: "Should I prune or fertilise a tree that is struggling in the heat?",
+        a: "No. Heavy pruning and fertiliser both ask more of a tree that is already short of water. Wait until the heat has eased. Dead wood over a path, roof or play area is a safety job, not a tidy-up.",
+      },
+      {
+        q: "When is a dry-season tree a safety risk?",
+        a: "Call if you see dead limbs, a branch that has dropped on a still day, a new lean, cracks or lifting soil at the base, or bark splitting on a limb over a target. Do not climb it or cut it from a ladder.",
+      },
+    ],
+    content: `
+      <p>A dry spring leaves Gisborne and Tairāwhiti gardens short of soil moisture just as summer heat arrives. Established trees can ride that out for a while. When the dry run keeps going, the canopy starts to show it. This is a practical look at the signs, how to water the root zone, what to leave alone in a heat wave, and when a tired tree becomes a safety job.</p>
+
+      <h2>Signs of drought stress</h2>
+
+      <p>Walk around the tree in the cool of the morning, not only in the afternoon heat. Afternoon wilt can recover overnight. Wilt that is still there at breakfast is a clearer warning. Look for these signs, especially if several show up together:</p>
+      <ul>
+        <li><strong>Wilting.</strong> Leaves or soft new shoots hang limp and do not pick up after a cooler night.</li>
+        <li><strong>Leaf scorch.</strong> Edges or patches of the leaf go brown and crisp, often starting on the sunny side or the outer canopy.</li>
+        <li><strong>Early leaf drop.</strong> Leaves fall while they are still green, or the tree sheds well before autumn.</li>
+        <li><strong>Thinning canopy.</strong> You can see more sky through the crown than you could earlier in the season.</li>
+        <li><strong>Dieback.</strong> Tips of branches dry out, and the leaves on those tips brown or fail to open.</li>
+        <li><strong>Bark cracking.</strong> Bark splits on the trunk or larger limbs as the wood dries. A small surface crack is not the same as a split that opens into the wood.</li>
+      </ul>
+
+      <p>Young trees, newly planted trees, and trees in a lawn that is watered only at the surface dry out sooner than a deep-rooted established tree. Fruit trees and leafy ornamentals often show wilt first. A tree that was already thin or damaged will struggle sooner than a full, healthy crown.</p>
+
+      <h2>How to deep-water the root zone</h2>
+
+      <p>Tree roots sit out under the canopy, not only beside the trunk. Water the root zone: the soil from near the trunk out toward the drip line, and a bit beyond on a young tree. A hose left running on the trunk wets bark and the top few centimetres of soil. The roots that matter stay dry.</p>
+
+      <p>Water slowly, so the ground can take it in. A gentle trickle, a soaker hose, or a watering can moved around the root zone all work. If water is pooling or running off down the path, slow down. The aim is moisture down into the soil, not a wet lawn.</p>
+
+      <p>Water infrequently and deeply. A short daily sprinkle keeps the surface damp and trains roots to stay shallow. A slower, deeper watering, then a wait until the soil has used that moisture, is kinder. Check with a trowel or a finger down into the soil under the mulch. If it is still cool and damp, wait. If it is dry, water again. Early morning is easier on the tree than the hottest part of the day.</p>
+
+      <p>Mulch holds that moisture in. Aged arborist chip over the root zone slows evaporation and keeps the soil cooler. Spread it a few centimetres deep. Keep the mulch off the trunk: leave a gap around the bark so the collar stays dry. Mulch piled against the trunk holds moisture on the bark. If you want chip delivered, see <a href="/mulch">arborist mulch</a>.</p>
+
+      <h2>What not to do in a heat wave</h2>
+
+      <p>A stressed tree is already short of water. Extra work on the canopy or a feed of fertiliser makes that worse.</p>
+      <ul>
+        <li>Do not give the tree a heavy prune to "reduce water use". Leaves shade the tree and feed it. Taking a lot of canopy off in a heat wave adds stress. Planned shaping belongs with <a href="/tree-pruning">tree pruning</a> when the weather has eased, not as a rescue cut in the heat.</li>
+        <li>Do not fertilise a drought-stressed tree. Fertiliser pushes new growth the roots cannot support while the soil is dry.</li>
+        <li>Do not strip remaining leaves, or cut live limbs just because they look tired. Tired is not the same as dead.</li>
+        <li>Do not wet the leaves and call it watering. The roots need the water.</li>
+      </ul>
+
+      <p>Dead wood hanging over a path, roof or play area is different. That is a safety issue, and it should be taken down carefully. It is not a reason to thin the whole crown in the heat.</p>
+
+      <h2>When drought stress becomes a safety risk</h2>
+
+      <p>A tree can look sorry for itself and still be sound. It becomes a safety risk when wood or the whole tree is likely to fail over a place people use. Treat these as a reason to keep people clear and get the tree looked at:</p>
+      <ul>
+        <li>Dead limbs, especially large ones, or limbs that have already cracked.</li>
+        <li>Sudden branch drop, including a live limb coming down on a still, hot day.</li>
+        <li>A new lean, or soil lifting or cracking on the side opposite the lean.</li>
+        <li>Root issues: torn roots, fungus at the base, or ground that has opened around the root plate.</li>
+        <li>Bark splitting on a limb that hangs over a house, driveway, footpath or play area.</li>
+      </ul>
+
+      <p>If a limb has already come down, or the tree is moving, keep people and pets away and call. Storm and failure work sits with <a href="/tree-removal">tree removal</a> when the tree cannot stay. For the warning signs of a hazardous tree more generally, see our <a href="/blog/hazardous-tree-removal-gisborne-5-signs-dangerous-tree">guide to hazard signs</a>.</p>
+
+      <h2>When to call an arborist</h2>
+
+      <p>Call if you cannot tell drought stress from decline, if dead wood is over a target, if the tree has leant or dropped a limb, or if it is too large for you to water and inspect safely from the ground. A ladder is the wrong tool for a cracked limb over a roof.</p>
+
+      <p>We look at the tree in person and say whether watering and mulch are enough, whether dead wood should come off, or whether the tree needs to come out. Phone <a href="tel:+64272166882">027 216 6882</a> or use the <a href="/contact">contact and quote form</a>. The quote is free.</p>
+
+      <h2>Questions we get asked</h2>
+
+      <h3>How can I tell drought stress from ordinary summer leaf drop?</h3>
+      <p>A few older leaves dropping can be normal. Drought stress usually shows as several signs together: wilt that is still there in the cool of the morning, brown leaf edges, leaves dropping while they are still green, a thinner canopy, or tips dying back. If you are unsure, leave the tree and ask for a look.</p>
+
+      <h3>How should I water a stressed tree?</h3>
+      <p>Water the root zone slowly and deeply, then let the soil take it in before you water again. A daily sprinkle on the surface does little. Keep aged mulch over the root zone, with a gap around the trunk.</p>
+
+      <h3>Should I prune or fertilise a tree that is struggling in the heat?</h3>
+      <p>No. Heavy pruning and fertiliser both ask more of a tree that is already short of water. Wait until the heat has eased. Dead wood over a path, roof or play area is a safety job, not a tidy-up. Planned pruning is on our <a href="/tree-pruning">tree pruning</a> page.</p>
+
+      <h3>When is a dry-season tree a safety risk?</h3>
+      <p>Call if you see dead limbs, a branch that has dropped on a still day, a new lean, cracks or lifting soil at the base, or bark splitting on a limb over a target. Do not climb it or cut it from a ladder. If the tree has to come out, see <a href="/tree-removal">tree removal</a>.</p>
+
+      <h2>Talk to us if the tree is not picking up</h2>
+      <p>If the canopy is still wilted in the morning, or you are seeing dieback, cracks or a lean, leave the saw in the shed. Phone <a href="tel:+64272166882">027 216 6882</a> or <a href="/contact">request a free quote</a>. We will say what this tree needs.</p>
+    `
+  },
   "flying-fox-branch-lowering-gisborne": {
     title: "How We Lower Big Branches Over Tight Spaces with a Flying Fox",
     seoTitle: "Flying Fox Branch Lowering in Gisborne | Treemarkables",
@@ -254,9 +360,8 @@ export default function BlogPost() {
     );
   }
 
-  // Structured data for blog post
-  const structuredData = {
-    "@context": "https://schema.org",
+  // Structured data for blog post. BlogPosting is an Article type.
+  const articleData = {
     "@type": "BlogPosting",
     "@id": `https://www.treemarkables.co.nz/blog/${slug}#article`,
     "headline": post.title,
@@ -283,6 +388,26 @@ export default function BlogPost() {
       "name": post.about ?? "Tree Pruning"
     }
   };
+
+  const structuredData = post.faqs?.length
+    ? {
+        "@context": "https://schema.org",
+        "@graph": [
+          articleData,
+          {
+            "@type": "FAQPage",
+            "mainEntity": post.faqs.map((item) => ({
+              "@type": "Question",
+              "name": item.q,
+              "acceptedAnswer": { "@type": "Answer", "text": item.a },
+            })),
+          },
+        ],
+      }
+    : {
+        "@context": "https://schema.org",
+        ...articleData,
+      };
 
   return (
     <div className="min-h-screen bg-background">
@@ -347,7 +472,7 @@ export default function BlogPost() {
 
           {/* Post Content */}
           <div 
-            className="prose prose-lg max-w-none prose-headings:font-bold prose-headings:text-foreground prose-p:text-muted-foreground prose-p:leading-relaxed prose-h2:text-2xl prose-h2:mt-12 prose-h2:mb-6 prose-p:mb-6"
+            className="prose prose-lg max-w-none prose-headings:font-bold prose-headings:text-foreground prose-p:text-muted-foreground prose-p:leading-relaxed prose-h2:text-2xl prose-h2:mt-12 prose-h2:mb-6 prose-h3:text-xl prose-h3:mt-8 prose-h3:mb-3 prose-p:mb-6 prose-ul:text-muted-foreground prose-li:text-muted-foreground prose-a:text-primary"
             dangerouslySetInnerHTML={{ __html: post.content }}
             data-testid="content-post-body"
           />
