@@ -166,7 +166,7 @@ export default function MarketingLanding({
               </a>
               , or send the form and we will come back to you.
             </p>
-            <p className="mt-6 text-mute">26 Cochrane Street, Gisborne, NZ</p>
+            <p className="mt-6 text-mute">260 Cochrane Street, Elgin, Gisborne 4010</p>
           </div>
           <InquiryForm />
         </div>

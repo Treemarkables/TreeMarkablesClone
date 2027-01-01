@@ -14,9 +14,9 @@ import {
 const PROD = "a985f349-b6aa-4ef9-a6f9-70aa00e1dcb2";
 
 describe("Treemarkables yard", () => {
-  it("keeps the street the owner gave, without a guessed suburb or postcode", () => {
-    assert.equal(TREEMARKABLES_YARD_ADDRESS, "26 Cochrane Street, Gisborne");
-    assert.doesNotMatch(TREEMARKABLES_YARD_ADDRESS, /Stanley|Awapuni|Elgin|4010/);
+  it("keeps the owner-confirmed street, suburb and postcode", () => {
+    assert.equal(TREEMARKABLES_YARD_ADDRESS, "260 Cochrane Street, Elgin, Gisborne 4010");
+    assert.doesNotMatch(TREEMARKABLES_YARD_ADDRESS, /Stanley|Awapuni|26 Cochrane/);
   });
 
   it("uses the LINZ address point imported as OSM node 5644893247", () => {

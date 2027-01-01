@@ -156,7 +156,7 @@ describe("SPA fallback through app.use('*')", () => {
     assert.match(home.body, /id="tm-prerender"/);
     assert.equal(h1(home.body), HOME_PAGE.h1);
     assert.match(home.body, /027 216 6882/);
-    assert.match(home.body, /26 Cochrane Street/);
+    assert.match(home.body, /260 Cochrane Street/);
     assert.doesNotMatch(home.body, /id="inflow-boot"/);
     assert.doesNotMatch(home.body, /class="inflow-app"/);
     const cssAt = home.body.indexOf('href="/assets/index-TEST.css"');

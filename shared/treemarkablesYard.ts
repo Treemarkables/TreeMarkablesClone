@@ -3,18 +3,15 @@
  * address fallback when a Treemarkables document or email has no address
  * of its own. Other businesses keep whatever address they stored.
  *
- * Suburb and postcode are intentionally omitted.
+ * Owner-confirmed yard address: 260 Cochrane Street, Elgin, Gisborne 4010.
  *
- * Coordinates are the LINZ street-address point 1570434. It was imported
- * into OpenStreetMap as node 5644893247 (user EliotB_linz, 2018-05-27)
- * and both Nominatim and Photon return that node for
- * "26 Cochrane Street, Gisborne, New Zealand":
- * https://www.openstreetmap.org/node/5644893247
- * https://nominatim.openstreetmap.org/search?format=jsonv2&q=26%20Cochrane%20Street%2C%20Gisborne%2C%20New%20Zealand
+ * Map coordinates are still the previous Cochrane Street pin until a
+ * 260-specific LINZ point is confirmed. Do not treat the old 26-number
+ * lookup as the street number.
  */
 import { TREEMARKABLES_BUSINESS_IDS } from "./roleChecklistAccess";
 
-export const TREEMARKABLES_YARD_ADDRESS = "26 Cochrane Street, Gisborne";
+export const TREEMARKABLES_YARD_ADDRESS = "260 Cochrane Street, Elgin, Gisborne 4010";
 
 export const TREEMARKABLES_YARD_LATITUDE = -38.657133;
 export const TREEMARKABLES_YARD_LONGITUDE = 177.9878278;

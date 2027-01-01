@@ -65,6 +65,10 @@ const TreeRemoval = lazy(() => import("@/pages/TreeRemoval"));
 const TreePruning = lazy(() => import("@/pages/TreePruning"));
 const StumpGrinding = lazy(() => import("@/pages/StumpGrinding"));
 const HedgeTrimming = lazy(() => import("@/pages/HedgeTrimming"));
+const TreePruningQuote = lazy(() => import("@/pages/TreePruningQuote"));
+const TreeRemovalQuote = lazy(() => import("@/pages/TreeRemovalQuote"));
+const StumpGrindingQuote = lazy(() => import("@/pages/StumpGrindingQuote"));
+const HedgeTrimmingQuote = lazy(() => import("@/pages/HedgeTrimmingQuote"));
 const Mulch = lazy(() => import("@/pages/Mulch"));
 const MulchThanks = lazy(() => import("@/pages/MulchThanks"));
 const Blog = lazy(() => import("@/pages/Blog"));
@@ -273,6 +277,10 @@ const PublicTreeRemoval = withPublicBoot(TreeRemoval);
 const PublicTreePruning = withPublicBoot(TreePruning);
 const PublicStumpGrinding = withPublicBoot(StumpGrinding);
 const PublicHedgeTrimming = withPublicBoot(HedgeTrimming);
+const PublicTreePruningQuote = withPublicBoot(TreePruningQuote);
+const PublicTreeRemovalQuote = withPublicBoot(TreeRemovalQuote);
+const PublicStumpGrindingQuote = withPublicBoot(StumpGrindingQuote);
+const PublicHedgeTrimmingQuote = withPublicBoot(HedgeTrimmingQuote);
 const PublicMulch = withPublicBoot(Mulch);
 const PublicMulchThanks = withPublicBoot(MulchThanks);
 const PublicBlog = withPublicBoot(Blog);
@@ -1334,6 +1342,10 @@ function Router() {
       '/tree-pruning',
       '/stump-grinding',
       '/hedge-trimming',
+      '/tree-removal-quote',
+      '/tree-pruning-quote',
+      '/stump-grinding-quote',
+      '/hedge-trimming-quote',
       '/emergency-tree-removal',
       '/wairoa',
       '/east-coast',
@@ -1365,6 +1377,10 @@ function Router() {
       <Route path="/tree-pruning" component={PublicTreePruning}/>
       <Route path="/stump-grinding" component={PublicStumpGrinding}/>
       <Route path="/hedge-trimming" component={PublicHedgeTrimming}/>
+      <Route path="/tree-removal-quote" component={PublicTreeRemovalQuote}/>
+      <Route path="/tree-pruning-quote" component={PublicTreePruningQuote}/>
+      <Route path="/stump-grinding-quote" component={PublicStumpGrindingQuote}/>
+      <Route path="/hedge-trimming-quote" component={PublicHedgeTrimmingQuote}/>
       <Route path="/emergency-tree-removal" component={PublicEmergencyTreeRemoval}/>
       <Route path="/wairoa" component={PublicWairoa}/>
       <Route path="/east-coast" component={PublicEastCoast}/>

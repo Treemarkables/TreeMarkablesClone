@@ -51,6 +51,23 @@ export const TREEMARKABLES_PUBLIC_PREFIXES = [
 ] as const;
 
 /**
+ * Paid-search landing variants. Served on the marketing host, kept out of
+ * the sitemap, and marked noindex so they do not compete with the organic
+ * service pages during the 50/50 Ads split test.
+ */
+export const TREEMARKABLES_ADS_QUOTE_PATHS = [
+  "/tree-pruning-quote",
+  "/tree-removal-quote",
+  "/stump-grinding-quote",
+  "/hedge-trimming-quote",
+] as const;
+
+export function isTreemarkablesAdsQuotePath(pathname: string): boolean {
+  const path = normalisePublicPath(pathname);
+  return (TREEMARKABLES_ADS_QUOTE_PATHS as readonly string[]).includes(path);
+}
+
+/**
  * Expired pages. A request for the key 301s to the value on the marketing
  * host (and from the legacy app host straight to www). Not indexable.
  */
@@ -72,6 +89,7 @@ export function normalisePublicPath(pathname: string): string {
 export function isTreemarkablesPublicPath(pathname: string): boolean {
   const path = normalisePublicPath(pathname);
   if (path === "/" || path === "/home") return true;
+  if (isTreemarkablesAdsQuotePath(path)) return true;
   return TREEMARKABLES_PUBLIC_PREFIXES.some(
     (prefix) => path === prefix || path.startsWith(`${prefix}/`),
   );

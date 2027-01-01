@@ -415,7 +415,7 @@ export default function Home() {
               </a>
               <div className="flex items-center gap-3 text-white/70">
                 <span className="h-10 w-10 rounded-full bg-white/10 flex items-center justify-center"><MapPin className="h-5 w-5" /></span>
-                <span>26 Cochrane Street, Gisborne, NZ</span>
+                <span>260 Cochrane Street, Elgin, Gisborne 4010</span>
               </div>
             </div>
           </div>
