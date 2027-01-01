@@ -245,6 +245,34 @@
       "severity": "high",
       "reason": "Same @capacitor/cli tar ^7.5.3 pin. Uncapped linkpath drives quadratic getDirs. Fix is tar 8.0.2+.",
       "expires": "2026-12-18"
+    },
+    {
+      "id": "GHSA-6746-99mh-37fc",
+      "package": "axios",
+      "severity": "high",
+      "reason": "Transitive via twilio and xero-node, locked at 1.20.0. Fix is 1.21.0. The bug needs a separate Object.prototype.pollution, the fetch adapter, and a real AbortSignal. Dedicated lockfile bump; this SEO branch does not change dependencies, and package.json is off-limits here.",
+      "expires": "2027-01-28"
+    },
+    {
+      "id": "GHSA-42h4-gpjh-8xhf",
+      "package": "domutils",
+      "severity": "high",
+      "reason": "Locked at 3.2.2 via htmlparser2 ^3.2.2. Fix is domutils 4.1.0; there is no 3.x backport, and htmlparser2 10.1.0 cannot take domutils 4. Dedicated parser bump.",
+      "expires": "2027-01-28"
+    },
+    {
+      "id": "GHSA-67qx-9g9r-35qr",
+      "package": "domutils",
+      "severity": "high",
+      "reason": "Same domutils 3.2.2 pin as GHSA-42h4-gpjh-8xhf. Fix is 4.1.0, blocked by htmlparser2's ^3 range. This app does not parse untrusted RSS or Atom feeds with getFeed().",
+      "expires": "2027-01-28"
+    },
+    {
+      "id": "GHSA-2m3w-6mh6-8j3w",
+      "package": "papaparse",
+      "severity": "high",
+      "reason": "Direct dep (^5.5.3), locked at 5.7.0. Fix is 5.7.1+. Dedicated bump; this SEO branch does not change package.json or the lockfile, and package.json is off-limits here.",
+      "expires": "2027-01-28"
     }
   ]
 }
