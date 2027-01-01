@@ -41,14 +41,11 @@ const benefits = [
   { icon: Home, title: "First impressions at open homes", desc: "Agents keep saying buyers decide how they feel before they reach the door. The trees and hedges are part of that first look." },
 ];
 
-const stats = [
-  { figure: "$620,750", label: "Gisborne Region median sale price, REINZ year to date, 1 January to 30 November 2026." },
-  { figure: "51 days", label: "Gisborne median days to sell over the same REINZ year-to-date period, from 400 sales." },
-  { figure: "57 days", label: "Gisborne median days to sell in October 2026, against a 10-year October average of 41 days. REINZ figures reported by Property Brokers." },
-  { figure: "9.11%", label: "Average annual capital return on tree-lined streets in a Christchurch study, against 7.75% on poorer streetscapes. New Zealand, 1992 to 2008." },
-  { figure: "About 7%", label: "Overseas literature-review trend for the price difference on properties with trees. University of Washington. Not a Gisborne figure." },
-  { figure: "3.0%", label: "Overseas Portland study: street trees added about 3.0% of median sale price, and 1.7 fewer days on market. USDA Forest Service." },
-];
+const stats = SELLING_PAGE.citedStats ?? [];
+
+function sourcesForParagraph(paragraph: string) {
+  return (SELLING_PAGE.paragraphSources ?? []).filter((source) => paragraph.startsWith(source.startsWith));
+}
 
 const faqs: [string, string][] = (SELLING_PAGE.faqs ?? []).map((item) => [item.q, item.a] as [string, string]);
 
@@ -155,17 +152,21 @@ export default function SellingYourHomeTreeWork() {
           <div className="max-w-3xl mb-10">
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-forest/70 mb-3">Sourced figures</div>
             <h2 className="font-display font-bold text-ink leading-tight tracking-tight" style={{ fontSize: "clamp(28px,3.6vw,44px)" }}>
-              What the numbers actually say
+              Trees, landscaping and what buyers have paid
             </h2>
             <p className="text-mute mt-4 text-lg leading-relaxed">
-              These figures come from the sources named under each one. None of them is a promise about your sale price. Overseas studies are labelled as overseas.
+              Research from the United States and Australia has linked trees, gardens and tree care with higher prices or higher perceived value. A Sydney study also found a street tree too close to a property was linked with a lower price. Each figure is labelled with its country. None of them is a promise about a Gisborne sale price.
             </p>
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
             {stats.map((stat) => (
-              <div key={stat.figure} className="bg-white border border-ink/10 rounded-2xl p-6 shadow-sm">
+              <div key={stat.figure + stat.label} className="bg-white border border-ink/10 rounded-2xl p-6 shadow-sm">
+                <div className="text-xs font-bold uppercase tracking-[0.16em] text-forest/70 mb-2">{stat.country}</div>
                 <div className="font-display font-bold text-forest" style={{ fontSize: "clamp(28px,3vw,40px)" }}>{stat.figure}</div>
                 <p className="text-mute mt-3 leading-relaxed">{stat.label}</p>
+                <a href={stat.sourceHref} target="_blank" rel="noopener noreferrer" className="inline-block mt-3 text-sm text-forest font-semibold underline">
+                  {stat.sourceLabel}
+                </a>
               </div>
             ))}
           </div>
@@ -193,9 +194,19 @@ export default function SellingYourHomeTreeWork() {
               {section.heading}
             </h2>
             <div className="mt-5 space-y-4 text-lg text-mute leading-relaxed">
-              {section.paragraphs.map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
-              ))}
+              {section.paragraphs.map((paragraph) => {
+                const sources = sourcesForParagraph(paragraph);
+                return (
+                  <div key={paragraph}>
+                    <p>{paragraph}</p>
+                    {sources.map((source) => (
+                      <a key={source.href} href={source.href} target="_blank" rel="noopener noreferrer" className="inline-block mt-1 mr-3 text-sm text-forest font-semibold underline">
+                        {source.label}
+                      </a>
+                    ))}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -305,7 +316,7 @@ export default function SellingYourHomeTreeWork() {
           <ul className="mt-6 space-y-3 text-mute">
             {(SELLING_PAGE.sources ?? []).map((source) => (
               <li key={source.href}>
-                <a href={source.href} className="text-forest font-semibold" rel="noopener noreferrer" target="_blank">{source.label}</a>
+                <a href={source.href} className="text-forest font-semibold underline" rel="noopener noreferrer" target="_blank">{source.label}</a>
               </li>
             ))}
           </ul>

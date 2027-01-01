@@ -77,10 +77,28 @@ function faqHtml(faqs: FaqItem[] | undefined, heading: string | undefined): stri
   return `<section id="faq"><h2>${escapeHtml(heading || "Questions")}</h2>${items}</section>`;
 }
 
+function sourceLink(href: string, label: string): string {
+  return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
+}
+
 function landingHtml(page: MarketingPage): string {
+  const cited = page.citedStats?.length
+    ? `<h2>Trees, landscaping and what buyers have paid</h2>${page.citedStats
+        .map((stat) => `<p><strong>${escapeHtml(stat.figure)}</strong> (${escapeHtml(stat.country)}). ${escapeHtml(stat.label)} ${sourceLink(stat.sourceHref, stat.sourceLabel)}</p>`)
+        .join("")}`
+    : "";
   const sections = (page.sections || [])
     .map((section) => {
-      const paras = section.paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("");
+      const paras = section.paragraphs
+        .map((paragraph) => {
+          const cites = (page.paragraphSources || [])
+            .filter((item) => paragraph.startsWith(item.startsWith))
+            .map((item) => ` ${sourceLink(item.href, item.label)}`)
+            .join("");
+          const cite = cites;
+          return `<p>${escapeHtml(paragraph)}${cite}</p>`;
+        })
+        .join("");
       return `<h2>${escapeHtml(section.heading)}</h2>${paras}`;
     })
     .join("");
@@ -94,7 +112,7 @@ function landingHtml(page: MarketingPage): string {
         .map((source) => `<li><a href="${escapeAttr(source.href)}">${escapeHtml(source.label)}</a></li>`)
         .join("")}</ul>`
     : "";
-  return sections + services + faqHtml(page.faqs, page.faqHeading) + sources;
+  return cited + sections + services + faqHtml(page.faqs, page.faqHeading) + sources;
 }
 
 const HAZARD_SLUG = "hazardous-tree-removal-gisborne-5-signs-dangerous-tree";
