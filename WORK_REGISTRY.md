@@ -18,6 +18,7 @@ work here so it doesn't happen again. See the "Avoiding duplicate work" rule in
 Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [PR #<n>]`
 
 ## Active
+- Pre-sale tree work page — branch `cursor/selling-home-tree-work-e34f` — 2027-01-02 — New `/selling-your-home-tree-work` SEO page for Gisborne sellers: sourced street-appeal and inspection notes, checklist, FAQ schema, sitemap. No schema change. Do not merge — main autodeploys. [PR #717]
 - Marketing sitemap lastmod — branch `cursor/sitemap-lastmod-dates-832a` — 2027-01-02 — Set each treemarkables.co.nz sitemap URL lastmod to the NZ day that page's content last changed. No schema. Do not merge — main autodeploys. [PR #716]
 - App-host noindex — branch `cursor/app-host-noindex-nofollow-f242` — 2026-12-20 — Stop Google indexing app.treemarkables.co.nz: X-Robots-Tag noindex,nofollow on every response, HTML robots meta, keep marketing 301s to www, leave `/` as the app entry. No schema. Do not merge — main autodeploys. [PR #701]
 - Dry summer tree stress blog — branch `cursor/dry-summer-tree-stress-blog-ca16` — 2026-12-31 — New `/blog` post for Gisborne homeowners: drought-stress signs, deep watering, mulch, what not to do in a heat wave, safety risks, FAQ schema. No schema. Do not merge — main autodeploys. [PR #715]

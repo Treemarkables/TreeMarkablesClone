@@ -30,6 +30,11 @@ export interface ServiceLink {
   label: string;
 }
 
+export interface SourceLink {
+  href: string;
+  label: string;
+}
+
 export interface MarketingPage {
   path: string;
   title: string;
@@ -42,6 +47,23 @@ export interface MarketingPage {
   services?: ServiceLink[];
   faqs?: FaqItem[];
   faqHeading?: string;
+  sources?: SourceLink[];
+  citedStats?: CitedStat[];
+  paragraphSources?: ParagraphSource[];
+}
+
+export interface CitedStat {
+  figure: string;
+  country: string;
+  label: string;
+  sourceHref: string;
+  sourceLabel: string;
+}
+
+export interface ParagraphSource {
+  startsWith: string;
+  href: string;
+  label: string;
 }
 
 export const SERVICE_LINKS: ServiceLink[] = [
@@ -804,6 +826,291 @@ export const CONTACT_FAQS: FaqItem[] = [
   },
 ];
 
+export const SELLING_FAQS: FaqItem[] = [
+  {
+    q: "Will tree work increase my Gisborne sale price?",
+    a: "No one can promise a sale price for a Gisborne home. Research from the United States and Australia has linked trees, landscaping and tree care with higher sale prices or higher perceived value, and a Sydney study found a street tree too close to a property was linked with a lower price. Those figures are not a Gisborne valuation. Tidying trees and hedges can help the section look cared for, and healthy trees in the right place are often worth keeping.",
+  },
+  {
+    q: "When should I book an arborist before listing photos?",
+    a: "As a practical tip, book about 2 to 4 weeks before the photographer comes, so the cuts have settled and the green waste is gone. If you are planting for a spring campaign, realestate.co.nz has advised starting the garden six to eight months ahead. Tree work itself is usually a shorter lead time.",
+  },
+  {
+    q: "Do I need Gisborne District Council consent to prune or remove a tree?",
+    a: "Gisborne District Council says there are no rules relating to trees in the General Residential Zone. Rural zones have specific tree and vegetation rules in the Tairāwhiti Resource Management Plan. Check with Council if the property is rural, or if you think a tree is protected. Settled.govt.nz notes that protected trees should be listed on the LIM.",
+  },
+  {
+    q: "What do buyers and building inspectors look for in trees?",
+    a: "Settled.govt.nz tells buyers to look for protected trees, roots near the house, overhanging branches that can fall or block gutters, trees that may hide a view or sun, and trees near power lines. Clearing limbs off the roof and gutters, and dealing with dead or hazardous wood, can mean fewer of those points are sitting there on inspection day.",
+  },
+  {
+    q: "Should I remove trees, or prune them, before I sell?",
+    a: "Keep a sound tree if it still suits the section. Pruning, crown lifting and deadwooding can open light and tidy the canopy. Removal is for a tree that is unsafe, unwanted, or in the way. Overseas research often finds that trees add value when they are healthy and in the right place, so a pre-sale tidy is not a reason to strip the section bare.",
+  },
+  {
+    q: "Do you take the green waste away?",
+    a: "Yes. Branches, hedge clippings and other green waste can be taken away, and the section is left tidy. Say if you want chip left as mulch on the garden.",
+  },
+  {
+    q: "Where do you do pre-sale tree work?",
+    a: GISBORNE_SERVICE_AREA + " Call 027 216 6882.",
+  },
+  {
+    q: "How do I get a quote before I list?",
+    a: "Call 027 216 6882 or use the form on this page. Quotes are free. We visit, look at the trees, hedges and access, and come back with a clear price before any work starts.",
+  },
+];
+
+export const SELLING_PAGE: MarketingPage = {
+  path: "/selling-your-home-tree-work",
+  title: "Tree Work Before Selling | Gisborne Homes",
+  description:
+    "Tree work before selling in Gisborne: prune, crown lift and tidy hedges before listing photos. Free quote. Call 027 216 6882.",
+  h1: "Tree work before you sell your Gisborne home",
+  lede:
+    "Getting a Gisborne home ready to sell? Research from the United States and Australia links well-kept trees and landscaping with higher sale prices, and trees too close to a house with a lower one. Tidying the trees, lifting limbs off the roof and shaping the hedges can help the section look cared for. None of those figures is a promise about your price. We prune, remove, grind stumps and clear the green waste. Free quotes.",
+  ogImage: "/tree-pruning.jpg",
+  faqHeading: "Selling and tree work questions",
+  faqs: SELLING_FAQS,
+  serviceHeading: "Pre-sale tree work we can quote",
+  services: [
+    { href: "/tree-pruning", label: "tree pruning Gisborne" },
+    { href: "/tree-removal", label: "tree removal Gisborne" },
+    { href: "/stump-grinding", label: "stump grinding Gisborne" },
+    { href: "/hedge-trimming", label: "hedge trimming Gisborne" },
+    { href: "/mulch", label: "arborist mulch delivery" },
+    { href: "/contact", label: "contact Treemarkables" },
+  ],
+  sections: [
+    {
+      heading: "What spending on trees and landscaping has been linked with",
+      paragraphs: [
+        "There is no published Gisborne study that says a tidy-up adds a set percentage to a sale price. The figures below are from the United States and Australia. They show that buyers and agents have put a value on trees, landscaping and tree care. They are not a promise about a Gisborne sale.",
+        "United States. The National Association of Realtors and the National Association of Landscape Professionals, in the 2023 Remodeling Impact Report: Outdoor Features, asked Realtors how much of each project's cost a seller could recover. Standard lawn care service recovered 217 percent of its cost, landscape maintenance 104 percent, and an overall landscape upgrade 100 percent. Tree care recovered 87 percent. The tree-care project in that report included fertiliser, spraying, trimming and pruning, and removal of one 30-foot tree. 74 percent of Realtors recommended landscape maintenance before selling, and 44 percent recommended tree care. These are Realtor estimates of cost recovery, not a measured Gisborne sale price.",
+        "United States. Virginia Cooperative Extension, summarising Behe and colleagues (2005), says moving from a lawn-only yard to a well-landscaped one raised perceived home value by 5.5 percent in Louisiana to 11.4 percent in South Carolina. A Michigan study using the same method found a 12.7 percent increase from the least valued landscape to the most valued one. Those survey figures are perceived value. The same Virginia Tech page cites Greenville, South Carolina, sales from 1996-97: prices were 4 percent to 5 percent higher when landscaping went from average to good, and 6 percent to 7 percent higher from good to excellent.",
+        "United States. Anderson and Cordell of the USDA Forest Service studied 844 single-family sales in Athens, Georgia, from 1978 to 1980. Landscaping with trees was associated with a 3.5%-4.5% increase in sales prices. The average house had five front-yard trees, and the increase was largely due to trees in the intermediate and large size classes.",
+        "Australia. University of Technology Sydney research published in Cities, reported by UTS in February 2026, looked at more than 1,500 house sales in the City of Sydney from 2021 to 2024. One additional street tree 10-20 metres from a home increased value by about 1.16%, worth an average of $30,310. One additional street tree within 10 metres of the centre of the property reduced value by 2.96%, a $70,290 cost on an average sale of $2,613,000. Trees further than 20 metres away showed no price difference. For a seller, that is the practical point: a tree in the right place can add value, and a tree too close to the house can cost value. Pruning, or removing a tree that cannot stay, is how that risk is dealt with before the photos.",
+        "Australia. Plant, Rambaldi and Sipe, in Ecological Economics in 2017, modelled 2,299 house sales in Brisbane. Home-buyers were willing to pay 3.73% more for houses in streets with target levels of footpath tree cover, defined as 50% tree canopy coverage of the footpath zone, nearby within 100 metres.",
+        "Australia. The Plant Value Report from Greener Spaces Better Places and Domain, October 2025, found houses marketed with greenery achieved 17.4% higher prices, $140,000 on the median, and attracted 7% more buyer views. That is a correlation between listings that showed greenery and the prices those homes achieved. It is not a guaranteed return from planting or tree work.",
+      ],
+    },
+    {
+      heading: "Gisborne market, and a New Zealand streetscape study",
+      paragraphs: [
+        "REINZ year-to-date figures for 1 January to 30 November 2026 put the Gisborne Region median sale price at $620,750, down 3.8 percent on the same months of 2025. Median days to sell were 51, one day longer than the year before, from 400 sales. In October 2026 the Gisborne median was $597,000 from 41 sales, and median days to sell were 57, against a 10-year October average of 41 days. Buyers have had time to compare homes. The first photos and the view from the street matter in that kind of market.",
+        "A 2009 study of a lower to middle income suburb in Christchurch used REINZ sales from 1992 to 2008. Streets with established trees had a higher median price than adjoining streets with no significant tree plantings. Average annual capital return was 9.11 percent on the tree-lined streets and 7.75 percent on the streets with a poorer streetscape. Average days to sell were 58.4 on the tree-lined streets and 53.4 on the poorer streets, so the study did not find that a better streetscape always sold faster. In the 2001 to 2006 boom, the tree-lined streets did sell faster. This is streetscape, not a private-garden tidy, and it is Christchurch, not Gisborne.",
+      ],
+    },
+    {
+      heading: "Street appeal, listing photos and the first open home",
+      paragraphs: [
+        "Vanessa Williams, general manager of customer at realestate.co.nz, said in 2026 that the first person a seller should talk to is a gardener, because the first area a buyer sees is the garden. She called kerb appeal number one. The same interview said listings with video had almost a 200 percent increase in engagements, meaning enquiries, emails, calls or saves. Photos still come first: buyers need to like that first image before they click.",
+        "LJ Hooker New Zealand tells sellers that most people's first impression is the online photographs, and that the camera magnifies anything that does not look finished. Their outdoor checklist includes a trimmed lawn and pruned bushes and trees before the photographer arrives.",
+        "Harcourts advice published in January 2026 says a tidy garden signals that the property has been cared for, and that hedges and trees should be trimmed before a campaign. OneRoof quoted Harcourts sales consultant Maree Gray in 2018: lawns mown and hedges trimmed tell buyers the house has been looked after, and overgrown trees should be cut back if they hang over the spouting or block light. OneRoof also quoted Devonport agent Cheryl Crane in 2021, after a cottage sale, saying trimming hedges and trees added to that home's appeal. Those are agent observations, not a measured price premium.",
+        "NZ Herald reporting makes the same first-impression point. In 2016, agent Mike Pero said buyers may not get out of the car if the street view is poor, and the basics included trimming trees. In October 2026, Ray White agent Robyn Ellson said an overgrown garden can set a negative feeling before a buyer reaches the front door.",
+      ],
+    },
+    {
+      heading: "Light, views, and fewer inspection surprises",
+      paragraphs: [
+        "Settled.govt.nz, the government buying-and-selling guide, tells buyers to look at the trees before they make an offer. The points it lists are protected trees on the LIM, roots near the house that can affect foundations, pipes, retaining walls, paths and driveways, overhanging branches that may fall or drop leaves into gutters, deciduous trees that can block a view or sun once they leaf up, and trees that could interfere with power lines.",
+        "A second Settled.govt.nz note says large roots can work into retaining walls, foundations or drains, and that branches can reduce sunlight and leaves can block gutters. Clearing limbs off the roof, lifting a crown, and dealing with dead wood will not rewrite a building report. It can mean fewer of those tree issues are still sitting there when the inspector walks around.",
+        "Gisborne District Council says a LIM summarises Council records, including zoning, consents and heritage information, and it recommends buyers request one before an offer. Council also says there are no rules relating to trees in the General Residential Zone, while rural zones have specific tree and vegetation rules. Check before you book work on a rural or lifestyle block.",
+      ],
+    },
+    {
+      heading: "Safety, insurance and trees that worry a buyer",
+      paragraphs: [
+        "The Insurance Council of New Zealand says house policies generally do not cover the trees themselves. Damage that falling trees or branches cause to insured structures such as houses, garages and fences generally is covered, and so is removing the parts of the tree that caused that damage. A homeowner is generally not liable for storm damage to someone else's property, unless negligence can be shown, such as leaving a rotten tree after requests to remove it.",
+        "ICNZ also advises owners to assess trees before and after severe weather, and to prune or remove ones that look weakened, after checking Council rules. That is maintenance advice, not a promise about a buyer's insurance. A dead limb over the drive, or a tree leaning toward the house, is still something a careful buyer will notice at an open home.",
+      ],
+    },
+    {
+      heading: "Overseas research, labelled as overseas",
+      paragraphs: [
+        "Kathleen Wolf's University of Washington review, supported by the USDA Forest Service, says that across studies properties with trees are generally preferred, with a price increase of about 7 percent. The same review lists about 2 percent for mature yard trees over 9 inches in diameter, about 3 percent for larger street trees, 3 to 5 percent for trees in front-yard landscaping, 6 to 9 percent for good neighbourhood tree cover, and 10 to 15 percent for mature trees in high-income neighbourhoods. Those figures are from overseas studies. They are not a Gisborne valuation.",
+        "A USDA Forest Service study of Portland, Oregon, found street trees added $8,870 to the sale price on average, about 3.0 percent of the median sales price, and reduced time on market by 1.7 days. The dollar figure is in US dollars, from Portland sales, not New Zealand.",
+        "A Perth study found street-verge tree cover was linked to higher prices, while tree cover on the private section itself was not statistically significant. A 10 percent increase in street-verge cover above the median was associated with about AU$3,250 on a median house price of AU$765,000. That is Australian evidence about street trees. It is a reason to keep healthy trees in good order, not a reason to clear a Gisborne section.",
+      ],
+    },
+    {
+      heading: "A simple pre-sale tree checklist",
+      paragraphs: [
+        "Walk the street view first. Note hedges that have lost their line, trees hanging over the path or the roof, and dead wood a buyer will see from the gate.",
+        "Look up at gutters, the roof and any power lines. Settled.govt.nz flags overhanging branches, blocked gutters and trees near lines as buyer checks.",
+        "Stand in the main rooms and look out. If a canopy is cutting light or a view, crown lifting or thinning may be enough. Removal is the call only if the tree cannot stay.",
+        "Check stumps, lifted paths and trip points. A leftover stump is a tidy-up job, and grinding can clear it before photos.",
+        "Ask about Council rules if the property is rural, or if a tree may be protected. Town residential sections in Gisborne are a different rule set from rural zones.",
+        "Book the work, clear the green waste, then take the listing photos. As a practical tip, allow about 2 to 4 weeks before the photographer, so the section is settled and tidy. That timing is advice, not a measured statistic.",
+      ],
+    },
+    {
+      heading: "What Treemarkables does before you list",
+      paragraphs: [
+        "A pre-sale visit is usually a mix of jobs, not one cut. We prune and crown-lift trees that can stay, take out a tree that is unsafe or unwanted, grind leftover stumps, trim boundary hedges, and clear the green waste. Chip can stay as mulch if you want the beds finished for photos.",
+        "We work across Gisborne, including Gisborne Central, Kaiti, Whataupoko, Mangapapa, Te Hapara, Elgin, Makaraka, Wainui and Ormond, and we travel to Wairoa and the Tairāwhiti East Coast. The yard is 26 Cochrane Street, Gisborne. Call 027 216 6882 or ask for a free quote.",
+      ],
+    },
+  ],
+  citedStats: [
+    { figure: "217%", country: "United States", label: "Cost recovery Realtors estimated for standard lawn care service. NAR and NALP, 2023.", sourceHref: "https://www.nar.realtor/sites/default/files/documents/2023-03-remodeling-impact-outdoor-features-03-17-2023.pdf", sourceLabel: "NAR/NALP 2023 outdoor features report" },
+    { figure: "104%", country: "United States", label: "Cost recovery Realtors estimated for landscape maintenance. 74% recommended it before selling. NAR and NALP, 2023.", sourceHref: "https://www.nar.realtor/sites/default/files/documents/2023-03-remodeling-impact-outdoor-features-03-17-2023.pdf", sourceLabel: "NAR/NALP 2023 outdoor features report" },
+    { figure: "100%", country: "United States", label: "Cost recovery Realtors estimated for an overall landscape upgrade. NAR and NALP, 2023.", sourceHref: "https://www.nar.realtor/sites/default/files/documents/2023-03-remodeling-impact-outdoor-features-03-17-2023.pdf", sourceLabel: "NAR/NALP 2023 outdoor features report" },
+    { figure: "87%", country: "United States", label: "Cost recovery Realtors estimated for tree care. 44% recommended tree care before selling. NAR and NALP, 2023.", sourceHref: "https://www.nar.realtor/sites/default/files/documents/2023-03-remodeling-impact-outdoor-features-03-17-2023.pdf", sourceLabel: "NAR/NALP 2023 outdoor features report" },
+    { figure: "5.5% to 11.4%", country: "United States", label: "Rise in perceived home value from a lawn-only yard to a well-landscaped one. Behe et al. 2005, via Virginia Tech.", sourceHref: "https://www.pubs.ext.vt.edu/426/426-087/426-087.html", sourceLabel: "Virginia Tech, landscape plants and perceived home value" },
+    { figure: "12.7%", country: "United States", label: "Michigan increase in perceived value from the least valued landscape to the most valued. Virginia Tech summary.", sourceHref: "https://www.pubs.ext.vt.edu/426/426-087/426-087.html", sourceLabel: "Virginia Tech, landscape plants and perceived home value" },
+    { figure: "4% to 5%", country: "United States", label: "Greenville, South Carolina, sale-price lift from average to good landscaping. Cited by Virginia Tech.", sourceHref: "https://www.pubs.ext.vt.edu/426/426-087/426-087.html", sourceLabel: "Virginia Tech, landscape plants and perceived home value" },
+    { figure: "6% to 7%", country: "United States", label: "Greenville, South Carolina, sale-price lift from good to excellent landscaping. Cited by Virginia Tech.", sourceHref: "https://www.pubs.ext.vt.edu/426/426-087/426-087.html", sourceLabel: "Virginia Tech, landscape plants and perceived home value" },
+    { figure: "3.5%-4.5%", country: "United States", label: "Athens, Georgia, sales linked with landscaping with trees, mostly intermediate and large trees. Anderson and Cordell, USDA Forest Service.", sourceHref: "https://www.srs.fs.usda.gov/pubs/ja/ja_anderson003.pdf", sourceLabel: "Anderson and Cordell, USDA Forest Service" },
+    { figure: "1.16%", country: "Australia", label: "Sydney: one street tree 10-20 m from a home, about A$30,310. UTS, Cities, 2026.", sourceHref: "https://www.uts.edu.au/news/2026/02/one-street-tree-can-boost-sydney-house-prices", sourceLabel: "UTS Sydney street tree study" },
+    { figure: "2.96%", country: "Australia", label: "Sydney: one street tree within 10 m of the centre of a property cut value, about A$70,290. UTS, Cities, 2026.", sourceHref: "https://www.uts.edu.au/news/2026/02/one-street-tree-can-boost-sydney-house-prices", sourceLabel: "UTS Sydney street tree study" },
+    { figure: "3.73%", country: "Australia", label: "Brisbane buyers paid more for houses on streets with target footpath tree cover within 100 m. Plant et al., 2017.", sourceHref: "https://www.sciencedirect.com/science/article/abs/pii/S0921800916303585", sourceLabel: "Plant, Rambaldi and Sipe, Ecological Economics" },
+    { figure: "17.4%", country: "Australia", label: "Houses marketed with greenery sold for more. Plant Value Report, Domain. A correlation, not a guaranteed return.", sourceHref: "https://www.greenerspacesbetterplaces.com.au/wp-content/uploads/2025/10/The-Plant-Value-Report.pdf", sourceLabel: "Plant Value Report, Domain and Greener Spaces Better Places" },
+    { figure: "$620,750", country: "New Zealand", label: "Gisborne Region median sale price, REINZ year to date, 1 January to 30 November 2026.", sourceHref: "https://www.reinz.co.nz/common/Uploaded%20files/REINZ%20Year%20to%20Date%20Jan%2030%20Nov%202026%202025.pdf", sourceLabel: "REINZ 2026 year-to-date report" },
+    { figure: "51 days", country: "New Zealand", label: "Gisborne median days to sell over the same REINZ year-to-date period, from 400 sales.", sourceHref: "https://www.reinz.co.nz/common/Uploaded%20files/REINZ%20Year%20to%20Date%20Jan%2030%20Nov%202026%202025.pdf", sourceLabel: "REINZ 2026 year-to-date report" },
+    { figure: "57 days", country: "New Zealand", label: "Gisborne median days to sell in October 2026, against a 10-year October average of 41 days. REINZ figures reported by Property Brokers.", sourceHref: "https://www.propertybrokers.co.nz/news/regional-price-strength-stands-out-as-october-sales-pace-slows-reinz-stats-october-2026", sourceLabel: "Property Brokers, REINZ October 2026" },
+    { figure: "9.11%", country: "New Zealand", label: "Average annual capital return on tree-lined streets in a Christchurch study, against 7.75% on poorer streetscapes. 1992 to 2008.", sourceHref: "https://eprints.qut.edu.au/28461", sourceLabel: "Eves, Ingaramo and Voisin, Christchurch streetscape study" },
+    { figure: "About 7%", country: "United States", label: "Literature-review trend for the price difference on properties with trees. University of Washington. Not a Gisborne figure.", sourceHref: "https://depts.washington.edu/hhwb/Thm_Economics.html", sourceLabel: "University of Washington, Kathleen Wolf" },
+    { figure: "3.0%", country: "United States", label: "Portland: street trees added about 3.0% of median sale price, and 1.7 fewer days on market. USDA Forest Service.", sourceHref: "https://www.fs.usda.gov/pnw/pubs/journals/pnw_2010_donovan001.pdf", sourceLabel: "Donovan and Butry, Portland street trees" },
+  ],
+  paragraphSources: [
+    { startsWith: "United States. The National Association of Realtors", href: "https://www.nar.realtor/sites/default/files/documents/2023-03-remodeling-impact-outdoor-features-03-17-2023.pdf", label: "NAR/NALP 2023 outdoor features report" },
+    { startsWith: "United States. Virginia Cooperative Extension", href: "https://www.pubs.ext.vt.edu/426/426-087/426-087.html", label: "Virginia Tech, landscape plants and perceived home value" },
+    { startsWith: "United States. Anderson and Cordell", href: "https://www.srs.fs.usda.gov/pubs/ja/ja_anderson003.pdf", label: "Anderson and Cordell, USDA Forest Service" },
+    { startsWith: "Australia. University of Technology Sydney", href: "https://www.uts.edu.au/news/2026/02/one-street-tree-can-boost-sydney-house-prices", label: "UTS Sydney street tree study" },
+    { startsWith: "Australia. Plant, Rambaldi and Sipe", href: "https://www.sciencedirect.com/science/article/abs/pii/S0921800916303585", label: "Plant, Rambaldi and Sipe, Ecological Economics" },
+    { startsWith: "Australia. The Plant Value Report", href: "https://www.greenerspacesbetterplaces.com.au/wp-content/uploads/2025/10/The-Plant-Value-Report.pdf", label: "Plant Value Report" },
+    { startsWith: "REINZ year-to-date figures", href: "https://www.reinz.co.nz/common/Uploaded%20files/REINZ%20Year%20to%20Date%20Jan%2030%20Nov%202026%202025.pdf", label: "REINZ 2026 year-to-date report" },
+    { startsWith: "A 2009 study of a lower to middle income suburb in Christchurch", href: "https://eprints.qut.edu.au/28461", label: "Christchurch streetscape study" },
+    { startsWith: "Vanessa Williams, general manager of customer at realestate.co.nz", href: "https://www.realestate.co.nz/news/buying-and-selling/selling-smarter/what-gets-you-a-better-price-for-your-house-in-new-zealand-making-cents-podcast-with-frances-cook", label: "realestate.co.nz" },
+    { startsWith: "LJ Hooker New Zealand tells sellers", href: "https://www.ljhooker.co.nz/blog/preparing-your-home-to-maximise-photo-potential", label: "LJ Hooker New Zealand" },
+    { startsWith: "Harcourts advice published in January 2026", href: "https://harcourts.net/nz/office/team-group/resources/selling/how-your-garden-can-add-serious-value-when-selling-your-home", label: "Harcourts New Zealand" },
+    { startsWith: "Harcourts advice published in January 2026", href: "https://www.oneroof.co.nz/news/how-good-landscaping-can-improve-your-sale-chances-35764", label: "OneRoof, 2018" },
+    { startsWith: "Harcourts advice published in January 2026", href: "https://www.oneroof.co.nz/news/never-underestimate-the-power-of-landscaping-40121", label: "OneRoof, 2021" },
+    { startsWith: "NZ Herald reporting makes the same first-impression point", href: "https://www.nzherald.co.nz/viva/fashion/selling-your-house-avoid-these-common-mistakes-before-putting-your-home-on-the-market/premium/U7HQK73RCRH2HM52GV64JT6OJM/", label: "NZ Herald, Ray White first impressions" },
+    { startsWith: "NZ Herald reporting makes the same first-impression point", href: "https://www.nzherald.co.nz/property/cultivate-some-street-appeal/2NQ5SFYOSYLWVJGAMO2JLBFFM4/", label: "NZ Herald, street appeal" },
+    { startsWith: "Settled.govt.nz, the government buying-and-selling guide", href: "https://www.settled.govt.nz/buying-a-home/researching-the-property/learning-about-the-property/", label: "Settled.govt.nz, learning about the property" },
+    { startsWith: "A second Settled.govt.nz note", href: "https://www.settled.govt.nz/blog/buying-a-property-with-trees/", label: "Settled.govt.nz, buying with trees" },
+    { startsWith: "Gisborne District Council says a LIM", href: "https://www.gdc.govt.nz/property/land-information-memorandum", label: "Gisborne District Council LIM" },
+    { startsWith: "Gisborne District Council says a LIM", href: "https://www.gdc.govt.nz/property/resource-consent/talk-to-our-planner", label: "Gisborne District Council tree rules" },
+    { startsWith: "The Insurance Council of New Zealand says", href: "https://www.icnz.org.nz/wp-content/uploads/2024/09/ICNZ-Consumer-Guide-2023-%E2%80%93-Trees-and-Insurance.pdf", label: "ICNZ trees and insurance" },
+    { startsWith: "ICNZ also advises owners", href: "https://www.icnz.org.nz/wp-content/uploads/2024/09/ICNZ-Consumer-Guide-2023-%E2%80%93-Trees-and-Insurance.pdf", label: "ICNZ trees and insurance" },
+    { startsWith: "Kathleen Wolf's University of Washington review", href: "https://depts.washington.edu/hhwb/Thm_Economics.html", label: "University of Washington, Kathleen Wolf" },
+    { startsWith: "A USDA Forest Service study of Portland", href: "https://www.fs.usda.gov/pnw/pubs/journals/pnw_2010_donovan001.pdf", label: "Donovan and Butry, Portland" },
+    { startsWith: "A Perth study found street-verge tree cover", href: "https://doi.org/10.22004/ag.econ.124357", label: "Pandit, Polyakov and Sadler, Perth" },
+  ],
+  sources: [
+    {
+      href: "https://www.nar.realtor/sites/default/files/documents/2023-03-remodeling-impact-outdoor-features-03-17-2023.pdf",
+      label: "NAR and NALP, 2023 Remodeling Impact Report: Outdoor Features (United States)",
+    },
+    {
+      href: "https://www.nar.realtor/research-and-statistics/research-reports/remodeling-impact-report-outdoor-features",
+      label: "NAR, Remodeling Impact Report: Outdoor Features, report page (United States)",
+    },
+    {
+      href: "https://www.pubs.ext.vt.edu/426/426-087/426-087.html",
+      label: "Virginia Cooperative Extension, Niemiera, landscape plants and perceived home value, citing Behe et al. 2005 (United States)",
+    },
+    {
+      href: "https://www.uts.edu.au/news/2026/02/one-street-tree-can-boost-sydney-house-prices",
+      label: "University of Technology Sydney, street trees and Sydney house prices, 2026 (Australia)",
+    },
+    {
+      href: "https://www.srs.fs.usda.gov/pubs/ja/ja_anderson003.pdf",
+      label: "Anderson and Cordell, USDA Forest Service, trees and sale prices in Athens, Georgia, 1988 (United States)",
+    },
+    {
+      href: "https://research.fs.usda.gov/treesearch/26940",
+      label: "USDA Forest Service Treesearch record for Anderson and Cordell 1988 (United States)",
+    },
+    {
+      href: "https://www.sciencedirect.com/science/article/abs/pii/S0921800916303585",
+      label: "Plant, Rambaldi and Sipe, footpath tree cover and Brisbane house prices, Ecological Economics 2017 (Australia)",
+    },
+    {
+      href: "https://www.greenerspacesbetterplaces.com.au/wp-content/uploads/2025/10/The-Plant-Value-Report.pdf",
+      label: "Greener Spaces Better Places and Domain, The Plant Value Report, October 2025 (Australia)",
+    },
+    {
+      href: "https://www.domain.com.au/news/the-fast-track-to-boosting-your-propertys-value-starts-with-a-pot-plant-1449287/",
+      label: "Domain, report on the Plant Value Report greenery premium, October 2025 (Australia)",
+    },
+    {
+      href: "https://www.reinz.co.nz/common/Uploaded%20files/REINZ%20Year%20to%20Date%20Jan%2030%20Nov%202026%202025.pdf",
+      label: "REINZ 2026 year-to-date property report, Gisborne Region, 1 January to 30 November",
+    },
+    {
+      href: "https://www.propertybrokers.co.nz/news/regional-price-strength-stands-out-as-october-sales-pace-slows-reinz-stats-october-2026",
+      label: "Property Brokers summary of REINZ October 2026 statistics, Gisborne Region",
+    },
+    {
+      href: "https://eprints.qut.edu.au/28461",
+      label: "Eves, Ingaramo and Voisin, streetscape and Christchurch house sales, ERES 2009",
+    },
+    {
+      href: "https://www.realestate.co.nz/news/buying-and-selling/selling-smarter/what-gets-you-a-better-price-for-your-house-in-new-zealand-making-cents-podcast-with-frances-cook",
+      label: "realestate.co.nz, Vanessa Williams on garden presentation and listing engagement, 2026",
+    },
+    {
+      href: "https://www.ljhooker.co.nz/blog/preparing-your-home-to-maximise-photo-potential",
+      label: "LJ Hooker New Zealand, preparing a home for listing photographs",
+    },
+    {
+      href: "https://harcourts.net/nz/office/team-group/resources/selling/how-your-garden-can-add-serious-value-when-selling-your-home",
+      label: "Harcourts New Zealand, garden presentation when selling, January 2026",
+    },
+    {
+      href: "https://www.oneroof.co.nz/news/how-good-landscaping-can-improve-your-sale-chances-35764",
+      label: "OneRoof, Harcourts advice on hedges, trees and sale presentation, 2018",
+    },
+    {
+      href: "https://www.oneroof.co.nz/news/never-underestimate-the-power-of-landscaping-40121",
+      label: "OneRoof, Devonport agent on trimming hedges and trees, 2021",
+    },
+    {
+      href: "https://www.nzherald.co.nz/property/cultivate-some-street-appeal/2NQ5SFYOSYLWVJGAMO2JLBFFM4/",
+      label: "NZ Herald, street appeal advice including trimming trees, 2016",
+    },
+    {
+      href: "https://www.nzherald.co.nz/viva/fashion/selling-your-house-avoid-these-common-mistakes-before-putting-your-home-on-the-market/premium/U7HQK73RCRH2HM52GV64JT6OJM/",
+      label: "NZ Herald, Ray White agent on first impressions and overgrown gardens, October 2026",
+    },
+    {
+      href: "https://www.settled.govt.nz/buying-a-home/researching-the-property/learning-about-the-property/",
+      label: "Settled.govt.nz, trees to check before buying a property",
+    },
+    {
+      href: "https://www.settled.govt.nz/blog/buying-a-property-with-trees/",
+      label: "Settled.govt.nz, buying a property with trees",
+    },
+    {
+      href: "https://www.gdc.govt.nz/property/land-information-memorandum",
+      label: "Gisborne District Council, land information memorandum",
+    },
+    {
+      href: "https://www.gdc.govt.nz/property/resource-consent/talk-to-our-planner",
+      label: "Gisborne District Council, tree rules by zone",
+    },
+    {
+      href: "https://www.icnz.org.nz/wp-content/uploads/2024/09/ICNZ-Consumer-Guide-2023-%E2%80%93-Trees-and-Insurance.pdf",
+      label: "Insurance Council of New Zealand, trees and insurance consumer guide",
+    },
+    {
+      href: "https://depts.washington.edu/hhwb/Thm_Economics.html",
+      label: "University of Washington, Kathleen Wolf, community economics literature review (overseas)",
+    },
+    {
+      href: "https://www.fs.usda.gov/pnw/pubs/journals/pnw_2010_donovan001.pdf",
+      label: "Donovan and Butry, street trees and house prices in Portland, Oregon (overseas)",
+    },
+    {
+      href: "https://doi.org/10.22004/ag.econ.124357",
+      label: "Pandit, Polyakov and Sadler, tree cover and house prices in Perth (overseas)",
+    },
+  ],
+};
+
 export const MARKETING_PAGES: Record<string, MarketingPage> = {
   "/": HOME_PAGE,
   "/tree-removal": TREE_REMOVAL_PAGE,
@@ -814,4 +1121,5 @@ export const MARKETING_PAGES: Record<string, MarketingPage> = {
   "/emergency-tree-removal": EMERGENCY_PAGE,
   "/wairoa": WAIROA_PAGE,
   "/east-coast": EAST_COAST_PAGE,
+  "/selling-your-home-tree-work": SELLING_PAGE,
 };

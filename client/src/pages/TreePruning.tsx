@@ -272,7 +272,7 @@ export default function TreePruning() {
             ))}
           </div>
           <p className="text-mute text-center mt-8 max-w-3xl mx-auto leading-relaxed">
-            {GISBORNE_SERVICE_AREA} See also <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</a>, <a href="/tree-removal" className="text-forest font-semibold">tree removal Gisborne</a>, <a href="/stump-grinding" className="text-forest font-semibold">stump grinding Gisborne</a> and <a href="/emergency-tree-removal" className="text-forest font-semibold">emergency tree removal</a>. For why regular cuts matter on a Gisborne home, read <a href="/blog/why-regular-tree-pruning-protects-your-home-gisborne" className="text-forest font-semibold">why regular tree pruning protects your home</a>.
+            {GISBORNE_SERVICE_AREA} See also <a href="/hedge-trimming" className="text-forest font-semibold">hedge trimming Gisborne</a>, <a href="/tree-removal" className="text-forest font-semibold">tree removal Gisborne</a>, <a href="/stump-grinding" className="text-forest font-semibold">stump grinding Gisborne</a> and <a href="/emergency-tree-removal" className="text-forest font-semibold">emergency tree removal</a>. For why regular cuts matter on a Gisborne home, read <a href="/blog/why-regular-tree-pruning-protects-your-home-gisborne" className="text-forest font-semibold">why regular tree pruning protects your home</a>. If you are getting the section ready to sell, see <a href="/selling-your-home-tree-work" className="text-forest font-semibold">tree work before selling</a>.
           </p>
         </div>
       </section>

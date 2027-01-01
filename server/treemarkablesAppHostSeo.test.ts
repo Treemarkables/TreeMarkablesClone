@@ -39,6 +39,7 @@ const MARKETING_CASES: Array<{ path: string; location: string }> = [
   { path: "/tree-pruning", location: `${WWW}/tree-pruning` },
   { path: "/stump-grinding", location: `${WWW}/stump-grinding` },
   { path: "/hedge-trimming", location: `${WWW}/hedge-trimming` },
+  { path: "/selling-your-home-tree-work", location: `${WWW}/selling-your-home-tree-work` },
   { path: "/emergency-tree-removal", location: `${WWW}/emergency-tree-removal` },
   { path: "/wairoa", location: `${WWW}/wairoa` },
   { path: "/east-coast", location: `${WWW}/east-coast` },

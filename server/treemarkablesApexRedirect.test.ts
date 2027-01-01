@@ -94,6 +94,7 @@ describe("public marketing first byte", () => {
     "/tree-pruning",
     "/stump-grinding",
     "/hedge-trimming",
+    "/selling-your-home-tree-work",
     "/mulch",
     "/blog",
     "/blog/hazardous-tree-removal-gisborne-5-signs-dangerous-tree",

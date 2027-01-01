@@ -40,6 +40,7 @@ export default function RedesignFooter() {
               <li><Link href="/tree-pruning" className="hover:text-neon transition-colors">Tree Pruning</Link></li>
               <li><Link href="/stump-grinding" className="hover:text-neon transition-colors">Stump Grinding</Link></li>
               <li><Link href="/hedge-trimming" className="hover:text-neon transition-colors">Hedge Trimming</Link></li>
+              <li><Link href="/selling-your-home-tree-work" className="hover:text-neon transition-colors">Selling your home</Link></li>
               <li><Link href="/emergency-tree-removal" className="hover:text-neon transition-colors">Emergency Tree Removal</Link></li>
               <li><Link href="/mulch" className="hover:text-neon transition-colors">Arborist mulch</Link></li>
               <li><Link href="/wairoa" className="hover:text-neon transition-colors">Arborist Wairoa</Link></li>

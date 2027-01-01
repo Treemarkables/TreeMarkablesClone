@@ -23,6 +23,7 @@ import {
   GISBORNE_SERVICE_AREA,
   HEDGE_PAGE,
   HOME_PAGE,
+  SELLING_PAGE,
   MARKETING_REVIEW_CLAIM,
   MULCH_PAGE,
   STUMP_PAGE,
@@ -47,6 +48,7 @@ const NAV: Array<[string, string]> = [
   ["/tree-pruning", "Tree pruning"],
   ["/stump-grinding", "Stump grinding"],
   ["/hedge-trimming", "Hedge trimming"],
+  ["/selling-your-home-tree-work", "Selling your home"],
   ["/mulch", "Mulch"],
   ["/wairoa", "Wairoa"],
   ["/east-coast", "East Coast"],
@@ -75,10 +77,28 @@ function faqHtml(faqs: FaqItem[] | undefined, heading: string | undefined): stri
   return `<section id="faq"><h2>${escapeHtml(heading || "Questions")}</h2>${items}</section>`;
 }
 
+function sourceLink(href: string, label: string): string {
+  return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
+}
+
 function landingHtml(page: MarketingPage): string {
+  const cited = page.citedStats?.length
+    ? `<h2>Trees, landscaping and what buyers have paid</h2>${page.citedStats
+        .map((stat) => `<p><strong>${escapeHtml(stat.figure)}</strong> (${escapeHtml(stat.country)}). ${escapeHtml(stat.label)} ${sourceLink(stat.sourceHref, stat.sourceLabel)}</p>`)
+        .join("")}`
+    : "";
   const sections = (page.sections || [])
     .map((section) => {
-      const paras = section.paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("");
+      const paras = section.paragraphs
+        .map((paragraph) => {
+          const cites = (page.paragraphSources || [])
+            .filter((item) => paragraph.startsWith(item.startsWith))
+            .map((item) => ` ${sourceLink(item.href, item.label)}`)
+            .join("");
+          const cite = cites;
+          return `<p>${escapeHtml(paragraph)}${cite}</p>`;
+        })
+        .join("");
       return `<h2>${escapeHtml(section.heading)}</h2>${paras}`;
     })
     .join("");
@@ -87,7 +107,12 @@ function landingHtml(page: MarketingPage): string {
         .map((service) => `<li><a href="${service.href}">${escapeHtml(service.label)}</a></li>`)
         .join("")}</ul>`
     : "";
-  return sections + services + faqHtml(page.faqs, page.faqHeading);
+  const sources = page.sources?.length
+    ? `<h2>Sources</h2><ul>${page.sources
+        .map((source) => `<li><a href="${escapeAttr(source.href)}">${escapeHtml(source.label)}</a></li>`)
+        .join("")}</ul>`
+    : "";
+  return cited + sections + services + faqHtml(page.faqs, page.faqHeading) + sources;
 }
 
 const HAZARD_SLUG = "hazardous-tree-removal-gisborne-5-signs-dangerous-tree";
@@ -111,6 +136,7 @@ const PAGES: Record<string, PageCopy> = {
         <li><a href="/tree-pruning">tree pruning Gisborne</a> — crown thinning, reduction and deadwooding for coastal and residential trees.</li>
         <li><a href="/stump-grinding">stump grinding Gisborne</a> — ground out below the surface so you can reclaim the space.</li>
         <li><a href="/hedge-trimming">hedge trimming Gisborne</a> — hedge cutting, overgrown reductions and shelterbelts, with the green waste taken away.</li>
+        <li><a href="/selling-your-home-tree-work">tree work before selling</a> — prune, crown lift and tidy the section before listing photos.</li>
         <li><a href="/mulch">arborist mulch delivery</a> — aged chip from our Gisborne tree work, delivered to your gate.</li>
         <li><a href="/wairoa">arborist in Wairoa</a> — homes and farms, travelling from Gisborne.</li>
         <li><a href="/east-coast">East Coast arborist</a> — tree services along the Tairāwhiti East Coast.</li>
@@ -176,6 +202,17 @@ const PAGES: Record<string, PageCopy> = {
       ${landingHtml(HEDGE_PAGE)}
       <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
       <p>See also <a href="/tree-pruning">tree pruning</a>, <a href="/tree-removal">tree removal Gisborne</a>, <a href="/stump-grinding">stump grinding Gisborne</a> and <a href="/contact">contact</a>.</p>
+    `,
+  },
+  "/selling-your-home-tree-work": {
+    h1: SELLING_PAGE.h1,
+    lede: SELLING_PAGE.lede,
+    faqs: SELLING_PAGE.faqs,
+    extra: `
+      ${landingHtml(SELLING_PAGE)}
+      <p>${escapeHtml(GISBORNE_SERVICE_AREA)}</p>
+      <p>${escapeHtml(MARKETING_REVIEW_CLAIM)}. Free quotes. Call ${PHONE_DISPLAY}.</p>
+      <p>See also <a href="/tree-pruning">tree pruning Gisborne</a>, <a href="/hedge-trimming">hedge trimming Gisborne</a>, <a href="/tree-removal">tree removal Gisborne</a>, <a href="/stump-grinding">stump grinding Gisborne</a> and <a href="/mulch">arborist mulch delivery</a>.</p>
     `,
   },
   "/blog": {
@@ -538,6 +575,11 @@ const PAGE_SERVICES: Record<string, { name: string; serviceType: string; descrip
     name: "Hedge trimming",
     serviceType: "Hedge trimming",
     description: HEDGE_PAGE.description,
+  },
+  "/selling-your-home-tree-work": {
+    name: "Tree work before selling",
+    serviceType: "Pre-sale tree work",
+    description: SELLING_PAGE.description,
   },
   "/emergency-tree-removal": {
     name: "Emergency tree removal",

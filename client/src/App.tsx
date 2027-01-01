@@ -65,6 +65,7 @@ const TreeRemoval = lazy(() => import("@/pages/TreeRemoval"));
 const TreePruning = lazy(() => import("@/pages/TreePruning"));
 const StumpGrinding = lazy(() => import("@/pages/StumpGrinding"));
 const HedgeTrimming = lazy(() => import("@/pages/HedgeTrimming"));
+const SellingYourHomeTreeWork = lazy(() => import("@/pages/SellingYourHomeTreeWork"));
 const Mulch = lazy(() => import("@/pages/Mulch"));
 const MulchThanks = lazy(() => import("@/pages/MulchThanks"));
 const Blog = lazy(() => import("@/pages/Blog"));
@@ -273,6 +274,7 @@ const PublicTreeRemoval = withPublicBoot(TreeRemoval);
 const PublicTreePruning = withPublicBoot(TreePruning);
 const PublicStumpGrinding = withPublicBoot(StumpGrinding);
 const PublicHedgeTrimming = withPublicBoot(HedgeTrimming);
+const PublicSellingYourHomeTreeWork = withPublicBoot(SellingYourHomeTreeWork);
 const PublicMulch = withPublicBoot(Mulch);
 const PublicMulchThanks = withPublicBoot(MulchThanks);
 const PublicBlog = withPublicBoot(Blog);
@@ -1334,6 +1336,7 @@ function Router() {
       '/tree-pruning',
       '/stump-grinding',
       '/hedge-trimming',
+      '/selling-your-home-tree-work',
       '/emergency-tree-removal',
       '/wairoa',
       '/east-coast',
@@ -1365,6 +1368,7 @@ function Router() {
       <Route path="/tree-pruning" component={PublicTreePruning}/>
       <Route path="/stump-grinding" component={PublicStumpGrinding}/>
       <Route path="/hedge-trimming" component={PublicHedgeTrimming}/>
+      <Route path="/selling-your-home-tree-work" component={PublicSellingYourHomeTreeWork}/>
       <Route path="/emergency-tree-removal" component={PublicEmergencyTreeRemoval}/>
       <Route path="/wairoa" component={PublicWairoa}/>
       <Route path="/east-coast" component={PublicEastCoast}/>
