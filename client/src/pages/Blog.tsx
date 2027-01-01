@@ -75,6 +75,17 @@ export default function Blog() {
             Expert advice and tips from Gisborne's professional arborists. 
             Learn how to keep your trees healthy and your property safe.
           </p>
+          <p className="text-base text-muted-foreground max-w-3xl mx-auto">
+            If a tree has to come down, that work sits with{" "}
+            <Link href="/tree-removal" className="text-foreground font-medium underline">
+              removing a dangerous tree
+            </Link>
+            . When the tree can stay, the job is usually{" "}
+            <Link href="/tree-pruning" className="text-foreground font-medium underline">
+              crown thinning and deadwooding
+            </Link>
+            .
+          </p>
         </div>
       </section>
 
