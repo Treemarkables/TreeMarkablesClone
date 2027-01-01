@@ -34,6 +34,7 @@ import {
   EMERGENCY_PAGE,
   HEDGE_PAGE,
   HOME_PAGE,
+  SELLING_PAGE,
   MULCH_PAGE,
   STUMP_PAGE,
   TREE_PRUNING_PAGE,
@@ -120,6 +121,14 @@ const PAGE_META: Record<string, DocumentBrandMeta> = {
     ogTitle: HEDGE_PAGE.title,
     ogDescription: HEDGE_PAGE.description,
     ogImage: `${TREEMARKABLES_CANONICAL_ORIGIN}/hedge-trimming.jpg`,
+  },
+  "/selling-your-home-tree-work": {
+    title: SELLING_PAGE.title,
+    description: SELLING_PAGE.description,
+    canonicalPath: "/selling-your-home-tree-work",
+    ogTitle: SELLING_PAGE.title,
+    ogDescription: SELLING_PAGE.description,
+    ogImage: `${TREEMARKABLES_CANONICAL_ORIGIN}/tree-pruning.jpg`,
   },
   "/emergency-tree-removal": {
     title: EMERGENCY_PAGE.title,

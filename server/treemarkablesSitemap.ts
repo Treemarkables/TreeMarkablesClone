@@ -35,11 +35,12 @@ interface StaticPage {
 
 /** Order: services, places, mulch, blog, then legal. */
 const STATIC_PAGES: readonly StaticPage[] = [
-  { path: "/", changefreq: "weekly", priority: "1.0", lastmod: "2026-12-27" },
+  { path: "/", changefreq: "weekly", priority: "1.0", lastmod: "2027-01-02" },
   { path: "/tree-removal", changefreq: "monthly", priority: "0.9", lastmod: "2026-12-27" },
-  { path: "/tree-pruning", changefreq: "monthly", priority: "0.9", lastmod: "2026-12-27" },
+  { path: "/tree-pruning", changefreq: "monthly", priority: "0.9", lastmod: "2027-01-02" },
   { path: "/stump-grinding", changefreq: "monthly", priority: "0.9", lastmod: "2026-12-27" },
-  { path: "/hedge-trimming", changefreq: "monthly", priority: "0.9", lastmod: "2026-12-24" },
+  { path: "/hedge-trimming", changefreq: "monthly", priority: "0.9", lastmod: "2027-01-02" },
+  { path: "/selling-your-home-tree-work", changefreq: "monthly", priority: "0.8", lastmod: "2027-01-02" },
   { path: "/emergency-tree-removal", changefreq: "monthly", priority: "0.9", lastmod: "2026-12-25" },
   { path: "/wairoa", changefreq: "monthly", priority: "0.8", lastmod: "2027-01-02" },
   { path: "/east-coast", changefreq: "monthly", priority: "0.8", lastmod: "2027-01-02" },

@@ -15,6 +15,7 @@ const STATIC_LOCS = [
   "https://www.treemarkables.co.nz/tree-pruning",
   "https://www.treemarkables.co.nz/stump-grinding",
   "https://www.treemarkables.co.nz/hedge-trimming",
+  "https://www.treemarkables.co.nz/selling-your-home-tree-work",
   "https://www.treemarkables.co.nz/emergency-tree-removal",
   "https://www.treemarkables.co.nz/wairoa",
   "https://www.treemarkables.co.nz/east-coast",
@@ -45,11 +46,12 @@ describe("Treemarkables sitemap", () => {
     assert.equal(xml.includes("app.treemarkables.co.nz"), false);
     assert.equal(xml.includes("inflowapp.co.nz"), false);
     assert.equal(xml.includes("summer-offer"), false);
-    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/<\/loc>\s*<lastmod>2026-12-27<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/<\/loc>\s*<lastmod>2027-01-02<\/lastmod>/);
     assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/tree-removal<\/loc>\s*<lastmod>2026-12-27<\/lastmod>/);
-    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/tree-pruning<\/loc>\s*<lastmod>2026-12-27<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/tree-pruning<\/loc>\s*<lastmod>2027-01-02<\/lastmod>/);
     assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/stump-grinding<\/loc>\s*<lastmod>2026-12-27<\/lastmod>/);
-    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/hedge-trimming<\/loc>\s*<lastmod>2026-12-24<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/hedge-trimming<\/loc>\s*<lastmod>2027-01-02<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/selling-your-home-tree-work<\/loc>\s*<lastmod>2027-01-02<\/lastmod>/);
     assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/emergency-tree-removal<\/loc>\s*<lastmod>2026-12-25<\/lastmod>/);
     assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/wairoa<\/loc>\s*<lastmod>2027-01-02<\/lastmod>/);
     assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/east-coast<\/loc>\s*<lastmod>2027-01-02<\/lastmod>/);

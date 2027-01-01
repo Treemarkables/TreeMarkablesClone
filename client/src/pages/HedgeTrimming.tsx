@@ -312,7 +312,7 @@ export default function HedgeTrimming() {
             ))}
           </div>
           <p className="text-mute text-center mt-8 max-w-3xl mx-auto leading-relaxed">
-            {GISBORNE_SERVICE_AREA} See also <a href="/wairoa" className="text-forest font-semibold">Wairoa</a>, the <a href="/east-coast" className="text-forest font-semibold">East Coast</a>, <a href="/tree-pruning" className="text-forest font-semibold">tree pruning</a>, <a href="/tree-removal" className="text-forest font-semibold">tree removal</a>, <a href="/stump-grinding" className="text-forest font-semibold">stump grinding</a> and <a href="/contact" className="text-forest font-semibold">contact</a>.
+            {GISBORNE_SERVICE_AREA} See also <a href="/wairoa" className="text-forest font-semibold">Wairoa</a>, the <a href="/east-coast" className="text-forest font-semibold">East Coast</a>, <a href="/tree-pruning" className="text-forest font-semibold">tree pruning</a>, <a href="/tree-removal" className="text-forest font-semibold">tree removal</a>, <a href="/stump-grinding" className="text-forest font-semibold">stump grinding</a> and <a href="/contact" className="text-forest font-semibold">contact</a>. Getting a home ready to sell, see <a href="/selling-your-home-tree-work" className="text-forest font-semibold">tree work before selling</a>.
           </p>
         </div>
       </section>

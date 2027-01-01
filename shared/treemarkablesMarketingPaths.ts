@@ -42,6 +42,7 @@ export const TREEMARKABLES_PUBLIC_PREFIXES = [
   "/tree-pruning",
   "/stump-grinding",
   "/hedge-trimming",
+  "/selling-your-home-tree-work",
   "/wairoa",
   "/east-coast",
   "/mulch",

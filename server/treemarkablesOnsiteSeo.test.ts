@@ -41,7 +41,7 @@ describe("on-site SEO fixes", () => {
   });
 
   it("puts a hero image and the FAQ in the first HTML byte", () => {
-    for (const urlPath of ["/", "/tree-removal", "/tree-pruning", "/stump-grinding", "/hedge-trimming"]) {
+    for (const urlPath of ["/", "/tree-removal", "/tree-pruning", "/stump-grinding", "/hedge-trimming", "/selling-your-home-tree-work"]) {
       const page = applyTreemarkablesDocumentHead(html, urlPath);
       assert.match(page, /<img /, urlPath);
       assert.match(page, /type="image\/avif"/, urlPath);
@@ -141,6 +141,26 @@ describe("on-site SEO fixes", () => {
     assert.match(pruning, /<a href="\/tree-removal">tree removal Gisborne<\/a>/);
     const stump = applyTreemarkablesDocumentHead(html, "/stump-grinding");
     assert.match(stump, /<a href="\/tree-removal">tree removal Gisborne<\/a>/);
+  });
+
+  it("makes the pre-sale page the place for sourced selling advice, without a made-up price lift", () => {
+    const page = applyTreemarkablesDocumentHead(html, "/selling-your-home-tree-work");
+    assert.match(page, /<h1>Tree work before you sell your Gisborne home<\/h1>/);
+    assert.match(page, /<title>Tree Work Before Selling \| Gisborne Homes<\/title>/);
+    assert.match(page, /\$620,750/);
+    assert.match(page, /days to sell were 51/);
+    assert.match(page, /9\.11 percent/);
+    assert.match(page, /overseas/i);
+    assert.match(page, /Settled\.govt\.nz/);
+    assert.match(page, /General Residential Zone/);
+    assert.match(page, /2 to 4 weeks/);
+    assert.match(page, /FAQPage/);
+    assert.match(page, /"@type":"Service"/);
+    assert.match(page, /href="https:\/\/www\.reinz\.co\.nz/);
+    assert.doesNotMatch(page, /aggregateRating/);
+    assert.doesNotMatch(page, /up to an extra 10%/);
+    const home = applyTreemarkablesDocumentHead(html, "/");
+    assert.match(home, /<a href="\/selling-your-home-tree-work">tree work before selling<\/a>/);
   });
 
   it("uses one review claim and does not publish a count", () => {

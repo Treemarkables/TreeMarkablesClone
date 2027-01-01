@@ -348,6 +348,7 @@ describe("Treemarkables document branding (first-byte, host-aware)", () => {
     assert.match(robots, /Allow: \/emergency-tree-removal\$/);
     assert.match(robots, /Allow: \/wairoa\$/);
     assert.match(robots, /Allow: \/east-coast\$/);
+    assert.match(robots, /Allow: \/selling-your-home-tree-work\$/);
   });
 
   it("returns 404 for unknown marketing URLs and 301s the expired offer", async () => {

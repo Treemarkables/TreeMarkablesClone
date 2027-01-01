@@ -39,6 +39,12 @@ const SPECS: Record<string, { src: string; alt: string; sizes: string; priority:
     sizes: "100vw",
     priority: true,
   },
+  "/selling-your-home-tree-work": {
+    src: "/tree-pruning.jpg",
+    alt: "Tree pruning before a Gisborne home is listed for sale",
+    sizes: "100vw",
+    priority: true,
+  },
   "/emergency-tree-removal": {
     src: "/emergency-tree-removal.jpg",
     alt: "Emergency tree removal after a storm in Gisborne",
