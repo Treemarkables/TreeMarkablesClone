@@ -116,6 +116,6 @@ export function isAppHostMarketingRedirectPath(pathname: string): boolean {
 }
 
 /** Marketing pages on the legacy app host must not be indexed. www stays indexable. */
-export function marketingRobotsContent(hostname: string | undefined): "noindex, follow" | "index, follow" {
-  return isTreemarkablesAppHostName(hostname) ? "noindex, follow" : "index, follow";
+export function marketingRobotsContent(hostname: string | undefined): "noindex, nofollow" | "index, follow" {
+  return isTreemarkablesAppHostName(hostname) ? "noindex, nofollow" : "index, follow";
 }

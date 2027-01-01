@@ -100,8 +100,8 @@ export default function SEO({
     }
 
     // www marketing pages are indexable. The same components also render for a
-    // logged-out browser on app.treemarkables.co.nz `/` (the app shell, which
-    // must not 301). That host stays noindex so it cannot outrank www.
+    // logged-out browser on app.treemarkables.co.nz `/` (the app entry, which
+    // must not 301). That host stays noindex, nofollow so it cannot outrank www.
     updateMetaTag('robots', robots || marketingRobotsContent(window.location.hostname));
 
     // Add author meta tag

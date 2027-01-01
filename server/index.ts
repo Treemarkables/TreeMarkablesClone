@@ -119,6 +119,13 @@ app.set('trust proxy', 1);
 // media endpoints. See server/security/helmetConfig.ts for CSP notes.
 app.use(createHelmetMiddleware());
 
+// app.treemarkables.co.nz: every response is noindex, nofollow so Google can
+// drop duplicates of www. Public marketing paths 301 to www. `/` stays,
+// because the iOS shell and a logged-in session enter the app there.
+// Registered before /health so the health JSON is covered too.
+// http://www → https://www is DigitalOcean's edge, not this process.
+app.use(createTreemarkablesAppHostSeoMiddleware());
+
 // Health check endpoint — registered first, outside session middleware
 app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok', env: process.env.NODE_ENV });
@@ -128,11 +135,6 @@ app.get('/health', (_req, res) => {
 // DNS for the apex is not in this repo; until it points here the redirect
 // never runs. /health is exempt. www and the app hosts are not redirected.
 app.use(createTreemarkablesApexRedirectMiddleware());
-
-// app.treemarkables.co.nz: public marketing paths 301 to www. `/` stays,
-// because the iOS shell and a logged-in session enter the app there.
-// http://www → https://www is DigitalOcean's edge, not this process.
-app.use(createTreemarkablesAppHostSeoMiddleware());
 
 // www.treemarkables.co.nz / treemarkables.co.nz: first HTML byte is Treemarkables
 // branded (title/meta/icons/og). Public marketing routes also include a static
