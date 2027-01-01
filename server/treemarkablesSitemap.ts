@@ -28,48 +28,48 @@ interface StaticPage {
 }
 
 /**
- * Services and places changed with the December 2026 copy pass (FAQs in the
- * first HTML byte, yard hours on every page). Blog posts keep their publish
- * dates. The expired /summer-offer is a 301, not a sitemap URL.
+ * lastmod is the NZ calendar day that page's public copy last changed
+ * (React page, page copy, and first-byte HTML). The expired /summer-offer
+ * is a 301, not a sitemap URL.
  */
-const CONTENT_LASTMOD = "2026-12-18";
 
 /** Order: services, places, mulch, blog, then legal. */
 const STATIC_PAGES: readonly StaticPage[] = [
-  { path: "/", changefreq: "weekly", priority: "1.0", lastmod: CONTENT_LASTMOD },
-  { path: "/tree-removal", changefreq: "monthly", priority: "0.9", lastmod: CONTENT_LASTMOD },
-  { path: "/tree-pruning", changefreq: "monthly", priority: "0.9", lastmod: CONTENT_LASTMOD },
-  { path: "/stump-grinding", changefreq: "monthly", priority: "0.9", lastmod: CONTENT_LASTMOD },
-  { path: "/hedge-trimming", changefreq: "monthly", priority: "0.9", lastmod: CONTENT_LASTMOD },
-  { path: "/emergency-tree-removal", changefreq: "monthly", priority: "0.9", lastmod: CONTENT_LASTMOD },
-  { path: "/wairoa", changefreq: "monthly", priority: "0.8", lastmod: CONTENT_LASTMOD },
-  { path: "/east-coast", changefreq: "monthly", priority: "0.8", lastmod: CONTENT_LASTMOD },
-  { path: "/mulch", changefreq: "monthly", priority: "0.6", lastmod: CONTENT_LASTMOD },
-  { path: "/blog", changefreq: "weekly", priority: "0.8", lastmod: CONTENT_LASTMOD },
-  { path: "/contact", changefreq: "monthly", priority: "0.6", lastmod: CONTENT_LASTMOD },
-  { path: "/privacy-policy", changefreq: "yearly", priority: "0.3", lastmod: CONTENT_LASTMOD },
+  { path: "/", changefreq: "weekly", priority: "1.0", lastmod: "2026-12-27" },
+  { path: "/tree-removal", changefreq: "monthly", priority: "0.9", lastmod: "2026-12-27" },
+  { path: "/tree-pruning", changefreq: "monthly", priority: "0.9", lastmod: "2026-12-27" },
+  { path: "/stump-grinding", changefreq: "monthly", priority: "0.9", lastmod: "2026-12-27" },
+  { path: "/hedge-trimming", changefreq: "monthly", priority: "0.9", lastmod: "2026-12-24" },
+  { path: "/emergency-tree-removal", changefreq: "monthly", priority: "0.9", lastmod: "2026-12-25" },
+  { path: "/wairoa", changefreq: "monthly", priority: "0.8", lastmod: "2027-01-02" },
+  { path: "/east-coast", changefreq: "monthly", priority: "0.8", lastmod: "2027-01-02" },
+  { path: "/mulch", changefreq: "monthly", priority: "0.6", lastmod: "2026-12-27" },
+  { path: "/blog", changefreq: "weekly", priority: "0.8", lastmod: "2027-01-02" },
+  { path: "/contact", changefreq: "monthly", priority: "0.6", lastmod: "2026-12-19" },
+  { path: "/privacy-policy", changefreq: "yearly", priority: "0.3", lastmod: "2026-10-10" },
 ];
 
 /**
  * Marketing posts published on /blog. Keep in step with client/src/pages/Blog.tsx
  * and the prerender catalog in treemarkablesPublicHtml.ts. There is no blog table.
+ * lastmod is the NZ day that post's copy last changed, not only the publish date.
  */
 const PUBLISHED_BLOG_POSTS: readonly TreemarkablesBlogPost[] = [
   {
     slug: "dry-summer-tree-stress-gisborne",
-    lastmod: "2026-12-31",
+    lastmod: "2027-01-01",
   },
   {
     slug: "flying-fox-branch-lowering-gisborne",
-    lastmod: "2026-11-23",
+    lastmod: "2026-12-19",
   },
   {
     slug: "hazardous-tree-removal-gisborne-5-signs-dangerous-tree",
-    lastmod: "2026-02-25",
+    lastmod: "2026-11-23",
   },
   {
     slug: "why-regular-tree-pruning-protects-your-home-gisborne",
-    lastmod: "2025-09-14",
+    lastmod: "2026-12-27",
   },
 ];
 
