@@ -25,7 +25,7 @@ import {
 
 declare global {
   interface Window {
-    gtag?: (...args: unknown[]) => void;
+    gtag?: (...args: any[]) => void;
     gtag_report_conversion?: (url?: string) => boolean;
   }
 }
