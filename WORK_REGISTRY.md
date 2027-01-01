@@ -19,6 +19,7 @@ Format: `- <area> — branch \`<name>\` — <YYYY-MM-DD> — <one-line scope> [P
 
 ## Active
 - Ads quote landing variants — branch `cursor/ads-quote-landing-pages-c899` — 2026-12-20 — Four noindex Google Ads landing pages (`/tree-pruning-quote`, `/tree-removal-quote`, `/stump-grinding-quote`, `/hedge-trimming-quote`) beside the existing service pages. Also corrects the yard address to 260 Cochrane Street, Elgin, Gisborne 4010. No schema. Do not merge — main autodeploys. [PR #698]
+- Marketing sitemap lastmod — branch `cursor/sitemap-lastmod-dates-832a` — 2027-01-02 — Set each treemarkables.co.nz sitemap URL lastmod to the NZ day that page's content last changed. No schema. Do not merge — main autodeploys. [PR #716]
 - Dry summer tree stress blog — branch `cursor/dry-summer-tree-stress-blog-ca16` — 2026-12-31 — New `/blog` post for Gisborne homeowners: drought-stress signs, deep watering, mulch, what not to do in a heat wave, safety risks, FAQ schema. No schema. Do not merge — main autodeploys. [PR #715]
 - Tree pruning SEO — branch `cursor/tree-pruning-seo-a3fc` — 2026-12-26 — Upgrade `/tree-pruning` for Gisborne search: title/meta, pruning vs removal, suburb coverage, FAQs, JSON-LD, homepage and pruning-blog links. No schema. Do not merge — main autodeploys. [PR #713]
 - Stump grinding SEO — branch `cursor/stump-grinding-seo-04c2` — 2026-12-26 — Upgrade `/stump-grinding` for Gisborne search: title/meta, grinding vs removal, suburb coverage, FAQs, JSON-LD, homepage and mulch links. No cost section. No schema. Do not merge — main autodeploys. [PR #712]
