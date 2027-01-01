@@ -6,13 +6,14 @@ import { randomUUID } from "node:crypto";
 import type { Response } from "express";
 import { getBusinessIdentity } from "./businessIdentity";
 import { beginProposalSend, releaseProposalSend } from "./proposalSendClaim";
+import { rejectQuoteSendIfLeadSourceMissing } from "./quoteSendLeadSourceGuard";
 import { emailService } from "./services/emailService";
 import { smsService } from "./services/smsService";
 import { storage } from "./storage";
 
 export async function sendDiarySms(body: Record<string, unknown>, res: Response): Promise<void> {
   try {
-    const { to, message, jobId, proposalId } = body;
+    const { to, message, jobId, customerId, proposalId } = body;
 
     if (!to || !message) {
       res.status(400).json({
@@ -25,6 +26,16 @@ export async function sendDiarySms(body: Record<string, unknown>, res: Response)
     console.log("📱 Sending SMS via diary:", { to, message: String(message).substring(0, 50) + "..." });
 
     if (proposalId) {
+      const proposal = await storage.getProposal(String(proposalId));
+      const leadSourceBlock = await rejectQuoteSendIfLeadSourceMissing({
+        jobId: proposal?.jobId || (typeof jobId === "string" ? jobId : null),
+        customerId: proposal?.customerId || (typeof customerId === "string" ? customerId : null),
+      });
+      if (leadSourceBlock) {
+        res.status(leadSourceBlock.status).json(leadSourceBlock.body);
+        return;
+      }
+
       const sendClaim = await beginProposalSend(String(proposalId), "sms", String(to));
       if (sendClaim === "duplicate") {
         console.log(`📱 Suppressed duplicate proposal SMS for ${proposalId} → ${to}`);

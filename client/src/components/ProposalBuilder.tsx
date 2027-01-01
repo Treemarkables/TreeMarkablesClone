@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { apiRequest } from "@/lib/queryClient";
+import { useQuoteLeadSourceSendGate } from "@/hooks/useQuoteLeadSourceSendGate";
 import {
   X,
   Plus,
@@ -137,6 +138,7 @@ export function ProposalBuilder({
 }: ProposalBuilderProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const leadSourceGate = useQuoteLeadSourceSendGate(jobId);
 
   // Fetch default proposal template
   const { data: proposalTemplateData } = useQuery({
@@ -1092,6 +1094,7 @@ export function ProposalBuilder({
     },
     onError: (error: any) => {
       console.error("Email sending error:", error);
+      if (leadSourceGate.handleSendError(error)) return;
       toast({
         title: "Email Failed",
         description: error.message || "Failed to send proposal email",
@@ -1102,6 +1105,7 @@ export function ProposalBuilder({
 
   // Handle email form submission
   const handleSendEmail = async () => {
+    await leadSourceGate.ensureThen(async () => {
     if (!emailForm.to.trim() || !emailForm.subject.trim()) {
       toast({
         title: "Missing Information",
@@ -1193,6 +1197,7 @@ export function ProposalBuilder({
         variant: "destructive",
       });
     }
+    });
   };
 
   // Initialize email form with customer data
@@ -1237,6 +1242,7 @@ export function ProposalBuilder({
     },
     onError: (error: any) => {
       console.error("SMS sending error:", error);
+      if (leadSourceGate.handleSendError(error)) return;
       toast({
         title: "SMS Failed",
         description: error.message || "Failed to send proposal SMS",
@@ -1290,6 +1296,7 @@ export function ProposalBuilder({
 
   // Handle SMS form submission
   const handleSendSms = async () => {
+    await leadSourceGate.ensureThen(async () => {
     if (!smsForm.to.trim() || !smsForm.message.trim()) {
       toast({
         title: "Missing Information",
@@ -1307,6 +1314,7 @@ export function ProposalBuilder({
       jobId: jobId,
       customerId: customerId || previewData.customer?.id,
       proposalId: draftProposalId || proposalId || undefined,
+    });
     });
   };
 
@@ -1679,6 +1687,7 @@ export function ProposalBuilder({
 
   return (
     <>
+      {leadSourceGate.prompt}
       <Dialog open={isOpen} onOpenChange={onClose}>
         <DialogContent className="max-w-[min(calc(100vw-1rem),42rem)] max-h-[90vh] overflow-x-hidden overflow-y-hidden flex flex-col p-0 w-full min-w-0 gap-0">
           {/* Modern Header with Gradient Accent */}
@@ -2803,8 +2812,10 @@ export function ProposalBuilder({
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => {
-                              initializeEmailForm();
-                              setShowEmailDialog(true);
+                              void leadSourceGate.ensureThen(() => {
+                                initializeEmailForm();
+                                setShowEmailDialog(true);
+                              });
                             }}
                             data-testid="menu-email-proposal"
                             className="py-3"
@@ -2819,8 +2830,10 @@ export function ProposalBuilder({
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => {
-                              initializeSmsForm();
-                              setShowSmsDialog(true);
+                              void leadSourceGate.ensureThen(() => {
+                                initializeSmsForm();
+                                setShowSmsDialog(true);
+                              });
                             }}
                             data-testid="menu-sms-proposal"
                             className="py-3"
@@ -2906,8 +2919,10 @@ export function ProposalBuilder({
                           type="button"
                           variant="outline"
                           onClick={() => {
-                            initializeEmailForm();
-                            setShowEmailDialog(true);
+                            void leadSourceGate.ensureThen(() => {
+                              initializeEmailForm();
+                              setShowEmailDialog(true);
+                            });
                           }}
                           data-testid="button-email-proposal"
                           className="flex items-center gap-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-950 dark:hover:bg-blue-900 dark:text-blue-300 dark:border-blue-800"
@@ -2919,8 +2934,10 @@ export function ProposalBuilder({
                           type="button"
                           variant="outline"
                           onClick={() => {
-                            initializeSmsForm();
-                            setShowSmsDialog(true);
+                            void leadSourceGate.ensureThen(() => {
+                              initializeSmsForm();
+                              setShowSmsDialog(true);
+                            });
                           }}
                           data-testid="button-sms-proposal"
                           className="flex items-center gap-2 bg-green-50 hover:bg-green-100 text-green-700 border-green-200 dark:bg-green-950 dark:hover:bg-green-900 dark:text-green-300 dark:border-green-800"
@@ -3059,12 +3076,16 @@ export function ProposalBuilder({
                     sections={previewData.sections}
                     showActions={true}
                     onEmail={() => {
-                      initializeEmailForm();
-                      setShowEmailDialog(true);
+                      void leadSourceGate.ensureThen(() => {
+                        initializeEmailForm();
+                        setShowEmailDialog(true);
+                      });
                     }}
                     onSms={() => {
-                      initializeSmsForm();
-                      setShowSmsDialog(true);
+                      void leadSourceGate.ensureThen(() => {
+                        initializeSmsForm();
+                        setShowSmsDialog(true);
+                      });
                     }}
                     onDownload={async () => {
                       const pid = draftProposalId || proposalId;

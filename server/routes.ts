@@ -28,6 +28,7 @@ declare module 'express-session' {
 import { storage, invoiceRevenueExGst } from "./storage";
 import { clearProposalContent, withProposalContentLock } from "./proposalContentLock";
 import { beginProposalSend, releaseProposalSend } from "./proposalSendClaim";
+import { rejectQuoteSendIfLeadSourceMissing } from "./quoteSendLeadSourceGuard";
 import { deleteProposalDocument } from "./services/deleteProposalDocument";
 import { clientSafeErrorText } from "./httpErrorText";
 import { buildTodayOverview, createTodayExtraInstruction, deleteTodayExtraInstruction, HttpError } from "./todayOverview";
@@ -6842,6 +6843,7 @@ Use empty string if a field cannot be determined.`
       // reflects returning business. Display-only — we don't write here. New jobs
       // persist "repeat" at creation; this covers rows created before that fix
       // (and the email/conversation path that used to skip it).
+      const storedLeadSource = job.leadSource;
       let leadSource = job.leadSource;
       if (!leadSource && job.customerId) {
         try {
@@ -6867,7 +6869,7 @@ Use empty string if a field cannot be determined.`
       }
       res.json({
         success: true,
-        data: { ...job, leadSource, customerName, customer, riskAssessmentStatus, riskAssessmentId },
+        data: { ...job, leadSource, storedLeadSource, customerName, customer, riskAssessmentStatus, riskAssessmentId },
       });
     } catch (error) {
       console.error('Error fetching job:', error);
@@ -11769,6 +11771,14 @@ Return only the rewritten description, nothing else.`,
         customer = await storage.getCustomer(proposal.customerId);
       }
 
+      const leadSourceBlock = await rejectQuoteSendIfLeadSourceMissing({
+        jobId: proposal.jobId,
+        customerId: proposal.customerId,
+      });
+      if (leadSourceBlock) {
+        return res.status(leadSourceBlock.status).json(leadSourceBlock.body);
+      }
+
       // Get proposal sections and line items
       const sections = await storage.getProposalSectionsByProposal(proposalId);
       const lineItems = await storage.getProposalLineItemsByProposal(proposalId);
@@ -12038,6 +12048,14 @@ Return only the rewritten description, nothing else.`,
       const job = proposal.jobId ? await storage.getJob(proposal.jobId) : null;
       const customer = proposal.customerId ? await storage.getCustomer(proposal.customerId) : null;
 
+      const leadSourceBlock = await rejectQuoteSendIfLeadSourceMissing({
+        jobId: proposal.jobId,
+        customerId: proposal.customerId,
+      });
+      if (leadSourceBlock) {
+        return res.status(leadSourceBlock.status).json(leadSourceBlock.body);
+      }
+
       // Mark this record as a quote on first send (templateUsed drives PDF + acceptance behaviour).
       if (proposal.templateUsed !== 'quote') {
         await storage.updateProposal(proposalId, { templateUsed: 'quote' });
@@ -12271,7 +12289,7 @@ Return only the rewritten description, nothing else.`,
   // Send invoice email
   app.post('/api/emails/send', async (req: Request, res: Response) => {
     try {
-      const { to, cc, subject, body, attachments, selectedPhotos = [], jobId, customerId, invoiceId, quoteId, invoiceData } = req.body;
+      const { to, cc, subject, body, attachments, selectedPhotos = [], jobId, customerId, invoiceId, quoteId, proposalId, invoiceData } = req.body;
       
       console.log('📧 Email send request received:');
       console.log('   - To:', to);
@@ -12317,6 +12335,16 @@ Return only the rewritten description, nothing else.`,
       }
       if (customerId) {
         customer = await storage.getCustomer(customerId);
+      }
+
+      if (proposalId || quoteId) {
+        const leadSourceBlock = await rejectQuoteSendIfLeadSourceMissing({
+          jobId: jobId || job?.id,
+          customerId: customerId || customer?.id,
+        });
+        if (leadSourceBlock) {
+          return res.status(leadSourceBlock.status).json(leadSourceBlock.body);
+        }
       }
       
       // If invoice data is provided but no invoiceId, create or find the invoice
