@@ -13,7 +13,6 @@ import {
   MapPin,
   ArrowRight,
   Star,
-  Check,
   Plus,
   Camera,
   Sun,
@@ -40,15 +39,6 @@ const benefits = [
   { icon: Shield, title: "Safety a buyer can see", desc: "A hanging limb or a tree hard against the house is easy to spot at an open home. Dealing with it before you list keeps the visit about the home." },
   { icon: Clock, title: "A calmer campaign", desc: "When Gisborne homes are taking longer to sell, a tidy section helps the listing stand beside the others. It is not a promise of a faster sale." },
   { icon: Home, title: "First impressions at open homes", desc: "Agents keep saying buyers decide how they feel before they reach the door. The trees and hedges are part of that first look." },
-];
-
-const checklist = [
-  "Walk the street view and note hedges, dead wood and limbs over the path or roof.",
-  "Look at gutters, the roof and any power lines before the photographer comes.",
-  "Stand in the main rooms and see whether a canopy is cutting light or a view.",
-  "Check leftover stumps, lifted paths and trip points on the section.",
-  "Ask about Council rules if the property is rural, or if a tree may be protected.",
-  "Clear the green waste, then book the listing photos.",
 ];
 
 const stats = [
@@ -207,18 +197,6 @@ export default function SellingYourHomeTreeWork() {
                 <p key={paragraph}>{paragraph}</p>
               ))}
             </div>
-            {section.heading.startsWith("A simple pre-sale") && (
-              <ul className="mt-7 space-y-3.5">
-                {checklist.map((item) => (
-                  <li key={item} className="flex gap-3.5">
-                    <span className="mt-0.5 h-6 w-6 shrink-0 rounded-full bg-neon/15 border border-neon/40 flex items-center justify-center">
-                      <Check className="h-3.5 w-3.5 text-forest" />
-                    </span>
-                    <span className="text-ink/80">{item}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         </section>
       ))}
