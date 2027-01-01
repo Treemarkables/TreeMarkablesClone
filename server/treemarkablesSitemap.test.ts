@@ -45,8 +45,23 @@ describe("Treemarkables sitemap", () => {
     assert.equal(xml.includes("app.treemarkables.co.nz"), false);
     assert.equal(xml.includes("inflowapp.co.nz"), false);
     assert.equal(xml.includes("summer-offer"), false);
-    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/blog\/flying-fox-branch-lowering-gisborne<\/loc>\s*<lastmod>2026-11-23<\/lastmod>/);
-    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/blog\/dry-summer-tree-stress-gisborne<\/loc>\s*<lastmod>2026-12-31<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/<\/loc>\s*<lastmod>2026-12-27<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/tree-removal<\/loc>\s*<lastmod>2026-12-27<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/tree-pruning<\/loc>\s*<lastmod>2026-12-27<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/stump-grinding<\/loc>\s*<lastmod>2026-12-27<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/hedge-trimming<\/loc>\s*<lastmod>2026-12-24<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/emergency-tree-removal<\/loc>\s*<lastmod>2026-12-25<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/wairoa<\/loc>\s*<lastmod>2027-01-02<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/east-coast<\/loc>\s*<lastmod>2027-01-02<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/mulch<\/loc>\s*<lastmod>2026-12-27<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/blog<\/loc>\s*<lastmod>2027-01-02<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/blog\/dry-summer-tree-stress-gisborne<\/loc>\s*<lastmod>2027-01-01<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/blog\/flying-fox-branch-lowering-gisborne<\/loc>\s*<lastmod>2026-12-19<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/blog\/hazardous-tree-removal-gisborne-5-signs-dangerous-tree<\/loc>\s*<lastmod>2026-11-23<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/blog\/why-regular-tree-pruning-protects-your-home-gisborne<\/loc>\s*<lastmod>2026-12-27<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/contact<\/loc>\s*<lastmod>2026-12-19<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/www\.treemarkables\.co\.nz\/privacy-policy<\/loc>\s*<lastmod>2026-10-10<\/lastmod>/);
+    assert.equal(xml.includes("<lastmod>2026-12-18</lastmod>"), false);
   });
 
   it("still returns the static pages when the blog query throws", async () => {
