@@ -61,7 +61,10 @@ export function sanitizeFacebookAccessToken(raw: string): string {
  */
 export function readFacebookPageAccessToken(env: NodeJS.ProcessEnv = process.env): FacebookPageAccessToken {
   const page = env.FACEBOOK_PAGE_ACCESS_TOKEN;
-  const raw = page != null && page !== "" ? page : (env.FACEBOOK_ACCESS_TOKEN ?? "");
+  const meta = env.META_PAGE_ACCESS_TOKEN;
+  const raw = page != null && page !== ""
+    ? page
+    : (meta != null && meta !== "" ? meta : (env.FACEBOOK_ACCESS_TOKEN ?? ""));
   const token = sanitizeFacebookAccessToken(raw);
   return {
     token,

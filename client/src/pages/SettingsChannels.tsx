@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { ArrowLeft, Trash2, Loader2, Plus, Phone, Mail } from "lucide-react";
+import { SiFacebook } from "react-icons/si";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -32,7 +33,21 @@ export default function SettingsChannels() {
   const { data, isLoading } = useQuery<{ success: boolean; data: Channel[] }>({
     queryKey: ["/api/channels"],
   });
+  const { data: messengerStatus } = useQuery<{
+    success: boolean;
+    data: {
+      pageId: string;
+      pageAccessTokenConfigured: boolean;
+      appSecretConfigured: boolean;
+      verifyTokenConfigured: boolean;
+      webhookCallbackUrl: string;
+      ready: boolean;
+    };
+  }>({
+    queryKey: ["/api/facebook/messenger/status"],
+  });
   const channels = (data?.data ?? []).filter((c) => c.isActive);
+  const messenger = messengerStatus?.data;
 
   const addChannel = useMutation({
     mutationFn: async () => {
@@ -82,6 +97,57 @@ export default function SettingsChannels() {
         calls, texts and replies are routed to you automatically. Each number or email can belong
         to only one business.
       </p>
+
+      <Card className="mb-6 border-border" data-testid="card-messenger-setup">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <SiFacebook className="h-4 w-4 text-[#1877F2]" />
+            Facebook Messenger
+          </CardTitle>
+          <CardDescription>
+            Incoming Page messages land in Inbox. Set these DigitalOcean env vars, then paste the
+            callback URL into the Meta Developer Portal.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p>
+            Status:{" "}
+            <span className="font-medium">
+              {messenger?.ready ? "Ready to receive messages" : "Waiting on env vars"}
+            </span>
+          </p>
+          <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
+            <li>
+              <code>META_PAGE_ID</code>
+              {messenger?.pageId ? ` — currently ${messenger.pageId}` : ""}
+            </li>
+            <li>
+              <code>META_PAGE_ACCESS_TOKEN</code>
+              {messenger ? (messenger.pageAccessTokenConfigured ? " — set" : " — missing") : ""}
+            </li>
+            <li>
+              <code>META_APP_SECRET</code>
+              {messenger ? (messenger.appSecretConfigured ? " — set" : " — missing") : ""}
+            </li>
+            <li>
+              <code>META_WEBHOOK_VERIFY_TOKEN</code>
+              {messenger ? (messenger.verifyTokenConfigured ? " — set" : " — missing") : ""}
+            </li>
+          </ul>
+          <div>
+            <p className="font-medium mb-1">Webhook callback URL</p>
+            <code className="block break-all rounded-md border border-border bg-muted/40 px-3 py-2">
+              {messenger?.webhookCallbackUrl ||
+                `${typeof window !== "undefined" ? window.location.origin : ""}/api/webhooks/facebook-messenger`}
+            </code>
+          </div>
+          <p className="text-muted-foreground">
+            In Meta Developer Portal: add the Messenger product, subscribe the Page to{" "}
+            <code>messages</code> and <code>message_echoes</code>, and use the verify token from{" "}
+            <code>META_WEBHOOK_VERIFY_TOKEN</code>.
+          </p>
+        </CardContent>
+      </Card>
 
       <Card className="mb-6 border-border">
         <CardHeader>
